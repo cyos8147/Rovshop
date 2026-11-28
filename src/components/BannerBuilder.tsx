@@ -37,6 +37,10 @@ export type SorterWallet = {
   balanceCents: number;
   skinPriceCents: number;
   noWatermarkCents: number;
+  // "Was" prices shown struck through (0 = not on sale).
+  skinPriceFullCents?: number;
+  noWatermarkFullCents?: number;
+  planFullPrice?: number;
   signupBonusCents: number;
   planUntil: string | null;
   planPrice: number;
@@ -1071,7 +1075,12 @@ export function PayStep({
             {noWatermark ? (
               <div className="flex justify-between">
                 <span className="text-ink-muted">ไม่มีลายน้ำ OSCAR</span>
-                <span className="text-ink">{coins(wallet.noWatermarkCents)}</span>
+                <span className="text-ink">
+                  {(wallet.noWatermarkFullCents ?? 0) > wallet.noWatermarkCents ? (
+                    <s className="mr-1.5 text-xs text-ink-muted">{coins(wallet.noWatermarkFullCents!)}</s>
+                  ) : null}
+                  {coins(wallet.noWatermarkCents)}
+                </span>
               </div>
             ) : null}
             {picked.map((item) => (
@@ -1084,7 +1093,22 @@ export function PayStep({
 
           <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={noWatermark} onChange={(e) => setNoWatermark(e.target.checked)} />
-            ไม่มีลายน้ำ OSCAR {onPlan ? "(รวมในรายเดือน)" : `(+${coins(wallet.noWatermarkCents)} โทเคน)`}
+            ไม่มีลายน้ำ OSCAR{" "}
+            {onPlan ? (
+              "(รวมในรายเดือน)"
+            ) : (
+              <span>
+                (+{coins(wallet.noWatermarkCents)} โทเคน
+                {(wallet.noWatermarkFullCents ?? 0) > wallet.noWatermarkCents ? (
+                  <>
+                    {" "}
+                    <s className="text-ink-muted">{coins(wallet.noWatermarkFullCents!)}</s>{" "}
+                    <span className="rounded bg-rose-500/15 px-1 text-[11px] font-semibold text-rose-300">ลด</span>
+                  </>
+                ) : null}
+                )
+              </span>
+            )}
           </label>
 
           <div className="flex items-baseline justify-between border-t border-border pt-3">
@@ -1131,7 +1155,8 @@ export function PayStep({
                   {" "}
                   · ทำบ่อย?{" "}
                   <a href="/account" className="text-gold hover:underline">
-                    รายเดือน {wallet.planPrice} โทเคน ไม่จำกัด
+                    รายเดือน {(wallet.planFullPrice ?? 0) > wallet.planPrice ? <s className="text-ink-muted">{wallet.planFullPrice}</s> : null}{" "}
+                    {wallet.planPrice} โทเคน ไม่จำกัด
                   </a>
                 </>
               ) : null}

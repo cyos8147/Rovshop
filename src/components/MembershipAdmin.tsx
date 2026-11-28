@@ -79,6 +79,9 @@ export function PricingForm({
     promptpayName: string;
     skinPriceCents: number;
     noWatermarkCents: number;
+    skinPriceFullCents: number;
+    noWatermarkFullCents: number;
+    planFullPrice: number;
     signupBonusCents: number;
     minTopup: number;
     maxTopup: number;
@@ -110,8 +113,16 @@ export function PricingForm({
           <input type="number" name="skinPrice" step="0.01" min={0} required defaultValue={cents(defaults.skinPriceCents)} className="input" />
         </div>
         <div>
+          <label className="mb-1 block text-sm text-ink-muted">ราคาเต็มก่อนลด ต่อสกิน (0 = ไม่ลด)</label>
+          <input type="number" name="skinPriceFull" step="0.01" min={0} defaultValue={cents(defaults.skinPriceFullCents)} className="input" />
+        </div>
+        <div>
           <label className="mb-1 block text-sm text-ink-muted">ค่าบริการแบบไม่มีลายน้ำ (โทเคน/ป้าย)</label>
           <input type="number" name="noWatermark" step="0.01" min={0} required defaultValue={cents(defaults.noWatermarkCents)} className="input" />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm text-ink-muted">ราคาเต็มก่อนลด ไม่มีลายน้ำ (0 = ไม่ลด)</label>
+          <input type="number" name="noWatermarkFull" step="0.01" min={0} defaultValue={cents(defaults.noWatermarkFullCents)} className="input" />
         </div>
         <div>
           <label className="mb-1 block text-sm text-ink-muted">โทเคนแจกตอนสมัคร (0 = ไม่แจก)</label>
@@ -132,6 +143,10 @@ export function PricingForm({
         <div>
           <label className="mb-1 block text-sm text-ink-muted">ราคารายเดือน (โทเคน, 0 = ปิด)</label>
           <input type="number" name="planPrice" min={0} required defaultValue={defaults.planPrice} className="input" />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm text-ink-muted">ราคาเต็มก่อนลด รายเดือน (0 = ไม่ลด)</label>
+          <input type="number" name="planFullPrice" min={0} defaultValue={defaults.planFullPrice} className="input" />
         </div>
         <div>
           <label className="mb-1 block text-sm text-ink-muted">จำนวนวันต่อรายเดือน</label>

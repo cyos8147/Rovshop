@@ -86,7 +86,7 @@ export function DecorationAdmin({ items }: { items: DecorationPick[] }) {
               role="tab"
               aria-selected={tab === k.key}
               onClick={() => setTab(k.key)}
-              className={`flex-1 rounded-lg px-3 py-2 text-sm transition ${tab === k.key ? "bg-gold font-semibold text-bg" : "text-ink-muted hover:text-ink"}`}
+              className={`flex-1 rounded-lg px-3 py-2 text-sm transition ${tab === k.key ? "bg-violet font-semibold text-white" : "text-ink-muted hover:text-ink"}`}
             >
               {k.label} <span className="opacity-70">({count})</span>
             </button>

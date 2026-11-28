@@ -14,7 +14,8 @@ export async function Header() {
       : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-bg/95 backdrop-blur">
+    <header className="sticky top-0 z-40 bg-bg/95 backdrop-blur">
+      <div aria-hidden className="brand-rule bottom-0" />
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" aria-label="Oscar Gaming images — หน้าแรก">
           <Logo />

@@ -7,10 +7,12 @@
     @apply border-border;
   }
 
-  /* Same faint diagonal lines on every page. */
+  /* Same faint diagonal lines on every page, under a soft violet glow at the top. */
   body {
     background-color: #0b0b13;
-    background-image: repeating-linear-gradient(
+    background-image: radial-gradient(70rem 32rem at 85% -12%, rgba(109, 77, 242, 0.18), transparent 62%),
+      radial-gradient(48rem 26rem at -12% 18%, rgba(109, 77, 242, 0.09), transparent 60%),
+      repeating-linear-gradient(
       118deg,
       transparent 0,
       transparent 260px,
@@ -43,7 +45,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #e8b64a;
+    outline: 2px solid #a58bff;
     outline-offset: 2px;
   }
 }
@@ -65,12 +67,16 @@
     @apply rounded-lg bg-gold px-4 py-2.5 text-center font-semibold text-bg transition hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
-    @apply rounded-lg border border-border px-4 py-2.5 text-center font-semibold text-ink transition hover:border-gold disabled:cursor-not-allowed disabled:opacity-60;
+    @apply rounded-lg border border-violet/45 bg-violet/[0.06] px-4 py-2.5 text-center font-semibold text-ink transition hover:border-violet-soft hover:bg-violet/15 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-danger {
     @apply rounded-xl border border-rose-500/40 px-4 py-2.5 text-center font-semibold text-rose-300 transition hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .card {
-    @apply rounded-2xl border border-border bg-card;
+    @apply rounded-2xl border border-border bg-card shadow-[inset_0_1px_0_rgba(165,139,255,0.07)];
+  }
+  /* Thin violet-to-gold rule (header bottom, footer top). */
+  .brand-rule {
+    @apply pointer-events-none absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-violet to-gold/70;
   }
 }

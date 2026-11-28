@@ -240,7 +240,7 @@ export function SkinSorter({
               onClick={() => goTo(key)}
               aria-current={tab === key ? "step" : undefined}
               className={`rounded-lg px-1 py-2 font-medium transition ${
-                tab === key ? "bg-gold text-bg" : "text-ink-muted hover:text-ink"
+                tab === key ? "bg-violet font-semibold text-white shadow-[0_0_16px_rgba(109,77,242,0.45)]" : "text-ink-muted hover:text-ink"
               }`}
             >
               {label}
@@ -262,7 +262,7 @@ export function SkinSorter({
               type="button"
               onClick={() => setPickView(view)}
               className={`rounded-lg border px-3 py-1.5 transition ${
-                pickView === view ? "border-gold bg-gold/10 text-gold" : "border-border text-ink-muted"
+                pickView === view ? "border-violet-soft bg-violet/15 text-violet-soft" : "border-border text-ink-muted"
               }`}
             >
               {label}
@@ -326,7 +326,7 @@ export function SkinSorter({
                 type="button"
                 onClick={() => applySort(mode)}
                 className={`rounded-lg border px-3 py-1.5 transition ${
-                  sortMode === mode ? "border-gold bg-gold/10 text-gold" : "border-border text-ink-muted"
+                  sortMode === mode ? "border-violet-soft bg-violet/15 text-violet-soft" : "border-border text-ink-muted"
                 }`}
               >
                 {label}
@@ -520,7 +520,7 @@ function NamePicker({
                   >
                     <span className="min-w-0 flex-1 truncate font-names text-lg font-bold tracking-wide text-white">{hero.name}</span>
                     {picked > 0 ? (
-                      <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-semibold text-gold">
+                      <span className="rounded-full bg-violet/20 px-2.5 py-0.5 text-xs font-semibold text-violet-soft">
                         เลือก {picked}/{full.skins.length}
                       </span>
                     ) : (
@@ -596,7 +596,7 @@ function DecorationPicker({
                 role="tab"
                 aria-selected={kind === k.key}
                 onClick={() => setKind(k.key)}
-                className={`rounded-lg px-1 py-2 transition ${kind === k.key ? "bg-gold font-semibold text-bg" : "text-ink-muted hover:text-ink"}`}
+                className={`rounded-lg px-1 py-2 transition ${kind === k.key ? "bg-violet font-semibold text-white" : "text-ink-muted hover:text-ink"}`}
               >
                 {k.label}
                 {n ? <span className="ml-1 text-xs">({n})</span> : null}

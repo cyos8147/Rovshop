@@ -439,6 +439,15 @@ export function BackgroundStep({
       <div className="card space-y-3 p-4">
         <h2 className="font-semibold text-ink">ธีมสี</h2>
         <p className="text-xs text-ink-muted">ใช้กับสีตัวหนังสือ ขอบ และพื้นหลังเมื่อไม่ได้ใส่รูป</p>
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+          <input
+            type="checkbox"
+            checked={design.textAura !== false}
+            onChange={(e) => setDesign((d) => ({ ...d, textAura: e.target.checked }))}
+            className="accent-[#e8b64a]"
+          />
+          แสงออร่าตัวหนังสือ (ตัวเลขเรืองแสงและเงาวาว)
+        </label>
         {[
           { label: "พื้นสีเข้ม", black: false },
           { label: "พื้นดำ", black: true },

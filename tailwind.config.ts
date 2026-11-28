@@ -32,6 +32,7 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         display: ["var(--font-display)", "var(--font-sans)", "sans-serif"],
+        names: ["var(--font-names)", "var(--font-sans)", "sans-serif"],
       },
       boxShadow: {
         glow: "0 0 24px rgba(124, 92, 255, 0.25)",

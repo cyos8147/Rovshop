@@ -26,8 +26,6 @@ type SortMode = "hero" | "manual";
 type Tab = "pick" | "background" | "details" | "pay";
 type PickView = "pick" | "deco" | "order";
 
-const PICK_MODE_KEY = "oscar:pick-mode";
-
 const STEPS: { key: Tab; label: string; short: string }[] = [
   { key: "pick", label: "1. เลือกสกิน", short: "พื้นหลัง" },
   { key: "background", label: "2. พื้นหลัง", short: "ข้อมูลไอดี" },
@@ -110,27 +108,6 @@ export function SkinSorter({
   const [loaded, setLoaded] = useState(false);
 
   const [query, setQuery] = useState("");
-  // Without a search, heroes are listed first; tapping one opens its skins.
-  const [openHero, setOpenHero] = useState<string | null>(null);
-  // Names only (quick with many skins), or pictures. Remembered in this browser.
-  // "list": hero names, skins as pictures; "names": names only; "pictures": hero cards.
-  const [pickMode, setPickMode] = useState<"list" | "names" | "pictures">("list");
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(PICK_MODE_KEY);
-      if (saved === "pictures" || saved === "names" || saved === "list") setPickMode(saved);
-    } catch {
-      // storage unavailable: names
-    }
-  }, []);
-  const choosePickMode = (mode: "list" | "names" | "pictures") => {
-    setPickMode(mode);
-    try {
-      window.localStorage.setItem(PICK_MODE_KEY, mode);
-    } catch {
-      // ignore
-    }
-  };
   const [onlySelected, setOnlySelected] = useState(false);
 
   // Restore the previous session after mount (localStorage isn't available
@@ -305,126 +282,17 @@ export function SkinSorter({
                 />
                 เฉพาะที่เลือก
               </label>
-              <div className="ml-auto flex rounded-xl border border-border p-0.5 text-sm" role="group" aria-label="รูปแบบการแสดง">
-                {(
-                  [
-                    ["list", "ชื่อ+รูป"],
-                    ["names", "แค่ชื่อ"],
-                    ["pictures", "มีรูป"],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => choosePickMode(mode)}
-                    aria-pressed={pickMode === mode}
-                    className={`rounded-lg px-3 py-1.5 transition ${pickMode === mode ? "bg-gold/15 font-semibold text-gold" : "text-ink-muted"}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
 
-          {pickMode !== "pictures" ? (
-            <NamePicker
-              chips={pickMode === "names"}
-              heroes={filteredHeroes}
-              allHeroes={heroes}
-              selectedSet={selectedSet}
-              forceOpen={Boolean(query.trim()) || onlySelected}
-              onToggle={toggle}
-              onToggleHero={toggleHero}
-            />
-          ) : (
-            <>
-          {!query.trim() && !onlySelected && !openHero ? (
-            <HeroList
-              heroes={filteredHeroes}
-              selectedSet={selectedSet}
-              onOpen={(id) => {
-                setOpenHero(id);
-                window.scrollTo({ top: 0 });
-              }}
-            />
-          ) : null}
-          {!query.trim() && !onlySelected && openHero ? (
-            <button type="button" onClick={() => setOpenHero(null)} className="btn-secondary">
-              ← รายชื่อฮีโร่
-            </button>
-          ) : null}
-
-          {(() => {
-            if (!query.trim() && !onlySelected) return null;
-            const letterOf = (name: string) => (/[A-Z]/i.test(name.charAt(0)) ? name.charAt(0).toUpperCase() : "#");
-            const letters = [...new Set(filteredHeroes.map((h) => letterOf(h.name)))].sort((a, b) =>
-              a === "#" ? 1 : b === "#" ? -1 : a.localeCompare(b)
-            );
-            return letters.length > 1 ? (
-              <nav className="sticky top-[118px] z-20 -mx-1 flex flex-wrap gap-1 bg-bg/95 px-1 py-2 backdrop-blur">
-                {letters.map((l) => (
-                  <a
-                    key={l}
-                    href={`#pick-${l}`}
-                    className="rounded-md border border-border px-2 py-0.5 text-sm text-ink-muted hover:border-gold hover:text-ink"
-                  >
-                    {l}
-                  </a>
-                ))}
-              </nav>
-            ) : null;
-          })()}
-
-          {filteredHeroes
-            .filter((hero) => query.trim() || onlySelected || hero.id === openHero)
-            .map((hero, index, list) => {
-            const letterOf = (name: string) => (/[A-Z]/i.test(name.charAt(0)) ? name.charAt(0).toUpperCase() : "#");
-            const letter = letterOf(hero.name);
-            const firstOfLetter = list.length > 1 && (index === 0 || letterOf(list[index - 1].name) !== letter);
-            const fullHero = heroes.find((h) => h.id === hero.id)!;
-            const picked = fullHero.skins.filter((s) => selectedSet.has(s.id)).length;
-            const allOn = picked === fullHero.skins.length;
-            return (
-              <section key={hero.id}>
-                {firstOfLetter ? (
-                  <h3 id={`pick-${letter}`} className="mb-3 flex scroll-mt-40 items-center gap-3 text-sm font-semibold text-gold-soft">
-                    {letter}
-                    <span className="h-px flex-1 bg-border" />
-                  </h3>
-                ) : null}
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 className="font-semibold text-ink">
-                    {hero.name}{" "}
-                    <span className="text-xs font-normal text-ink-muted">
-                      {picked}/{fullHero.skins.length}
-                    </span>
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => toggleHero(fullHero)}
-                    className="rounded-lg px-2 py-1 text-xs text-gold hover:bg-bg-soft"
-                  >
-                    {allOn ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมด"}
-                  </button>
-                </div>
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-                  {hero.skins.map((skin) => (
-                    <SkinTile
-                      key={skin.id}
-                      name={skin.name}
-                      heroName={hero.name}
-                      imageUrl={skin.imageUrl}
-                      active={selectedSet.has(skin.id)}
-                      onClick={() => toggle(skin.id)}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-            </>
-          )}
+          <NamePicker
+            heroes={filteredHeroes}
+            allHeroes={heroes}
+            selectedSet={selectedSet}
+            forceOpen={Boolean(query.trim()) || onlySelected}
+            onToggle={toggle}
+            onToggleHero={toggleHero}
+          />
           {filteredHeroes.length === 0 ? (
             <p className="py-12 text-center text-ink-muted">
               {totalSkins === 0 ? "ยังไม่มีสกินในคลัง" : "ไม่พบสกินที่ค้นหา"}
@@ -564,7 +432,7 @@ function SkinTile({
         </div>
       )}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-1.5 pb-1 pt-7">
-        <p className="truncate text-xs font-bold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">{name}</p>
+        <p className="truncate font-names text-xs font-bold leading-tight tracking-wide text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">{name}</p>
       </div>
       {active ? (
         <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
@@ -575,72 +443,6 @@ function SkinTile({
   );
 }
 
-// Heroes by first letter (with a jump bar); a tap opens the hero's skins.
-function HeroList({
-  heroes,
-  selectedSet,
-  onOpen,
-}: {
-  heroes: SorterHero[];
-  selectedSet: Set<string>;
-  onOpen: (id: string) => void;
-}) {
-  const letterOf = (name: string) => (/[A-Z]/i.test(name.charAt(0)) ? name.charAt(0).toUpperCase() : "#");
-  const groups = new Map<string, SorterHero[]>();
-  for (const hero of heroes) groups.set(letterOf(hero.name), [...(groups.get(letterOf(hero.name)) ?? []), hero]);
-  const letters = [...groups.keys()].sort((a, b) => (a === "#" ? 1 : b === "#" ? -1 : a.localeCompare(b)));
-  return (
-    <div className="space-y-4">
-      {letters.length > 1 ? (
-        <nav className="sticky top-[118px] z-20 -mx-1 flex flex-wrap gap-1 bg-bg/95 px-1 py-2 backdrop-blur">
-          {letters.map((l) => (
-            <a key={l} href={`#hero-${l}`} className="rounded-md border border-border px-2 py-0.5 text-sm text-ink-muted hover:border-gold hover:text-ink">
-              {l}
-            </a>
-          ))}
-        </nav>
-      ) : null}
-      {letters.map((letter) => (
-        <section key={letter} id={`hero-${letter}`} className="scroll-mt-40">
-          <h3 className="mb-2 flex items-center gap-3 text-sm font-semibold text-gold-soft">
-            {letter}
-            <span className="h-px flex-1 bg-border" />
-          </h3>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
-            {groups.get(letter)!.map((hero) => {
-              const picked = hero.skins.filter((s) => selectedSet.has(s.id)).length;
-              const cover = hero.skins.find((s) => s.imageUrl)?.imageUrl;
-              return (
-                <button
-                  key={hero.id}
-                  type="button"
-                  onClick={() => onOpen(hero.id)}
-                  className={`overflow-hidden rounded-xl border-2 bg-bg-soft text-left transition hover:border-gold ${picked ? "border-gold/70" : "border-transparent"}`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={cover ?? `/api/placeholder?text=${encodeURIComponent(hero.name)}&w=200&h=260`}
-                    alt=""
-                    loading="lazy"
-                    className="aspect-[3/4] w-full object-cover"
-                  />
-                  <span className="block truncate px-1.5 pt-1 text-sm font-medium text-ink">{hero.name}</span>
-                  <span className="block px-1.5 pb-1 text-xs text-ink-muted">
-                    {picked > 0 ? <span className="text-gold">เลือก {picked}</span> : null}
-                    {picked > 0 ? " / " : ""}
-                    {hero.skins.length} สกิน
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-// Heroes as a names-only list by first letter; tap a hero to open its skins as pictures.
 function NamePicker({
   heroes,
   allHeroes,
@@ -648,9 +450,7 @@ function NamePicker({
   forceOpen,
   onToggle,
   onToggleHero,
-  chips = false,
 }: {
-  chips?: boolean;
   heroes: SorterHero[];
   allHeroes: SorterHero[];
   selectedSet: Set<string>;
@@ -684,7 +484,7 @@ function NamePicker({
       ) : null}
       {letters.map((letter) => (
         <section key={letter} id={`name-${letter}`} className="scroll-mt-40">
-          <h3 className="mb-2 flex items-center gap-3 text-sm font-semibold text-gold-soft">
+          <h3 className="mb-2 flex items-center gap-3 font-names text-base font-bold text-gold-soft">
             {letter}
             <span className="h-px flex-1 bg-border" />
           </h3>
@@ -702,7 +502,7 @@ function NamePicker({
                     aria-expanded={isOpen}
                     className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-bg-soft"
                   >
-                    <span className="min-w-0 flex-1 truncate text-base font-bold text-white">{hero.name}</span>
+                    <span className="min-w-0 flex-1 truncate font-names text-lg font-bold tracking-wide text-white">{hero.name}</span>
                     {picked > 0 ? (
                       <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-semibold text-gold">
                         เลือก {picked}/{full.skins.length}
@@ -721,42 +521,18 @@ function NamePicker({
                           {allOn ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมด"}
                         </button>
                       </div>
-                      {chips ? (
-                        <div className="flex flex-wrap gap-2">
-                          {hero.skins.map((skin) => {
-                            const on = selectedSet.has(skin.id);
-                            return (
-                              <button
-                                key={skin.id}
-                                type="button"
-                                onClick={() => onToggle(skin.id)}
-                                aria-pressed={on}
-                                className={`min-h-10 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${
-                                  on
-                                    ? "border-gold bg-gold font-bold text-[#1a1206] shadow-[0_0_12px_rgba(232,182,74,0.35)]"
-                                    : "border-border bg-bg-soft text-white hover:border-gold/60"
-                                }`}
-                              >
-                                {on ? "✓ " : ""}
-                                {skin.name}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-                          {hero.skins.map((skin) => (
-                            <SkinTile
-                              key={skin.id}
-                              name={skin.name}
-                              heroName={hero.name}
-                              imageUrl={skin.imageUrl}
-                              active={selectedSet.has(skin.id)}
-                              onClick={() => onToggle(skin.id)}
-                            />
-                          ))}
-                        </div>
-                      )}
+                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                        {hero.skins.map((skin) => (
+                          <SkinTile
+                            key={skin.id}
+                            name={skin.name}
+                            heroName={hero.name}
+                            imageUrl={skin.imageUrl}
+                            active={selectedSet.has(skin.id)}
+                            onClick={() => onToggle(skin.id)}
+                          />
+                        ))}
+                      </div>
                     </div>
                   ) : null}
                 </div>
@@ -853,7 +629,7 @@ function DecorationPicker({
                   loading="lazy"
                   className={`w-full object-contain p-2 ${wide ? "aspect-[3/1]" : "aspect-square"}`}
                 />
-                <span className="block truncate border-t border-border px-2 py-1.5 text-center text-xs text-ink">{d.name}</span>
+                <span className="block truncate border-t border-border px-2 py-1.5 text-center font-names text-xs font-semibold tracking-wide text-ink">{d.name}</span>
                 {on ? (
                   <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
                     ✓

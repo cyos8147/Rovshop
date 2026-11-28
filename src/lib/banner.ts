@@ -110,7 +110,23 @@ export type BannerDesign = {
   // Items from the shop (price added to the download): a background, a hero
   // picture drawn on the right of the header, and a frame over the header.
   items?: { background: ShopPick | null; hero: ShopPick | null; frame: ShopPick | null };
+  // Where the visitor dragged each part of the header (offset in banner pixels and size).
+  layout?: Partial<Record<LayoutKey, Placement>>;
 };
+
+// Parts of the header the visitor can drag and resize on the preview.
+export const LAYOUT_LABELS = {
+  code: "รหัสสินค้า",
+  title: "จำนวนฮีโร่/สกิน",
+  stats: "อัตราชนะ/จำนวนเล่น",
+  chips: "แรงค์และไอเทม",
+  price: "ราคา",
+  hero: "รูปฮีโร่",
+} as const;
+export type LayoutKey = keyof typeof LAYOUT_LABELS;
+export type Placement = { dx: number; dy: number; scale: number };
+export type BannerBox = { key: LayoutKey; x: number; y: number; w: number; h: number };
+export const NO_PLACEMENT: Placement = { dx: 0, dy: 0, scale: 1 };
 
 export const NO_ITEMS = { background: null, hero: null, frame: null };
 
@@ -380,13 +396,6 @@ function drawHeader(
     }
     ctx.restore();
   }
-  // Hero picture (transparent PNG) on the right, standing on the bottom edge.
-  if (heroImg) {
-    const h = H * 0.96;
-    const w = Math.min(WIDTH * 0.62, (heroImg.naturalWidth / heroImg.naturalHeight) * h);
-    const hh = (w / heroImg.naturalWidth) * heroImg.naturalHeight;
-    ctx.drawImage(heroImg, WIDTH - w - PAD * 0.5, H - hh, w, hh);
-  }
 
   // Fade the bottom into the page so the skin grid joins smoothly.
   const fade = ctx.createLinearGradient(0, H - 170, 0, H);
@@ -398,9 +407,59 @@ function drawHeader(
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
+  // Each group is drawn moved/resized by the visitor's layout; its box (in banner
+  // pixels) is returned so the preview can tell what was touched.
+  const boxes: BannerBox[] = [];
+  type Rect = { x: number; y: number; w: number; h: number };
+  const place = (key: LayoutKey, ax: number, ay: number, draw: () => Rect | null) => {
+    const p = design.layout?.[key] ?? NO_PLACEMENT;
+    ctx.save();
+    // Never spills out of the header.
+    ctx.beginPath();
+    ctx.rect(0, 0, WIDTH, H);
+    ctx.clip();
+    ctx.translate(ax + p.dx, ay + p.dy);
+    ctx.scale(p.scale, p.scale);
+    ctx.translate(-ax, -ay);
+    const b = draw();
+    ctx.restore();
+    if (b) boxes.push({ key, x: ax + p.dx + (b.x - ax) * p.scale, y: ay + p.dy + (b.y - ay) * p.scale, w: b.w * p.scale, h: b.h * p.scale });
+  };
+  const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number): Rect => {
+    const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight);
+    return { x, y: y - size * 1.05, w: end - x, h: size * 1.35 };
+  };
+  const union = (rects: Rect[]): Rect | null => {
+    if (rects.length === 0) return null;
+    const x = Math.min(...rects.map((r) => r.x));
+    const y = Math.min(...rects.map((r) => r.y));
+    return {
+      x,
+      y,
+      w: Math.max(...rects.map((r) => r.x + r.w)) - x,
+      h: Math.max(...rects.map((r) => r.y + r.h)) - y,
+    };
+  };
+
+  // Hero picture (transparent PNG) on the right, standing on the bottom edge.
+  if (heroImg) {
+    const h = H * 0.96;
+    const w = Math.min(WIDTH * 0.62, (heroImg.naturalWidth / heroImg.naturalHeight) * h);
+    const hh = (w / heroImg.naturalWidth) * heroImg.naturalHeight;
+    const x = WIDTH - w - PAD * 0.5;
+    const y = H - hh;
+    place("hero", x, y, () => {
+      ctx.drawImage(heroImg, x, y, w, hh);
+      return { x, y, w, h: hh };
+    });
+  }
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+
   // Product code
   if (info.code.trim()) {
-    drawRuns(ctx, [{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, innerW, font, 700);
+    place("code", PAD, 34, () => runsBox([{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, 700));
   }
 
   // Big line: heroes & skins
@@ -410,7 +469,7 @@ function drawHeader(
     bigRuns.push({ text: "ฮีโร่ ", color: "#ffffff" }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
   }
   bigRuns.push({ text: "สกิน ", color: "#ffffff" }, { text: skinTotal, color: theme.accent });
-  drawRuns(ctx, bigRuns, PAD, 160, 88, innerW, font, 800);
+  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800));
 
   // Win rate & matches
   const statRuns: Run[] = [];
@@ -424,7 +483,7 @@ function drawHeader(
   if (info.matches.trim()) {
     statRuns.push({ text: "จำนวนเล่น ", color: "#ffffff" }, { text: fmtNum(info.matches), color: theme.accent });
   }
-  if (statRuns.length) drawRuns(ctx, statRuns, PAD, 216, 40, innerW, font, 600);
+  if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600));
 
   // Rank / VIP / items as chips, wrapping onto a second row if needed
   const chips: [string, string][] = [];
@@ -433,43 +492,57 @@ function drawHeader(
   if (info.nameCards.trim()) chips.push(["บัตรเปลี่ยนชื่อ", `${fmtNum(info.nameCards)} ใบ`]);
   if (info.coupons.trim()) chips.push(["คูปอง", `${fmtNum(info.coupons)} ใบ`]);
   if (info.extraItem.trim()) chips.push(["", info.extraItem.trim()]);
-  let cx = PAD;
-  let cy = 250;
-  for (const [label, value] of chips) {
-    ctx.font = `400 22px ${font}`;
-    const labelW = label ? ctx.measureText(label).width : 0;
-    ctx.font = `600 26px ${font}`;
-    const w = labelW + ctx.measureText(value).width + 44;
-    if (cx + w > WIDTH - PAD && cx > PAD) {
-      cx = PAD;
-      cy += 58;
-    }
-    cx += drawChip(ctx, cx, cy, label, value, theme.accent, "#ffffff", font) + 12;
+  if (chips.length) {
+    place("chips", PAD, 250, () => {
+      let cx = PAD;
+      let cy = 250;
+      let right = PAD;
+      for (const [label, value] of chips) {
+        ctx.font = `400 22px ${font}`;
+        const labelW = label ? ctx.measureText(label).width : 0;
+        ctx.font = `600 26px ${font}`;
+        const w = labelW + ctx.measureText(value).width + 44;
+        if (cx + w > WIDTH - PAD && cx > PAD) {
+          cx = PAD;
+          cy += 58;
+        }
+        cx += drawChip(ctx, cx, cy, label, value, theme.accent, "#ffffff", font) + 12;
+        right = Math.max(right, cx - 12);
+      }
+      return { x: PAD, y: 250, w: right - PAD, h: cy + 48 - 250 };
+    });
   }
 
   // Price block (bottom-left of the header)
-  if (info.installment.trim()) {
-    drawRuns(ctx, [{ text: info.installment.trim(), color: "#ffffff" }], PAD, H - 150, 32, innerW, font, 600);
+  if (info.installment.trim() || info.price.trim() || info.detail.trim()) {
+    place("price", PAD, H - 190, () => {
+      const parts: Rect[] = [];
+      if (info.installment.trim()) {
+        parts.push(runsBox([{ text: info.installment.trim(), color: "#ffffff" }], PAD, H - 150, 32, 600));
+      }
+      if (info.price.trim()) {
+        const num = fmtNum(info.price);
+        const runs: Run[] = info.priceOnly
+          ? [{ text: num, color: theme.accent }]
+          : [
+              { text: "ราคา ", color: "#ffffff", scale: 0.6 },
+              { text: num, color: theme.accent },
+              { text: " บาท", color: "#ffffff", scale: 0.6 },
+            ];
+        parts.push(runsBox(runs, PAD, H - 62, 104, 800));
+      }
+      if (info.detail.trim()) {
+        parts.push(runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));
+      }
+      return union(parts);
+    });
   }
-  if (info.price.trim()) {
-    const num = fmtNum(info.price);
-    const runs: Run[] = info.priceOnly
-      ? [{ text: num, color: theme.accent }]
-      : [
-          { text: "ราคา ", color: "#ffffff", scale: 0.6 },
-          { text: num, color: theme.accent },
-          { text: " บาท", color: "#ffffff", scale: 0.6 },
-        ];
-    drawRuns(ctx, runs, PAD, H - 62, 104, innerW, font, 800);
-  }
-  if (info.detail.trim()) {
-    drawRuns(ctx, [{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, innerW, font, 500);
-  }
+  return boxes;
 }
 
 // --- Main entry ------------------------------------------------------------
 
-export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOptions) {
+export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOptions): Promise<BannerBox[]> {
   const { design, skins, fontFamily: font, watermark } = options;
   const { info, showNames } = design;
   const theme = BANNER_THEMES[design.theme] ?? BANNER_THEMES.royal;
@@ -505,13 +578,13 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   canvas.width = WIDTH;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return [];
 
   // Page background below the header
   ctx.fillStyle = theme.bgBottom;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  drawHeader(ctx, design, skins, bgImage, font, heroImage);
+  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroImage);
   if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
 
   // Skin grid
@@ -636,4 +709,5 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     }
     ctx.restore();
   }
+  return boxes;
 }

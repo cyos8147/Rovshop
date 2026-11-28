@@ -667,7 +667,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   }
 
   if (watermark) {
-    // Drawn right-aligned, piece by piece: "ทำป้ายฟรีที่ OSCAR Gaming images"
+    // Drawn right-aligned, piece by piece: "ทำป้ายที่ OSCAR Gaming images"
     // with OSCAR bold in the accent colour.
     const parts: [string, string, string][] = [
       [`${watermark.text} `, `400 20px ${font}`, theme.muted],

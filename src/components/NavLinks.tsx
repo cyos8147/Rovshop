@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 const ITEMS = [
   { href: "/", label: "หน้าหลัก", match: (p: string) => p === "/" },
-  { href: "/sort", label: "ทำป้ายสกิน RoV", match: (p: string) => p.startsWith("/sort") },
+  { href: "/sort", label: "ทำป้ายสกิน Rov", match: (p: string) => p.startsWith("/sort") },
   { href: "/#pricing", label: "ราคา", match: () => false },
   { href: "/faq", label: "คำถามที่พบบ่อย", match: (p: string) => p.startsWith("/faq") },
 ];

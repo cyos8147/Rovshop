@@ -12,7 +12,7 @@ export async function Footer() {
           <div>
             <Logo size="sm" />
             <p className="mt-2 max-w-xs">
-              เว็บทำป้ายสกินเกม RoV เลือกสกิน ใส่ข้อมูลไอดี ได้ภาพเดียวพร้อมโพสต์
+              เว็บทำป้ายสกินเกม Rov เลือกสกิน ใส่ข้อมูลไอดี ได้ภาพเดียวพร้อมโพสต์
             </p>
           </div>
           <div>
@@ -20,7 +20,7 @@ export async function Footer() {
             <ul className="space-y-1">
               <li>
                 <a href="/sort" className="transition hover:text-gold">
-                  ทำป้ายสกิน RoV
+                  ทำป้ายสกิน Rov
                 </a>
               </li>
               <li>

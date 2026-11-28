@@ -22,11 +22,11 @@ const display = Montserrat({
 
 export const metadata: Metadata = {
   title: {
-    default: "OSCAR Gaming images — ทำป้ายสกิน RoV",
+    default: "OSCAR Gaming images — ทำป้ายสกิน Rov",
     template: "%s | OSCAR Gaming images",
   },
   description:
-    "เว็บทำป้ายสกินเกม RoV เลือกสกิน เลือกพื้นหลัง ใส่ข้อมูลไอดี แล้วได้ภาพเดียวพร้อมโพสต์ จัดฟรี จ่ายเมื่อดาวน์โหลด",
+    "เว็บทำป้ายสกินเกม Rov เลือกสกิน เลือกพื้นหลัง ใส่ข้อมูลไอดี แล้วได้ภาพเดียวพร้อมโพสต์ จ่ายเมื่อดาวน์โหลด",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

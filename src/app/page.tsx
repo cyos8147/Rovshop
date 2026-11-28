@@ -171,7 +171,7 @@ export default async function HomePage() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:py-20 lg:grid-cols-[1fr_430px]">
           {/* Centred when the picture sits below (phones, tablets); left-aligned beside it on wide screens. */}
           <div className="text-center lg:text-left">
-            <p className="text-sm font-semibold text-gold">ผลงานจริงจาก OSCAR</p>
+            <p className="text-sm font-semibold text-violet-soft">ผลงานจริงจาก OSCAR</p>
             <h2 className="mt-3 text-3xl font-bold leading-tight text-ink sm:text-4xl">
               ป้ายสวยระดับมืออาชีพ
               <span className="block bg-gradient-to-r from-[#fff3c4] via-[#e8b64a] to-[#f6d98a] bg-clip-text text-transparent">
@@ -222,7 +222,7 @@ export default async function HomePage() {
       {/* How it works: the four steps, as phone screenshots linked by arrows */}
       <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:py-20">
         <div className="text-center">
-          <p className="text-sm font-semibold text-gold">วิธีทำป้าย</p>
+          <p className="text-sm font-semibold text-violet-soft">วิธีทำป้าย</p>
           <h2 className="mt-3 text-3xl font-bold text-ink sm:text-4xl">ทำป้ายใน 4 ขั้นตอน</h2>
           <p className="mt-2 text-sm text-ink-muted lg:hidden">ปัดซ้าย-ขวาเพื่อดูแต่ละขั้นตอน</p>
         </div>

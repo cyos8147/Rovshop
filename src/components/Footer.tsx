@@ -6,7 +6,8 @@ export async function Footer() {
   const settings = await getSettings();
 
   return (
-    <footer className="mt-16 border-t border-border bg-bg-soft">
+    <footer className="relative mt-16 bg-bg-soft">
+      <div aria-hidden className="brand-rule top-0" />
       <div className="mx-auto max-w-6xl px-4 py-10 text-sm text-ink-muted">
         <div className="grid gap-8 md:grid-cols-3">
           <div>

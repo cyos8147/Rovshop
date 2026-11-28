@@ -35,7 +35,7 @@ export function NavLinks({ guest = false, member = false }: { guest?: boolean; m
               className={`relative px-3 py-2 transition ${active ? "font-semibold text-ink" : "text-ink-muted hover:text-ink"}`}
             >
               {item.label}
-              {active ? <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-gold" /> : null}
+              {active ? <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-violet-soft shadow-[0_0_8px_rgba(165,139,255,0.8)]" /> : null}
             </Link>
           );
         })}

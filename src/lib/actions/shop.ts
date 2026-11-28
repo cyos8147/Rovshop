@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { saveUploadedImage } from "@/lib/uploads";
-import { isShopKind } from "@/lib/shop";
+import { OSCAR_FRAMES, isShopKind } from "@/lib/shop";
 
 export type ShopFormState = { ok: boolean; message: string } | null;
 
@@ -72,12 +72,7 @@ async function addSetAction(formData: FormData, category: string, name: string, 
 
 // OSCAR's own frames (public/frames, drawn from design/frames/*.svg), added to the
 // shop once as free items; the admin sets their prices afterwards.
-const OSCAR_FRAMES = [
-  { file: "edge", name: "OSCAR ขอบทอง" },
-  { file: "crest", name: "OSCAR ตราสายฟ้า" },
-  { file: "twin", name: "OSCAR เส้นคู่ทองม่วง" },
-  { file: "corners", name: "OSCAR มุมทอง" },
-];
+
 
 export async function addOscarFramesAction(): Promise<ShopFormState> {
   await requireAdmin();

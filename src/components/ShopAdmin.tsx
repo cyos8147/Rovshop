@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { addOscarFramesAction, addShopItemsAction, deleteShopItemAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
-import { SHOP_KINDS } from "@/lib/shop";
+import { OSCAR_FRAMES, SHOP_KINDS } from "@/lib/shop";
 
 type Item = { id: string; kind: string; category: string; name: string; imageUrl: string; priceCents: number };
 
@@ -145,17 +145,21 @@ function OscarFrames() {
     <div className="card space-y-3 p-5">
       <div>
         <h2 className="font-semibold text-ink">กรอบ OSCAR สำเร็จรูป</h2>
-        <p className="mt-1 text-xs text-ink-muted">กรอบที่ออกแบบไว้ให้ร้านเรา 4 แบบ กดเพิ่มเข้าร้านแล้วไปตั้งราคาในแท็บกรอบรูป</p>
+        <p className="mt-1 text-xs text-ink-muted">
+          กรอบที่ออกแบบไว้ให้ร้านเรา {OSCAR_FRAMES.length} แบบ กดเพิ่มเข้าร้าน (เพิ่มเฉพาะแบบที่ยังไม่มี) แล้วไปตั้งราคาในแท็บกรอบรูป
+        </p>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {["edge", "crest", "twin", "corners"].map((f) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={f}
-            src={`/frames/oscar-${f}.png`}
-            alt=""
-            className="aspect-[1080/600] w-full rounded-lg bg-gradient-to-br from-[#2a1d4a] to-[#0c0a14] object-contain"
-          />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {OSCAR_FRAMES.map((f) => (
+          <figure key={f.file} className="space-y-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`/frames/oscar-${f.file}.png`}
+              alt=""
+              className="aspect-[1080/600] w-full rounded-lg bg-gradient-to-br from-[#2a1d4a] to-[#0c0a14] object-contain"
+            />
+            <figcaption className="truncate text-[11px] text-ink-muted">{f.name.replace("OSCAR ", "")}</figcaption>
+          </figure>
         ))}
       </div>
       <div className="flex items-center gap-3">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ShopPick } from "@/lib/shop";
 import { BACKGROUND_KEY, BackgroundStep, DetailsStep, PayStep, type SorterWallet } from "@/components/BannerBuilder";
 import { loadUserImages } from "@/lib/user-images";
 import {
@@ -56,10 +57,12 @@ export function SkinSorter({
   heroes,
   watermark,
   wallet,
+  shop = [],
 }: {
   heroes: SorterHero[];
   watermark: BannerWatermark;
   wallet: SorterWallet;
+  shop?: ShopPick[];
 }) {
   // Flat lookup of every skin with its hero name attached.
   const skinById = useMemo(() => {
@@ -89,6 +92,8 @@ export function SkinSorter({
   const [loaded, setLoaded] = useState(false);
 
   const [query, setQuery] = useState("");
+  // Without a search, heroes are listed first; tapping one opens its skins.
+  const [openHero, setOpenHero] = useState<string | null>(null);
   const [onlySelected, setOnlySelected] = useState(false);
 
   // Restore the previous session after mount (localStorage isn't available
@@ -258,7 +263,24 @@ export function SkinSorter({
             </div>
           </div>
 
+          {!query.trim() && !onlySelected && !openHero ? (
+            <HeroList
+              heroes={filteredHeroes}
+              selectedSet={selectedSet}
+              onOpen={(id) => {
+                setOpenHero(id);
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          ) : null}
+          {!query.trim() && !onlySelected && openHero ? (
+            <button type="button" onClick={() => setOpenHero(null)} className="btn-secondary">
+              ← รายชื่อฮีโร่
+            </button>
+          ) : null}
+
           {(() => {
+            if (!query.trim() && !onlySelected) return null;
             const letterOf = (name: string) => (/[A-Z]/i.test(name.charAt(0)) ? name.charAt(0).toUpperCase() : "#");
             const letters = [...new Set(filteredHeroes.map((h) => letterOf(h.name)))].sort((a, b) =>
               a === "#" ? 1 : b === "#" ? -1 : a.localeCompare(b)
@@ -278,10 +300,12 @@ export function SkinSorter({
             ) : null;
           })()}
 
-          {filteredHeroes.map((hero, index) => {
+          {filteredHeroes
+            .filter((hero) => query.trim() || onlySelected || hero.id === openHero)
+            .map((hero, index, list) => {
             const letterOf = (name: string) => (/[A-Z]/i.test(name.charAt(0)) ? name.charAt(0).toUpperCase() : "#");
             const letter = letterOf(hero.name);
-            const firstOfLetter = index === 0 || letterOf(filteredHeroes[index - 1].name) !== letter;
+            const firstOfLetter = list.length > 1 && (index === 0 || letterOf(list[index - 1].name) !== letter);
             const fullHero = heroes.find((h) => h.id === hero.id)!;
             const picked = fullHero.skins.filter((s) => selectedSet.has(s.id)).length;
             const allOn = picked === fullHero.skins.length;
@@ -409,7 +433,7 @@ export function SkinSorter({
       ) : null}
 
       {tab === "background" ? (
-        <BackgroundStep design={design} setDesign={setDesign} skins={ordered} watermark={watermark} />
+        <BackgroundStep design={design} setDesign={setDesign} skins={ordered} watermark={watermark} shop={shop} />
       ) : null}
       {tab === "details" ? (
         <DetailsStep design={design} setDesign={setDesign} skins={ordered} watermark={watermark} />
@@ -487,5 +511,70 @@ function SkinTile({
         </span>
       ) : null}
     </button>
+  );
+}
+
+// Heroes by first letter (with a jump bar); a tap opens the hero's skins.
+function HeroList({
+  heroes,
+  selectedSet,
+  onOpen,
+}: {
+  heroes: SorterHero[];
+  selectedSet: Set<string>;
+  onOpen: (id: string) => void;
+}) {
+  const letterOf = (name: string) => (/[A-Z]/i.test(name.charAt(0)) ? name.charAt(0).toUpperCase() : "#");
+  const groups = new Map<string, SorterHero[]>();
+  for (const hero of heroes) groups.set(letterOf(hero.name), [...(groups.get(letterOf(hero.name)) ?? []), hero]);
+  const letters = [...groups.keys()].sort((a, b) => (a === "#" ? 1 : b === "#" ? -1 : a.localeCompare(b)));
+  return (
+    <div className="space-y-4">
+      {letters.length > 1 ? (
+        <nav className="sticky top-[118px] z-20 -mx-1 flex flex-wrap gap-1 bg-bg/95 px-1 py-2 backdrop-blur">
+          {letters.map((l) => (
+            <a key={l} href={`#hero-${l}`} className="rounded-md border border-border px-2 py-0.5 text-sm text-ink-muted hover:border-gold hover:text-ink">
+              {l}
+            </a>
+          ))}
+        </nav>
+      ) : null}
+      {letters.map((letter) => (
+        <section key={letter} id={`hero-${letter}`} className="scroll-mt-40">
+          <h3 className="mb-2 flex items-center gap-3 text-sm font-semibold text-gold-soft">
+            {letter}
+            <span className="h-px flex-1 bg-border" />
+          </h3>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
+            {groups.get(letter)!.map((hero) => {
+              const picked = hero.skins.filter((s) => selectedSet.has(s.id)).length;
+              const cover = hero.skins.find((s) => s.imageUrl)?.imageUrl;
+              return (
+                <button
+                  key={hero.id}
+                  type="button"
+                  onClick={() => onOpen(hero.id)}
+                  className={`overflow-hidden rounded-xl border-2 bg-bg-soft text-left transition hover:border-gold ${picked ? "border-gold/70" : "border-transparent"}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={cover ?? `/api/placeholder?text=${encodeURIComponent(hero.name)}&w=200&h=260`}
+                    alt=""
+                    loading="lazy"
+                    className="aspect-[3/4] w-full object-cover"
+                  />
+                  <span className="block truncate px-1.5 pt-1 text-sm font-medium text-ink">{hero.name}</span>
+                  <span className="block px-1.5 pb-1 text-xs text-ink-muted">
+                    {picked > 0 ? <span className="text-gold">เลือก {picked}</span> : null}
+                    {picked > 0 ? " / " : ""}
+                    {hero.skins.length} สกิน
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

@@ -106,7 +106,10 @@ export type ChargeResult =
 export async function chargeDownloadAction(
   skinIds: string[],
   noWatermark: boolean,
-  expectPlan = false
+  expectPlan = false,
+  // Shop items on the banner (background, hero picture, frame): their prices are
+  // added to the download, also for monthly members.
+  itemIds: string[] = []
 ): Promise<ChargeResult> {
   const session = await getSession();
   if (!session?.user?.id) return { ok: false, reason: "login", message: "กรุณาเข้าสู่ระบบก่อนดาวน์โหลด" };
@@ -121,18 +124,28 @@ export async function chargeDownloadAction(
   if (session.user.role === "ADMIN") return { ok: true, balanceCents: 0, costCents: 0 };
   const userId = session.user.id;
 
-  // Monthly plan active → free, unlimited (still logged for the stats).
-  const member = await prisma.user.findUnique({ where: { id: userId }, select: { paidUntil: true, coinCents: true } });
-  if (member?.paidUntil && member.paidUntil.getTime() > Date.now()) {
-    await prisma.download.create({ data: { userId, skinCount, costCents: 0 } });
-    return { ok: true, balanceCents: member.coinCents, costCents: 0 };
+  if (!Array.isArray(itemIds) || itemIds.length > 3 || itemIds.some((id) => typeof id !== "string")) {
+    return { ok: false, reason: "invalid", message: "ข้อมูลไม่ถูกต้อง" };
   }
-  if (expectPlan) {
+  const items = await prisma.shopItem.findMany({ where: { id: { in: [...new Set(itemIds)] } }, select: { priceCents: true } });
+  if (items.length !== new Set(itemIds).size) {
+    return { ok: false, reason: "invalid", message: "มีรูปจากร้านที่ถูกเอาออกแล้ว กรุณาเลือกใหม่" };
+  }
+  const itemsCost = items.reduce((sum, item) => sum + item.priceCents, 0);
+
+  // Monthly plan active → skins free, unlimited (still logged for the stats); shop items are still paid.
+  const member = await prisma.user.findUnique({ where: { id: userId }, select: { paidUntil: true, coinCents: true } });
+  const planActive = Boolean(member?.paidUntil && member.paidUntil.getTime() > Date.now());
+  if (planActive && itemsCost === 0) {
+    await prisma.download.create({ data: { userId, skinCount, costCents: 0 } });
+    return { ok: true, balanceCents: member?.coinCents ?? 0, costCents: 0 };
+  }
+  if (expectPlan && !planActive) {
     return { ok: false, reason: "invalid", message: "รายเดือนหมดอายุแล้ว กรุณารีเฟรชหน้าเพื่อดูราคา" };
   }
 
   const settings = await getSettings();
-  const cost = downloadCostCents(skinCount, Boolean(noWatermark), settings);
+  const cost = (planActive ? 0 : downloadCostCents(skinCount, Boolean(noWatermark), settings)) + itemsCost;
 
   const result = await prisma.$transaction(async (tx) => {
     const { count } = await tx.user.updateMany({

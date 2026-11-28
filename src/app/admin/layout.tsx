@@ -36,7 +36,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               href="/admin/decorations"
               className="block rounded-lg px-3 py-2 text-ink transition hover:bg-bg-soft"
             >
-              ของตกแต่ง
+              อุปกรณ์เสริม
             </Link>
             <Link
               href="/admin/payments"

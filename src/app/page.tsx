@@ -265,7 +265,7 @@ export default async function HomePage() {
             {
               price: `${c(settings.skinPriceCents)} โทเคน`,
               was: settings.skinPriceFullCents > settings.skinPriceCents ? c(settings.skinPriceFullCents) : null,
-              label: "ดาวน์โหลดป้าย คิดต่อสกินหรือของตกแต่งในภาพ",
+              label: "ดาวน์โหลดป้าย คิดต่อสกินหรืออุปกรณ์เสริมในภาพ",
               gold: true,
             },
             { price: "ตามราคาในร้าน", label: "พื้นหลัง ตัวละคร และกรอบจากร้าน (ใส่หรือไม่ใส่ก็ได้)" },

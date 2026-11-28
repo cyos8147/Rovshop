@@ -4,7 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ShopPick } from "@/lib/shop";
 import { DECORATION_KINDS, MAX_DECORATIONS, type DecorationKind, type DecorationPick } from "@/lib/decorations";
 import { SkinOrderGrid } from "@/components/SkinOrderGrid";
-import { BACKGROUND_KEY, STICKER_PREFIX, BackgroundStep, DetailsStep, PayStep, type SorterWallet } from "@/components/BannerBuilder";
+import {
+  BACKGROUND_KEY,
+  STICKER_PREFIX,
+  BackgroundStep,
+  BannerPreview,
+  DetailsStep,
+  PayStep,
+  StepLayout,
+  type SorterWallet,
+} from "@/components/BannerBuilder";
 import { loadUserImages } from "@/lib/user-images";
 import {
   BANNER_THEMES,
@@ -23,14 +32,15 @@ export type SorterHero = {
 };
 
 type SortMode = "hero" | "manual";
-type Tab = "pick" | "background" | "details" | "pay";
-type PickView = "pick" | "deco" | "order";
+type Tab = "pick" | "extras" | "background" | "details" | "pay";
+type PickView = "pick" | "order";
 
 const STEPS: { key: Tab; label: string; short: string }[] = [
-  { key: "pick", label: "1. เลือกสกิน", short: "พื้นหลัง" },
-  { key: "background", label: "2. พื้นหลัง", short: "ข้อมูลไอดี" },
-  { key: "details", label: "3. ข้อมูลไอดี", short: "ชำระเงิน" },
-  { key: "pay", label: "4. ชำระเงิน", short: "" },
+  { key: "pick", label: "1. เลือกสกิน", short: "อุปกรณ์เสริม" },
+  { key: "extras", label: "2. อุปกรณ์เสริม", short: "พื้นหลัง" },
+  { key: "background", label: "3. พื้นหลัง", short: "ข้อมูลไอดี" },
+  { key: "details", label: "4. ข้อมูลไอดี", short: "ชำระเงิน" },
+  { key: "pay", label: "5. ชำระเงิน", short: "" },
 ];
 
 export type { SorterWallet };
@@ -222,7 +232,7 @@ export function SkinSorter({
     <div className="pb-28">
       {/* Steps */}
       <div className="sticky top-[71px] z-30 -mx-4 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur">
-        <div className="grid grid-cols-4 gap-1 rounded-xl bg-bg-soft p-1 text-xs sm:text-sm">
+        <div className="grid grid-cols-5 gap-1 rounded-xl bg-bg-soft p-1 text-xs leading-tight sm:text-sm">
           {STEPS.map(({ key, label }) => (
             <button
               key={key}
@@ -244,7 +254,6 @@ export function SkinSorter({
           {(
             [
               ["pick", "เลือกสกิน"],
-              ["deco", `ของตกแต่ง${pickedDecorations.length ? ` (${pickedDecorations.length})` : ""}`],
               ["order", `จัดเรียง (${ordered.length})`],
             ] as [PickView, string][]
           ).map(([view, label]) => (
@@ -301,9 +310,6 @@ export function SkinSorter({
         </div>
       ) : null}
 
-      {tab === "pick" && pickView === "deco" ? (
-        <DecorationPicker items={decorations} selected={decoSelected} onToggle={toggleDecoration} onClear={(ids) => setDecoSelected((prev) => prev.filter((id) => !ids.includes(id)))} />
-      ) : null}
 
       {tab === "pick" && pickView === "order" ? (
         <div className="mt-4 space-y-4">
@@ -355,6 +361,16 @@ export function SkinSorter({
         </div>
       ) : null}
 
+      {tab === "extras" ? (
+        <StepLayout preview={<BannerPreview design={bannerDesign} skins={ordered} watermark={watermark} preview setDesign={setDesign} />}>
+          <DecorationPicker
+            items={decorations}
+            selected={decoSelected}
+            onToggle={toggleDecoration}
+            onClear={(ids) => setDecoSelected((prev) => prev.filter((id) => !ids.includes(id)))}
+          />
+        </StepLayout>
+      ) : null}
       {tab === "background" ? (
         <BackgroundStep design={bannerDesign} setDesign={setDesign} skins={ordered} watermark={watermark} shop={shop} />
       ) : null}
@@ -373,7 +389,7 @@ export function SkinSorter({
             {pickedDecorations.length ? (
               <>
                 {" "}
-                · <span className="font-bold text-gold">{pickedDecorations.length}</span> ของตกแต่ง
+                · <span className="font-bold text-gold">{pickedDecorations.length}</span> อุปกรณ์เสริม
               </>
             ) : null}
           </p>
@@ -387,7 +403,7 @@ export function SkinSorter({
               <button
                 type="button"
                 onClick={() => goTo(STEPS[stepIndex + 1].key)}
-                disabled={tab === "pick" && ordered.length === 0 && pickedDecorations.length === 0}
+                disabled={tab === "extras" && ordered.length === 0 && pickedDecorations.length === 0}
                 className="btn-primary"
               >
                 ถัดไป: {STEPS[stepIndex].short}
@@ -545,7 +561,7 @@ function NamePicker({
   );
 }
 
-// Decorations by kind (tabs), each a picture with its name; tap to add or remove.
+// Step 2, "อุปกรณ์เสริม": decorations by kind (tabs), each a picture with its name; tap to add or remove.
 function DecorationPicker({
   items,
   selected,
@@ -568,9 +584,9 @@ function DecorationPicker({
   const wide = kind === "KILL";
 
   return (
-    <div className="mt-4 space-y-3">
+    <div className="space-y-3">
       <div className="card space-y-3 p-3">
-        <div className="grid grid-cols-5 gap-1 rounded-xl border border-border p-1 text-sm" role="tablist" aria-label="หมวดของตกแต่ง">
+        <div className="grid grid-cols-5 gap-1 rounded-xl border border-border p-1 text-sm" role="tablist" aria-label="หมวดอุปกรณ์เสริม">
           {DECORATION_KINDS.map((k) => {
             const n = items.filter((d) => d.kind === k.key && chosen.has(d.id)).length;
             return (
@@ -609,7 +625,7 @@ function DecorationPicker({
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-sm text-ink-muted">ไม่พบ{label}ที่ค้นหา</p>
       ) : (
-        <div className={`grid gap-2 ${wide ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"}`}>
+        <div className={`grid gap-2 ${wide ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-2" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-3"}`}>
           {shown.map((d) => {
             const on = chosen.has(d.id);
             return (

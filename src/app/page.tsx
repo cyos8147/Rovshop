@@ -1,7 +1,6 @@
 import { existsSync } from "fs";
 import { join } from "path";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
 import { formatCoins } from "@/lib/coins";
 import { LogoMark } from "@/components/Logo";
@@ -101,7 +100,7 @@ function RecentBanners({ rows }: { rows: PurchasedBanner[] }) {
 }
 
 export default async function HomePage() {
-  const [settings, skinCount, session] = await Promise.all([getSettings(), prisma.skin.count(), getSession()]);
+  const [settings, session] = await Promise.all([getSettings(), getSession()]);
   // Signed-in members can grab their latest banners again straight from here.
   const recent =
     session?.user?.role === "MEMBER" ? await memberBanners(session.user.id, { take: 4, availableOnly: true }) : [];
@@ -116,49 +115,42 @@ export default async function HomePage() {
     <div>
       {recent.length > 0 ? <RecentBanners rows={recent} /> : null}
 
-      {/* Hero */}
+      {/* Hero: the OSCAR mark (or the hero artwork) and the name, centred */}
       <section className="relative overflow-hidden border-b border-border">
-        <BrandBackdrop />
+        <BrandBackdrop centered />
         {heroArt ? (
           <div aria-hidden className="pointer-events-none absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={heroArt}
               alt=""
-              className="absolute inset-y-0 right-0 h-full w-full object-cover object-top md:w-[62%]"
+              className="absolute inset-0 h-full w-full object-cover object-top opacity-70"
               style={{
-                maskImage: "linear-gradient(to right, transparent 0%, #000 40%)",
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, #000 40%)",
+                maskImage: "radial-gradient(ellipse at center, #000 35%, transparent 78%)",
+                WebkitMaskImage: "radial-gradient(ellipse at center, #000 35%, transparent 78%)",
               }}
             />
-            <div className="absolute inset-0 bg-[#0b0b13]/55 md:hidden" />
+            <div className="absolute inset-0 bg-[#0b0b13]/35" />
           </div>
-        ) : (
-          <LogoMark className="pointer-events-none absolute right-[9%] top-1/2 hidden h-72 w-72 -translate-y-1/2 opacity-[0.16] md:block" />
-        )}
+        ) : null}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-[42%] h-[30rem] w-[30rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(109,77,242,0.38),transparent_65%)] blur-2xl"
+        />
 
-        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-24">
-          <h1 className="font-display font-extrabold uppercase leading-none">
-            <span className="block bg-gradient-to-b from-[#e3ddf6] to-[#a898d8] bg-clip-text text-5xl tracking-[0.16em] text-transparent sm:text-7xl">
+        <div className="relative mx-auto flex max-w-6xl flex-col items-center px-4 py-14 text-center sm:py-20">
+          {heroArt ? null : (
+            <LogoMark className="h-36 w-36 drop-shadow-[0_0_40px_rgba(124,92,255,0.7)] sm:h-52 sm:w-52" />
+          )}
+          <h1 className={`font-brand uppercase leading-none ${heroArt ? "" : "mt-6"}`}>
+            {/* The extra left padding balances the letter spacing after the last letter. */}
+            <span className="block bg-gradient-to-b from-[#fff7e0] via-[#f5d78e] to-[#c8922e] bg-clip-text pl-[0.14em] text-6xl font-black tracking-[0.14em] text-transparent drop-shadow-[0_6px_28px_rgba(232,182,74,0.35)] sm:text-8xl">
               Oscar
             </span>
-            <span className="mt-3 block text-xl font-medium tracking-[0.34em] text-ink/80 sm:text-3xl">Gaming Images</span>
+            <span className="mt-4 block pl-[0.5em] text-base font-bold tracking-[0.5em] text-violet-soft sm:text-2xl">
+              Gaming Images
+            </span>
           </h1>
-          <p className="mt-8 text-xl font-bold text-ink sm:text-2xl">ทำป้ายสกิน Rov เสร็จในไม่กี่นาที</p>
-          <p className="mt-1 max-w-md text-ink-muted">
-            เลือกสกิน เลือกพื้นหลัง ใส่ข้อมูลไอดี แล้วได้ภาพเดียวพร้อมโพสต์ ค้นหาง่าย ภาพคมชัด ใช้ได้ทั้งมือถือและคอม
-          </p>
-          <div className="mt-7 grid w-fit grid-cols-2 gap-3">
-            <Link href="/sort" className="btn-primary px-7">
-              เริ่มทำป้าย
-            </Link>
-            <Link href="/sort" className="btn-secondary px-7">
-              ดูสกินทั้งหมด
-            </Link>
-          </div>
-          <p className="mt-7 max-w-md text-sm leading-relaxed text-ink-muted">
-            มี {skinCount.toLocaleString("th-TH")} สกินให้เลือก ตกแต่งและดูตัวอย่างก่อนจ่าย คิด {c(settings.skinPriceCents)} โทเคนต่อสกินตอนดาวน์โหลด
-          </p>
         </div>
       </section>
 

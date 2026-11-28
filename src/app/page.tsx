@@ -7,6 +7,8 @@ import { formatCoins } from "@/lib/coins";
 import { LogoMark } from "@/components/Logo";
 import { BrandBackdrop } from "@/components/BrandBackdrop";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
+import { getSession } from "@/lib/auth";
+import { memberBanners, type PurchasedBanner } from "@/lib/purchases";
 
 const STEPS = [
   {
@@ -58,8 +60,51 @@ function StepArrow() {
   );
 }
 
+// The member's latest purchased banners, each with a download button.
+function RecentBanners({ rows }: { rows: PurchasedBanner[] }) {
+  const day = (d: Date) => d.toLocaleDateString("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
+  return (
+    <section className="border-b border-border bg-bg-soft/60">
+      <div className="mx-auto max-w-6xl px-4 py-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold text-ink">ป้ายที่ซื้อล่าสุด</h2>
+          <Link href="/account/history" className="text-sm text-gold hover:underline">
+            ดูทั้งหมดในประวัติการซื้อ →
+          </Link>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {rows.map((r) => (
+            <div key={r.id} className="card flex flex-col overflow-hidden">
+              {r.view ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={r.view} alt="ป้ายที่ซื้อ" loading="lazy" className="aspect-[4/3] w-full bg-bg object-cover object-top" />
+              ) : null}
+              <div className="flex flex-1 flex-col gap-2 p-2.5">
+                <p className="text-xs leading-relaxed text-ink-muted">
+                  <span className="block truncate">
+                    {day(r.createdAt)} · {r.skinCount} สกิน
+                  </span>
+                  <span className={r.daysLeft <= 7 ? "font-semibold text-rose-300" : ""}>เหลือ {r.daysLeft} วัน</span>
+                </p>
+                {r.file ? (
+                  <a href={r.file} className="btn-primary mt-auto block w-full py-2 text-sm">
+                    ดาวน์โหลด
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default async function HomePage() {
-  const [settings, skinCount] = await Promise.all([getSettings(), prisma.skin.count()]);
+  const [settings, skinCount, session] = await Promise.all([getSettings(), prisma.skin.count(), getSession()]);
+  // Signed-in members can grab their latest banners again straight from here.
+  const recent =
+    session?.user?.role === "MEMBER" ? await memberBanners(session.user.id, { take: 4, availableOnly: true }) : [];
   // Optional artwork: set in /admin/settings, or drop a file at public/hero-bg.jpg (.webp/.png).
   const heroArt =
     settings.heroArtUrl ??
@@ -69,6 +114,8 @@ export default async function HomePage() {
 
   return (
     <div>
+      {recent.length > 0 ? <RecentBanners rows={recent} /> : null}
+
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-border">
         <BrandBackdrop />
@@ -101,7 +148,7 @@ export default async function HomePage() {
           <p className="mt-1 max-w-md text-ink-muted">
             เลือกสกิน เลือกพื้นหลัง ใส่ข้อมูลไอดี แล้วได้ภาพเดียวพร้อมโพสต์ ค้นหาง่าย ภาพคมชัด ใช้ได้ทั้งมือถือและคอม
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-7 grid w-fit grid-cols-2 gap-3">
             <Link href="/sort" className="btn-primary px-7">
               เริ่มทำป้าย
             </Link>
@@ -144,7 +191,8 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
+            {/* Equal columns keep the two buttons the same width. */}
+            <div className="mx-auto mt-8 grid w-fit grid-cols-2 gap-3 lg:mx-0">
               <Link href="/sort" className="btn-primary px-7">
                 เริ่มทำป้าย
               </Link>
@@ -256,7 +304,7 @@ export default async function HomePage() {
             </div>
           ))}
         </dl>
-        <div className="mt-6 flex flex-wrap gap-3">
+        <div className="mt-6 grid w-fit grid-cols-2 gap-3">
           <Link href="/sort" className="btn-primary px-6">
             เริ่มทำป้าย
           </Link>

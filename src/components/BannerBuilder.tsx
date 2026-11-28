@@ -84,6 +84,9 @@ export function BannerPreview({
   // Fingers on the header, and a two-finger pinch that resizes one part.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ key: LayoutKey; dist: number; base: Placement; box: BannerBox; frame: number } | null>(null);
+  // Alignment lines shown while dragging (banner pixels): where the moved part
+  // lines up with the middle of the header or with another part's edge or centre.
+  const [guides, setGuides] = useState<{ xs: number[]; ys: number[] }>({ xs: [], ys: [] });
 
   // Re-render (debounced) whenever anything on the banner changes. A newer
   // render supersedes older ones still waiting on images. While dragging it
@@ -233,7 +236,7 @@ export function BannerPreview({
               </button>
             </>
           ) : (
-            <span className="text-ink-muted">ลากตัวหนังสือหรือตัวละครบนป้ายเพื่อย้าย ใช้สองนิ้วถ่าง/หุบเพื่อขยาย/ย่อ</span>
+            <span className="text-ink-muted">ลากตัวหนังสือหรือรูปบนป้ายเพื่อย้าย (มีเส้นสีชมพูขึ้นเมื่อตรงกัน) ใช้สองนิ้วถ่าง/หุบเพื่อขยาย/ย่อ</span>
           )}
           {moved ? (
             <button
@@ -292,20 +295,37 @@ export function BannerPreview({
               if (!d) return;
               const { x, y } = pointAt(event);
               // Keep at least part of it inside the header.
-              const left = Math.min(BANNER_WIDTH - 60, Math.max(60 - d.box.w, d.box.x + x - d.x));
-              const top = Math.min(BANNER_HEADER_HEIGHT - 40, Math.max(40 - d.box.h, d.box.y + y - d.y));
+              let left = Math.min(BANNER_WIDTH - 60, Math.max(60 - d.box.w, d.box.x + x - d.x));
+              let top = Math.min(BANNER_HEADER_HEIGHT - 40, Math.max(40 - d.box.h, d.box.y + y - d.y));
+              // Snap to the nearest alignment within a few screen pixels, and show the lines.
+              const reach = 7 * (BANNER_WIDTH / overlayRef.current!.getBoundingClientRect().width);
+              const others = boxes.filter((b) => b.key !== d.key);
+              const xs = [BANNER_WIDTH / 2, ...others.flatMap((b) => [b.x, b.x + b.w / 2, b.x + b.w])];
+              const ys = [BANNER_HEADER_HEIGHT / 2, ...others.flatMap((b) => [b.y, b.y + b.h / 2, b.y + b.h])];
+              left += snapShift([left, left + d.box.w / 2, left + d.box.w], xs, reach);
+              top += snapShift([top, top + d.box.h / 2, top + d.box.h], ys, reach);
+              const lines = {
+                xs: linedUp([left, left + d.box.w / 2, left + d.box.w], xs),
+                ys: linedUp([top, top + d.box.h / 2, top + d.box.h], ys),
+              };
               const next = { ...d.base, dx: d.base.dx + left - d.box.x, dy: d.base.dy + top - d.box.y };
               window.cancelAnimationFrame(d.frame);
-              d.frame = window.requestAnimationFrame(() => setPlacement(d.key, next));
+              d.frame = window.requestAnimationFrame(() => {
+                setPlacement(d.key, next);
+                setGuides(lines);
+              });
             }}
             onPointerUp={(event) => {
               pointers.current.delete(event.pointerId);
+              if (drag.current) window.cancelAnimationFrame(drag.current.frame);
               drag.current = null;
+              setGuides({ xs: [], ys: [] });
               if (pointers.current.size < 2) pinch.current = null;
             }}
             onPointerCancel={(event) => {
               pointers.current.delete(event.pointerId);
               drag.current = null;
+              setGuides({ xs: [], ys: [] });
               pinch.current = null;
             }}
           >
@@ -323,6 +343,22 @@ export function BannerPreview({
                 }}
               />
             ))}
+            {guides.xs.map((gx) => (
+              <span
+                key={`gx-${gx}`}
+                data-guide="x"
+                className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[#ff4fd8] shadow-[0_0_6px_#ff4fd8]"
+                style={{ left: `${(gx / BANNER_WIDTH) * 100}%` }}
+              />
+            ))}
+            {guides.ys.map((gy) => (
+              <span
+                key={`gy-${gy}`}
+                data-guide="y"
+                className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 bg-[#ff4fd8] shadow-[0_0_6px_#ff4fd8]"
+                style={{ top: `${(gy / BANNER_HEADER_HEIGHT) * 100}%` }}
+              />
+            ))}
           </div>
         ) : null}
       </div>
@@ -334,6 +370,28 @@ export function BannerPreview({
       {error ? <p className="p-2 text-sm text-rose-300">{error}</p> : null}
     </div>
   );
+}
+
+// How far to move so the closest of `edges` (left/centre/right, or top/middle/bottom)
+// lands exactly on a target line, if one is within `reach`; otherwise 0.
+function snapShift(edges: number[], targets: number[], reach: number) {
+  let best = 0;
+  let bestGap = reach;
+  for (const e of edges) {
+    for (const t of targets) {
+      const gap = Math.abs(t - e);
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = t - e;
+      }
+    }
+  }
+  return best;
+}
+
+// The target lines that `edges` now sit on (to draw as guides).
+function linedUp(edges: number[], targets: number[]) {
+  return [...new Set(targets.filter((t) => edges.some((e) => Math.abs(t - e) < 0.5)).map((t) => Math.round(t)))];
 }
 
 // Controls on the right (below on phones), live preview on the left.

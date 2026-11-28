@@ -70,6 +70,31 @@ async function addSetAction(formData: FormData, category: string, name: string, 
   return { ok: true, message: "เพิ่มพื้นหลังและตัวละครแล้ว" };
 }
 
+// OSCAR's own frames (public/frames, drawn from design/frames/*.svg), added to the
+// shop once as free items; the admin sets their prices afterwards.
+const OSCAR_FRAMES = [
+  { file: "edge", name: "OSCAR ขอบทอง" },
+  { file: "crest", name: "OSCAR ตราสายฟ้า" },
+  { file: "twin", name: "OSCAR เส้นคู่ทองม่วง" },
+  { file: "corners", name: "OSCAR มุมทอง" },
+];
+
+export async function addOscarFramesAction(): Promise<ShopFormState> {
+  await requireAdmin();
+  const urls = OSCAR_FRAMES.map((f) => `/frames/oscar-${f.file}.png`);
+  const existing = new Set(
+    (await prisma.shopItem.findMany({ where: { imageUrl: { in: urls } }, select: { imageUrl: true } })).map((i) => i.imageUrl)
+  );
+  const missing = OSCAR_FRAMES.filter((f) => !existing.has(`/frames/oscar-${f.file}.png`));
+  if (missing.length === 0) return { ok: true, message: "มีกรอบ OSCAR ครบแล้ว" };
+  await prisma.shopItem.createMany({
+    data: missing.map((f) => ({ kind: "FRAME", category: "OSCAR", name: f.name, imageUrl: `/frames/oscar-${f.file}.png`, priceCents: 0 })),
+  });
+  revalidatePath("/admin/shop");
+  revalidatePath("/sort");
+  return { ok: true, message: `เพิ่มกรอบ OSCAR ${missing.length} แบบแล้ว ตั้งราคาได้ในแท็บกรอบรูป` };
+}
+
 export async function updateShopItemAction(id: string, data: { name: string; category: string; price: string }) {
   await requireAdmin();
   const price = priceCents(data.price);

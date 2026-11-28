@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">
+<defs>
+  <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="130" spreadMethod="reflect">
+    <stop offset="0" stop-color="#fff5cf"/>
+    <stop offset=".22" stop-color="#e8c065"/>
+    <stop offset=".45" stop-color="#a87a22"/>
+    <stop offset=".62" stop-color="#f6db8c"/>
+    <stop offset=".82" stop-color="#c08f2e"/>
+    <stop offset="1" stop-color="#f2d27c"/>
+  </linearGradient>
+  <filter id="sh" x="-10%" y="-10%" width="120%" height="120%">
+    <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".65"/>
+  </filter>
+  <filter id="neon" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur stdDeviation="3" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+
+<g filter="url(#sh)" fill="none" stroke="url(#g)" stroke-linejoin="miter" stroke-linecap="square">
+  <path d="M690,14 H1044 L1066,36 V564 L1044,586 H36 L14,564 V36 L36,14 H390" stroke-width="2.4"/>
+  <path d="M506,28 L476,14 H390 M574,28 L604,14 H690" stroke-width="2.4"/>
+  <path d="M500,37 L470,23 H412 M580,37 L610,23 H668" stroke-width="1.4"/>
+  <path d="M494,46 L464,32 H436 M586,46 L616,32 H644" stroke-width="1"/>
+  <g stroke-width="5">
+    <path d="M14,500 V564 L36,586 H100"/>
+    <path d="M980,586 H1044 L1066,564 V500"/>
+    <path d="M14,90 V36 L36,14 H80"/>
+    <path d="M1000,14 H1044 L1066,36 V90"/>
+  </g>
+</g>
+<g filter="url(#sh)">
+  <path d="M540,2 L568,30 L540,58 L512,30 Z" fill="url(#g)" stroke="#3a2608" stroke-width="1.2"/>
+  <path d="M540,10 L560,30 L540,50 L520,30 Z" fill="none" stroke="#3a2608" stroke-width="1" opacity=".55"/>
+  <path d="M545,16 L531,33 L540,33 L535,46 L550,27 L541,27 L547,16 Z" fill="#2b1650"/>
+  <path d="M540,578 L551,586 L540,594 L529,586 Z" fill="url(#g)" stroke="#3a2608" stroke-width="1"/>
+</g>
+</svg>

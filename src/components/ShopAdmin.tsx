@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState, useTransition } from "react";
-import { addShopItemsAction, deleteShopItemAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
+import { addOscarFramesAction, addShopItemsAction, deleteShopItemAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
 import { SHOP_KINDS } from "@/lib/shop";
 
 type Item = { id: string; kind: string; category: string; name: string; imageUrl: string; priceCents: number };
@@ -92,6 +92,8 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         </button>
       </form>
 
+      <OscarFrames />
+
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           {SHOP_KINDS.map((k) => (
@@ -113,6 +115,47 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
             </div>
           </section>
         ))}
+      </div>
+    </div>
+  );
+}
+
+// One tap adds OSCAR's own frame designs to the shop.
+function OscarFrames() {
+  const [note, setNote] = useState("");
+  const [busy, start] = useTransition();
+  return (
+    <div className="card space-y-3 p-5">
+      <div>
+        <h2 className="font-semibold text-ink">กรอบ OSCAR สำเร็จรูป</h2>
+        <p className="mt-1 text-xs text-ink-muted">กรอบที่ออกแบบไว้ให้ร้านเรา 4 แบบ กดเพิ่มเข้าร้านแล้วไปตั้งราคาในแท็บกรอบรูป</p>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {["edge", "crest", "twin", "corners"].map((f) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={f}
+            src={`/frames/oscar-${f}.png`}
+            alt=""
+            className="aspect-[1080/600] w-full rounded-lg bg-gradient-to-br from-[#2a1d4a] to-[#0c0a14] object-contain"
+          />
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          disabled={busy}
+          className="btn-primary"
+          onClick={() =>
+            start(async () => {
+              const r = await addOscarFramesAction();
+              setNote(r?.message ?? "");
+            })
+          }
+        >
+          เพิ่มเข้าร้าน
+        </button>
+        <span className="text-sm text-ink-muted">{note}</span>
       </div>
     </div>
   );

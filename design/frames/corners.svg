@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">
+<defs>
+  <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="130" spreadMethod="reflect">
+    <stop offset="0" stop-color="#fff5cf"/>
+    <stop offset=".22" stop-color="#e8c065"/>
+    <stop offset=".45" stop-color="#a87a22"/>
+    <stop offset=".62" stop-color="#f6db8c"/>
+    <stop offset=".82" stop-color="#c08f2e"/>
+    <stop offset="1" stop-color="#f2d27c"/>
+  </linearGradient>
+  <filter id="sh" x="-10%" y="-10%" width="120%" height="120%">
+    <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".65"/>
+  </filter>
+  <filter id="neon" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur stdDeviation="3" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+
+<g id="c" filter="url(#sh)">
+  <g fill="none" stroke="url(#g)" stroke-linecap="square">
+    <path d="M14,150 V14 H150" stroke-width="3.2"/>
+    <path d="M25,112 V25 H112" stroke-width="1.6"/>
+    <path d="M35,78 V35 H78" stroke-width="1.1"/>
+    <path d="M14,72 A58,58 0 0 1 72,14" stroke-width="1" opacity=".7"/>
+  </g>
+  <g fill="url(#g)">
+    <path d="M14,3 L25,14 L14,25 L3,14 Z" stroke="#3a2608" stroke-width="1"/>
+    <circle cx="170" cy="14" r="2.6"/><circle cx="186" cy="14" r="2"/><circle cx="200" cy="14" r="1.5"/>
+    <circle cx="14" cy="170" r="2.6"/><circle cx="14" cy="186" r="2"/><circle cx="14" cy="200" r="1.5"/>
+  </g>
+</g>
+<use href="#c" transform="translate(1080,0) scale(-1,1)"/>
+<use href="#c" transform="translate(0,600) scale(1,-1)"/>
+<use href="#c" transform="translate(1080,600) scale(-1,-1)"/>
+</svg>

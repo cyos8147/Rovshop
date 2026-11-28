@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { formatCoins } from "@/lib/coins";
-import { signedPrivateUrl } from "@/lib/uploads";
-import { BANNER_KEEP_DAYS, bannerDaysLeft, bannerExpiresAt } from "@/lib/retention";
+import { memberBanners } from "@/lib/purchases";
+import { BANNER_KEEP_DAYS, bannerExpiresAt } from "@/lib/retention";
 import { purgeExpiredBannersQuietly } from "@/lib/banner-cleanup";
 
 export const metadata: Metadata = { title: "ประวัติการซื้อ" };
@@ -20,27 +19,7 @@ export default async function PurchaseHistoryPage() {
   if (!session?.user?.id) redirect("/login?callbackUrl=/account/history");
   after(purgeExpiredBannersQuietly);
 
-  const downloads = await prisma.download.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-    take: 60,
-    select: { id: true, createdAt: true, skinCount: true, costCents: true, imagePath: true },
-  });
-  const now = Date.now();
-  const rows = await Promise.all(
-    downloads.map(async (d) => {
-      const stamp = d.createdAt.toISOString().slice(0, 10);
-      const daysLeft = bannerDaysLeft(d.createdAt, now);
-      // Past the limit the picture is never offered, even before the clean-up has run.
-      const path = daysLeft > 0 ? d.imagePath : null;
-      return {
-        ...d,
-        daysLeft,
-        view: path ? await signedPrivateUrl(path) : null,
-        file: path ? await signedPrivateUrl(path, `oscar-banner-${stamp}-${d.id.slice(-5)}.jpg`) : null,
-      };
-    })
-  );
+  const rows = await memberBanners(session.user.id);
   const when = (d: Date) => d.toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
   const day = (d: Date) => d.toLocaleDateString("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
 

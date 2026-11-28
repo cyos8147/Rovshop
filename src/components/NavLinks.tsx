@@ -11,17 +11,21 @@ const ITEMS = [
   { href: "/faq", label: "คำถามที่พบบ่อย", match: (p: string) => p.startsWith("/faq") },
 ];
 
-export function NavLinks({ guest = false }: { guest?: boolean }) {
+const HISTORY = { href: "/account/history", label: "ประวัติการซื้อ", match: (p: string) => p.startsWith("/account/history") };
+const LOGIN = { href: "/login", label: "เข้าสู่ระบบ", match: (p: string) => p.startsWith("/login") };
+
+export function NavLinks({ guest = false, member = false }: { guest?: boolean; member?: boolean }) {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
 
   // Close the folded menu after going to another page.
   useEffect(() => setOpen(false), [pathname]);
+  const items = member ? [...ITEMS, HISTORY] : ITEMS;
 
   return (
     <>
       <nav className="hidden items-center gap-1 text-sm lg:flex">
-        {ITEMS.map((item) => {
+        {items.map((item) => {
           const active = item.match(pathname);
           return (
             <Link
@@ -52,7 +56,7 @@ export function NavLinks({ guest = false }: { guest?: boolean }) {
         </button>
         {open ? (
           <div className="absolute right-0 top-11 z-50 w-56 rounded-xl border border-border bg-bg-soft p-1.5 shadow-[0_16px_32px_-12px_rgba(0,0,0,0.8)]">
-            {[...ITEMS, ...(guest ? [{ href: "/login", label: "เข้าสู่ระบบ", match: (p: string) => p.startsWith("/login") }] : [])].map((item) => (
+            {[...items, ...(guest ? [LOGIN] : [])].map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

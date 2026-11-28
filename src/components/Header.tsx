@@ -20,7 +20,7 @@ export async function Header() {
           <Logo />
         </Link>
 
-        <NavLinks guest={!session?.user} />
+        <NavLinks guest={!session?.user} member={session?.user?.role === "MEMBER"} />
 
         {session?.user?.role === "ADMIN" ? (
           <div className="flex items-center gap-2 max-lg:ml-auto">

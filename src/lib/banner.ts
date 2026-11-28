@@ -201,6 +201,8 @@ export const LAYOUT_LABELS = {
   stats: "อัตราชนะ/จำนวนเล่น",
   chips: "แรงค์และไอเทม",
   price: "ราคา",
+  installment: "รายละเอียดการผ่อน",
+  detail: "รายละเอียดเพิ่มเติม",
   hero: "ตัวละคร",
 } as const;
 export type LayoutKey = keyof typeof LAYOUT_LABELS;
@@ -512,17 +514,6 @@ function drawHeader(
     const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight);
     return { x, y: y - size * 1.05, w: end - x, h: size * 1.35 };
   };
-  const union = (rects: Rect[]): Rect | null => {
-    if (rects.length === 0) return null;
-    const x = Math.min(...rects.map((r) => r.x));
-    const y = Math.min(...rects.map((r) => r.y));
-    return {
-      x,
-      y,
-      w: Math.max(...rects.map((r) => r.x + r.w)) - x,
-      h: Math.max(...rects.map((r) => r.y + r.h)) - y,
-    };
-  };
 
   // Hero picture (transparent PNG) on the right, standing on the bottom edge.
   if (heroImg) {
@@ -596,29 +587,26 @@ function drawHeader(
     });
   }
 
-  // Price block (bottom-left of the header)
-  if (info.installment.trim() || info.price.trim() || info.detail.trim()) {
-    place("price", PAD, H - 190, () => {
-      const parts: Rect[] = [];
-      if (info.installment.trim()) {
-        parts.push(runsBox([{ text: info.installment.trim(), color: "#ffffff" }], PAD, H - 150, 32, 600));
-      }
-      if (info.price.trim()) {
-        const num = fmtNum(info.price);
-        const runs: Run[] = info.priceOnly
-          ? [{ text: num, color: theme.accent }]
-          : [
-              { text: "ราคา ", color: "#ffffff", scale: 0.6 },
-              { text: num, color: theme.accent },
-              { text: " บาท", color: "#ffffff", scale: 0.6 },
-            ];
-        parts.push(runsBox(runs, PAD, H - 62, 104, 800));
-      }
-      if (info.detail.trim()) {
-        parts.push(runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));
-      }
-      return union(parts);
-    });
+  // Bottom-left of the header: the instalment line, the price and the extra
+  // details, each moved and resized on its own.
+  if (info.installment.trim()) {
+    place("installment", PAD, H - 184, () =>
+      runsBox([{ text: info.installment.trim(), color: "#ffffff" }], PAD, H - 150, 32, 600)
+    );
+  }
+  if (info.price.trim()) {
+    const num = fmtNum(info.price);
+    const runs: Run[] = info.priceOnly
+      ? [{ text: num, color: theme.accent }]
+      : [
+          { text: "ราคา ", color: "#ffffff", scale: 0.6 },
+          { text: num, color: theme.accent },
+          { text: " บาท", color: "#ffffff", scale: 0.6 },
+        ];
+    place("price", PAD, H - 171, () => runsBox(runs, PAD, H - 62, 104, 800));
+  }
+  if (info.detail.trim()) {
+    place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));
   }
   return boxes;
 }

@@ -57,6 +57,7 @@ export function CoinAdjustForm({ action }: { action: FormAction }) {
         aria-label="จำนวนคอยน์ (ติดลบเพื่อหัก)"
         className="input w-24 py-1.5"
       />
+      <input name="note" maxLength={200} placeholder="หมายเหตุ (ถ้ามี)" aria-label="หมายเหตุ" className="input w-40 py-1.5" />
       <button type="submit" disabled={pending} className="btn-secondary px-3 py-1.5 text-sm">
         ± คอยน์
       </button>

@@ -69,6 +69,7 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
         passwordHash: await bcrypt.hash(parsed.data.password, 10),
         role: "MEMBER",
         coinCents: bonus,
+        ...(bonus > 0 ? { coinLogs: { create: { kind: "BONUS", deltaCents: bonus, note: "โบนัสสมัครสมาชิก" } } } : {}),
       },
     });
   } catch (error) {
@@ -88,6 +89,11 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
     });
   }
   return { ok: true };
+}
+
+async function isSuspended(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { suspended: true } });
+  return !user || user.suspended;
 }
 
 // --- Pay for a download -----------------------------------------------------------
@@ -134,7 +140,11 @@ export async function chargeDownloadAction(
   const itemsCost = items.reduce((sum, item) => sum + item.priceCents, 0);
 
   // Monthly plan active → skins free, unlimited (still logged for the stats); shop items are still paid.
-  const member = await prisma.user.findUnique({ where: { id: userId }, select: { paidUntil: true, coinCents: true } });
+  const member = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { paidUntil: true, coinCents: true, suspended: true },
+  });
+  if (!member || member.suspended) return { ok: false, reason: "invalid", message: "บัญชีนี้ถูกระงับ กรุณาติดต่อแอดมิน" };
   const planActive = Boolean(member?.paidUntil && member.paidUntil.getTime() > Date.now());
   if (planActive && itemsCost === 0) {
     await prisma.download.create({ data: { userId, skinCount, costCents: 0 } });
@@ -153,7 +163,7 @@ export async function chargeDownloadAction(
       data: { coinCents: { decrement: cost } },
     });
     if (count === 0) return null;
-    await tx.download.create({ data: { userId, skinCount, costCents: cost } });
+    await tx.download.create({ data: { userId, skinCount, costCents: cost, itemsCents: itemsCost } });
     return tx.user.findUniqueOrThrow({ where: { id: userId }, select: { coinCents: true } });
   });
 
@@ -178,6 +188,7 @@ export async function submitSlipAction(_prev: SlipState, formData: FormData): Pr
   if (!session?.user?.id || session.user.role !== "MEMBER") {
     return { error: "กรุณาเข้าสู่ระบบด้วยบัญชีสมาชิกก่อน" };
   }
+  if (await isSuspended(session.user.id)) return { error: "บัญชีนี้ถูกระงับ กรุณาติดต่อแอดมิน" };
   const userId = session.user.id;
 
   if (!rateLimit(`slip:${userId}`, 10, 60 * 60 * 1000)) {
@@ -275,6 +286,7 @@ export async function buyPlanAction(_prev: PlanState, _formData: FormData): Prom
   if (!session?.user?.id || session.user.role !== "MEMBER") return { error: "กรุณาเข้าสู่ระบบก่อน" };
   const userId = session.user.id;
 
+  if (await isSuspended(userId)) return { error: "บัญชีนี้ถูกระงับ กรุณาติดต่อแอดมิน" };
   const settings = await getSettings();
   if (settings.planPrice <= 0) return { error: "ร้านยังไม่เปิดแพ็กเกจรายเดือน" };
   const cost = settings.planPrice * 100;
@@ -290,6 +302,7 @@ export async function buyPlanAction(_prev: PlanState, _formData: FormData): Prom
     const base = Math.max(Date.now(), user.paidUntil?.getTime() ?? 0);
     const paidUntil = new Date(base + settings.planDays * DAY_MS);
     await tx.user.update({ where: { id: userId }, data: { paidUntil } });
+    await tx.coinLog.create({ data: { userId, kind: "PLAN", deltaCents: -cost, note: `รายเดือน ${settings.planDays} วัน` } });
     return paidUntil;
   });
 
@@ -352,12 +365,14 @@ export async function adjustCoinsAction(
   if (!user) return { error: "ไม่พบสมาชิก" };
   if (user.coinCents + delta < 0) return { error: "หักเกินยอดคงเหลือไม่ได้" };
 
+  const note = String(formData.get("note") ?? "").trim().slice(0, 200);
   const updated = await prisma.user.update({
     where: { id: userId },
-    data: { coinCents: { increment: delta } },
+    data: { coinCents: { increment: delta }, coinLogs: { create: { kind: "ADJUST", deltaCents: delta, note } } },
     select: { coinCents: true },
   });
   revalidatePath("/admin/members");
+  revalidatePath(`/admin/members/${userId}`);
   return { success: `ยอดคงเหลือ ${formatCoins(updated.coinCents)} คอยน์` };
 }
 

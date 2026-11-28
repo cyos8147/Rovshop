@@ -25,8 +25,13 @@ model User {
   coinCents    Int        @default(0)
   // Monthly plan (bought with coins): downloads are free while in the future.
   paidUntil    DateTime?
+  // Suspended by an admin: cannot sign in, pay or download.
+  suspended    Boolean    @default(false)
+  // Private note an admin keeps about this customer.
+  adminNote    String?
   payments     Payment[]
   downloads    Download[]
+  coinLogs     CoinLog[]
   createdAt    DateTime   @default(now())
 }
 
@@ -102,12 +107,14 @@ model Testimonial {
 
 // One paid banner download (the coins it cost).
 model Download {
-  id        String   @id @default(cuid())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId    String
-  skinCount Int
-  costCents Int
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  skinCount  Int
+  costCents  Int
+  // Part of costCents paid for shop items (background, character, frame).
+  itemsCents Int      @default(0)
+  createdAt  DateTime @default(now())
 
   @@index([userId])
   @@index([createdAt])
@@ -180,4 +187,33 @@ model ShopItem {
   createdAt  DateTime @default(now())
 
   @@index([kind])
+}
+
+// Coins that moved without a download or a top-up: the monthly plan bought,
+// the signup bonus, and an admin's manual adjustments.
+model CoinLog {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  // PLAN | BONUS | ADJUST
+  kind       String
+  deltaCents Int
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// The shop's own costs (hosting, ads, ...), entered by the admin, for the
+// income/expense dashboard. Amounts in satang.
+model Expense {
+  id          String   @id @default(cuid())
+  date        DateTime
+  category    String
+  amountCents Int
+  note        String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([date])
 }

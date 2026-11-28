@@ -21,7 +21,12 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
     setPending(false);
 
     if (!result || result.error) {
-      setError("อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือลองเข้าสู่ระบบบ่อยเกินไป");
+      // Messages written for the user (suspended account, too many tries) are shown as they are.
+      setError(
+        result?.error && /ระงับ|บ่อยเกินไป/.test(result.error)
+          ? result.error
+          : "อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือลองเข้าสู่ระบบบ่อยเกินไป"
+      );
       return;
     }
 

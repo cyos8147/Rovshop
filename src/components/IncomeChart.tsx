@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// Income vs expenses per day (or month), as paired columns on one baht axis.
-// Colours: categorical slots 1-2 stepped for the dark surface (validated
-// against #171722: CVD ΔE 27.5, contrast ≥ 3:1). Text uses text tokens only.
-const INCOME = "#338ced";
-const EXPENSE = "#e76624";
+// Income vs expenses per day (or month), as paired red columns on one baht axis:
+// bright red for income, deep red for expenses, told apart by lightness
+// (validated against #171722: CVD ΔE 16.0, normal-vision ΔE 16.1, L 0.48-0.70,
+// contrast ≥ 3:1). The legend, tooltip and table view name each series. Text uses text tokens only.
+const INCOME = "#fb6667";
+const EXPENSE = "#c42a31";
 const GRID = "#2a2a3a";
 
 export type ChartRow = { label: string; full: string; income: number; expense: number };

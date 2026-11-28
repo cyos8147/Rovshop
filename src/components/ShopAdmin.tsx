@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { addOscarFramesAction, addShopItemsAction, deleteShopItemAction, updateShopItemsAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
 import { OSCAR_FRAMES, SHOP_KINDS } from "@/lib/shop";
 
@@ -15,42 +15,64 @@ const isChanged = (item: Item, d: Draft | undefined) =>
 const FORM_KINDS = [{ key: "SET", label: "ชุด: พื้นหลัง + ตัวละคร" }, ...SHOP_KINDS];
 
 const HINTS: Record<string, string> = {
-  SET: "จากภาพสกินภาพเดียว: รูปฉากที่เอาตัวละครออกแล้ว + รูปตัวละครพื้นใส (PNG) ลูกค้าเลือกใส่แยกกันได้ ขอบใสรอบตัวละครจะถูกตัดออกให้เอง",
+  SET: "รูปฉากที่เอาตัวละครออกแล้ว + รูปตัวละครพื้นใส (PNG) เลือกได้ทีละหลายรูป ลูกค้าเลือกใส่แยกกันได้ ชื่อจะมีเลขตามลำดับ (พื้นหลังรูปที่ 1 คู่กับตัวละครรูปที่ 1) ขอบใสรอบตัวละครถูกตัดออกให้เอง",
   BACKGROUND: "ภาพแนวนอน จะถูกครอปให้พอดีส่วนหัวป้าย (1080×600)",
   HERO: "ไฟล์ PNG พื้นใส จะวางด้านขวาของส่วนหัวป้าย (ลูกค้าลากย้าย ย่อ ขยายได้) · ตัดตัวละครบน iPad: เปิดรูปในแอปรูปภาพ แตะค้างที่ตัวละคร > คัดลอก แล้วกด \"วางรูป\" ที่นี่",
   FRAME: "ไฟล์ PNG ขนาด 1080×600 ตรงกลางใส จะวางทับส่วนหัวป้าย",
 };
 
 export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: string[] }) {
-  const [state, formAction, pending] = useActionState<ShopFormState, FormData>(addShopItemsAction, null);
+  const [state, setState] = useState<ShopFormState>(null);
   const [kind, setKind] = useState<string>("SET");
-  const [preparing, setPreparing] = useState(false);
+  // "กำลังอัปโหลด 3/8" while pictures go up one by one.
+  const [busyText, setBusyText] = useState("");
   // Chosen or pasted pictures (kept here so a pasted picture can be sent too).
   const [bgFiles, setBgFiles] = useState<File[]>([]);
   const [heroFiles, setHeroFiles] = useState<File[]>([]);
   const [files, setFiles] = useState<File[]>([]);
-  useEffect(() => {
-    if (state?.ok) {
-      setBgFiles([]);
-      setHeroFiles([]);
-      setFiles([]);
-    }
-  }, [state]);
-  // Pictures are made smaller (and the character's empty edges cut off) before upload.
+  // Pictures go up one at a time (each made smaller, characters' empty edges cut off),
+  // so many can be added at once without hitting the upload size limit.
   const submit = async (formData: FormData) => {
-    setPreparing(true);
-    try {
-      if (kind === "SET") {
-        if (bgFiles[0]) formData.set("bgImage", bgFiles[0]);
-        if (heroFiles[0]) formData.set("heroImage", heroFiles[0]);
-      } else {
-        for (const file of files) formData.append("images", file);
-      }
-      const prepared = await prepareForm(formData);
-      startTransition(() => formAction(prepared));
-    } finally {
-      setPreparing(false);
+    const category = String(formData.get("category") ?? "");
+    const name = String(formData.get("name") ?? "").trim();
+    const price = String(formData.get("price") ?? "0");
+    const heroPrice = String(formData.get("heroPrice") ?? price);
+    const jobs =
+      kind === "SET"
+        ? [
+            ...bgFiles.map((file, i) => ({ kind: "BACKGROUND", file, n: i + 1, count: bgFiles.length, price })),
+            ...heroFiles.map((file, i) => ({ kind: "HERO", file, n: i + 1, count: heroFiles.length, price: heroPrice })),
+          ]
+        : files.map((file, i) => ({ kind, file, n: i + 1, count: files.length, price }));
+    if (jobs.length === 0) {
+      setState({ ok: false, message: "เลือกรูปก่อน" });
+      return;
     }
+    setState(null);
+    let done = 0;
+    for (const job of jobs) {
+      setBusyText(`กำลังอัปโหลด ${done + 1}/${jobs.length}`);
+      const fd = new FormData();
+      fd.set("kind", job.kind);
+      fd.set("category", category);
+      fd.set("price", job.price);
+      // Pairs share a number: background "Allain 1" goes with character "Allain 1".
+      const base = name || category;
+      fd.set("name", base ? (job.count > 1 ? `${base} ${job.n}` : base) : "");
+      fd.append("images", await prepareImage(job.file, job.kind));
+      const result = await addShopItemsAction(null, fd).catch(() => null);
+      if (!result?.ok) {
+        setBusyText("");
+        setState({ ok: false, message: `${result?.message ?? "อัปโหลดไม่สำเร็จ"} (เพิ่มแล้ว ${done} รูป)` });
+        return;
+      }
+      done++;
+    }
+    setBusyText("");
+    setState({ ok: true, message: `เพิ่มแล้ว ${done} รูป` });
+    setBgFiles([]);
+    setHeroFiles([]);
+    setFiles([]);
   };
   const [tab, setTab] = useState<string>("BACKGROUND");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -108,8 +130,8 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         </datalist>
         {kind === "SET" ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <PictureField label="รูปพื้นหลัง (ฉากที่ไม่มีตัวละคร)" files={bgFiles} setFiles={setBgFiles} pastedName="พื้นหลัง" />
-            <PictureField label="รูปตัวละคร (PNG พื้นใส)" files={heroFiles} setFiles={setHeroFiles} pastedName="ตัวละคร" />
+            <PictureField label="รูปพื้นหลัง (ฉากที่ไม่มีตัวละคร) เลือกได้หลายรูป" files={bgFiles} setFiles={setBgFiles} multiple pastedName="พื้นหลัง" />
+            <PictureField label="รูปตัวละคร (PNG พื้นใส) เลือกได้หลายรูป" files={heroFiles} setFiles={setHeroFiles} multiple pastedName="ตัวละคร" />
           </div>
         ) : (
           <PictureField
@@ -121,8 +143,8 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
           />
         )}
         {state ? <p className={`text-sm ${state.ok ? "text-emerald-300" : "text-rose-300"}`}>{state.message}</p> : null}
-        <button type="submit" disabled={pending || preparing} className="btn-primary">
-          {preparing ? "กำลังเตรียมรูป..." : pending ? "กำลังอัปโหลด..." : "เพิ่ม"}
+        <button type="submit" disabled={Boolean(busyText)} className="btn-primary">
+          {busyText || "เพิ่ม"}
         </button>
       </form>
 
@@ -336,7 +358,7 @@ function PictureField({
   const add = (added: File[]) => {
     if (added.length === 0) return;
     setNote("");
-    setFiles(multiple ? [...files, ...added].slice(0, 10) : [added[0]]);
+    setFiles(multiple ? [...files, ...added].slice(0, 30) : [added[0]]);
   };
   const named = (blob: Blob, n: number) => {
     const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
@@ -422,19 +444,6 @@ function PictureField({
 }
 
 // --- Picture preparation (in the browser, before upload) ---------------------------------
-
-async function prepareForm(formData: FormData): Promise<FormData> {
-  const kind = String(formData.get("kind") ?? "");
-  const out = new FormData();
-  for (const [key, value] of formData.entries()) {
-    if (!(value instanceof File)) out.append(key, value);
-    else if (value.size === 0) continue;
-    else if (key === "bgImage") out.append(key, await prepareImage(value, "BACKGROUND"));
-    else if (key === "heroImage") out.append(key, await prepareImage(value, "HERO"));
-    else out.append(key, await prepareImage(value, kind));
-  }
-  return out;
-}
 
 // Backgrounds: JPEG at most 1920 px wide. Characters: PNG with the empty
 // transparent edges cut off, at most 1600 px. Frames are kept as they are.

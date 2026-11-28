@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ShopPick } from "@/lib/shop";
 import { SkinOrderGrid } from "@/components/SkinOrderGrid";
-import { BACKGROUND_KEY, BackgroundStep, DetailsStep, PayStep, type SorterWallet } from "@/components/BannerBuilder";
+import { BACKGROUND_KEY, STICKER_PREFIX, BackgroundStep, DetailsStep, PayStep, type SorterWallet } from "@/components/BannerBuilder";
 import { loadUserImages } from "@/lib/user-images";
 import {
   BANNER_THEMES,
@@ -81,7 +81,14 @@ export function SkinSorter({
   useEffect(() => {
     loadUserImages().then((all) => {
       const background = all[BACKGROUND_KEY];
-      if (background) setDesign((d) => ({ ...d, background }));
+      // Pictures pasted onto the header earlier, oldest first (ids start with the time).
+      const stickers = Object.entries(all)
+        .filter(([key]) => key.startsWith(STICKER_PREFIX))
+        .map(([key, src]) => ({ id: key.slice(STICKER_PREFIX.length), src }))
+        .sort((a, b) => a.id.localeCompare(b.id));
+      if (background || stickers.length) {
+        setDesign((d) => ({ ...d, ...(background ? { background } : {}), ...(stickers.length ? { stickers } : {}) }));
+      }
     });
   }, []);
 

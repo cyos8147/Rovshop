@@ -606,7 +606,7 @@ function HeroList({
   );
 }
 
-// Names only: heroes by first letter; tap a hero to open its skins, tap a name to pick it.
+// Heroes as a names-only list by first letter; tap a hero to open its skins as pictures.
 function NamePicker({
   heroes,
   allHeroes,
@@ -685,26 +685,17 @@ function NamePicker({
                           {allOn ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมด"}
                         </button>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        {hero.skins.map((skin) => {
-                          const on = selectedSet.has(skin.id);
-                          return (
-                            <button
-                              key={skin.id}
-                              type="button"
-                              onClick={() => onToggle(skin.id)}
-                              aria-pressed={on}
-                              className={`min-h-10 rounded-xl border px-3 py-2 text-left text-sm transition ${
-                                on
-                                  ? "border-gold bg-gold font-semibold text-[#1a1206] shadow-[0_0_12px_rgba(232,182,74,0.35)]"
-                                  : "border-border bg-bg-soft text-ink hover:border-gold/60"
-                              }`}
-                            >
-                              {on ? "✓ " : ""}
-                              {skin.name}
-                            </button>
-                          );
-                        })}
+                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                        {hero.skins.map((skin) => (
+                          <SkinTile
+                            key={skin.id}
+                            name={skin.name}
+                            heroName={hero.name}
+                            imageUrl={skin.imageUrl}
+                            active={selectedSet.has(skin.id)}
+                            onClick={() => onToggle(skin.id)}
+                          />
+                        ))}
                       </div>
                     </div>
                   ) : null}

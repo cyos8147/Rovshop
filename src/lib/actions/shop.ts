@@ -28,11 +28,19 @@ export async function addShopItemsAction(_prev: ShopFormState, formData: FormDat
   let added = 0;
   for (const [i, file] of files.entries()) {
     try {
-      const imageUrl = await saveUploadedImage(file);
       const fallback = file.name.replace(/\.[^.]+$/, "").slice(0, 80) || "รูป";
-      await prisma.shopItem.create({
-        data: { kind, category, name: name ? (files.length > 1 ? `${name} ${i + 1}` : name) : fallback, imageUrl, priceCents: price },
+      const itemName = name ? (files.length > 1 ? `${name} ${i + 1}` : name) : fallback;
+      // Sent again within a minute (a double tap): already added, skip it.
+      const recent = await prisma.shopItem.findFirst({
+        where: { kind, category, name: itemName, createdAt: { gt: new Date(Date.now() - 60_000) } },
+        select: { id: true },
       });
+      if (recent) {
+        added++;
+        continue;
+      }
+      const imageUrl = await saveUploadedImage(file);
+      await prisma.shopItem.create({ data: { kind, category, name: itemName, imageUrl, priceCents: price } });
       added++;
     } catch (error) {
       return { ok: false, message: `${error instanceof Error ? error.message : "อัปโหลดไม่สำเร็จ"} (เพิ่มแล้ว ${added} รูป)` };

@@ -132,6 +132,8 @@ export function AutoSplitter({
   ]);
   // Leftover skins (not in the pictures) are deleted on save unless the admin keeps them.
   const [keepIds, setKeepIds] = useState<Set<string>>(new Set());
+  // Set the moment saving starts, so a second tap does nothing.
+  const savingRef = useRef(false);
   const existingNames = new Set(skins.map((s) => normalizeSkinName(s.name)));
 
   const reset = () => {
@@ -602,7 +604,15 @@ export function AutoSplitter({
   const blocked = (chosen.length === 0 && toDelete.length === 0) || duplicated || clashesWithExisting || needsHero;
 
   const saveAll = async () => {
-    if (blocked) return;
+    if (blocked || savingRef.current) return;
+    savingRef.current = true;
+    try {
+      await saveRows();
+    } finally {
+      savingRef.current = false;
+    }
+  };
+  const saveRows = async () => {
     setPhase("saving");
     setMessage(null);
     let saved = 0;

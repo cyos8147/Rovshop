@@ -32,7 +32,18 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
   const [files, setFiles] = useState<File[]>([]);
   // Pictures go up one at a time (each made smaller, characters' empty edges cut off),
   // so many can be added at once without hitting the upload size limit.
+  // A second tap while pictures are still going up must not add them again.
+  const busyRef = useRef(false);
   const submit = async (formData: FormData) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await upload(formData);
+    } finally {
+      busyRef.current = false;
+    }
+  };
+  const upload = async (formData: FormData) => {
     const category = String(formData.get("category") ?? "");
     const name = String(formData.get("name") ?? "").trim();
     const price = String(formData.get("price") ?? "0");
@@ -49,6 +60,7 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
       return;
     }
     setState(null);
+    setBusyText(`กำลังอัปโหลด 1/${jobs.length}`);
     let done = 0;
     for (const job of jobs) {
       setBusyText(`กำลังอัปโหลด ${done + 1}/${jobs.length}`);
@@ -92,7 +104,14 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
 
   return (
     <div className="space-y-6">
-      <form action={submit} className="card space-y-3 p-5">
+      <form
+        onSubmit={(event) => {
+          // A plain handler (not a form action), so "กำลังอัปโหลด" shows at once.
+          event.preventDefault();
+          void submit(new FormData(event.currentTarget));
+        }}
+        className="card space-y-3 p-5"
+      >
         <h2 className="font-semibold text-ink">เพิ่มรูป</h2>
         <div className="flex flex-wrap gap-2">
           {FORM_KINDS.map((k) => (

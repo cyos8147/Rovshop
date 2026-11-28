@@ -12,3 +12,17 @@ export type ShopPick = { id: string; kind: ShopKind; name: string; category: str
 export function isShopKind(value: string): value is ShopKind {
   return SHOP_KINDS.some((k) => k.key === value);
 }
+
+// OSCAR's own frames: public/frames/oscar-<file>.png, drawn from design/frames/<file>.svg.
+export const OSCAR_FRAMES = [
+  { file: "edge", name: "OSCAR ขอบทอง" },
+  { file: "crest", name: "OSCAR ตราสายฟ้า" },
+  { file: "twin", name: "OSCAR เส้นคู่ทองม่วง" },
+  { file: "corners", name: "OSCAR มุมทอง" },
+  { file: "silver", name: "OSCAR เงินคลาสสิก" },
+  { file: "neon", name: "OSCAR นีออน" },
+  { file: "ruby", name: "OSCAR ทับทิม" },
+  { file: "emerald", name: "OSCAR มรกตหกเหลี่ยม" },
+  { file: "flame", name: "OSCAR เปลวไฟ" },
+  { file: "sakura", name: "OSCAR ซากุระ" },
+] as const;

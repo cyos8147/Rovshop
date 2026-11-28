@@ -1,7 +1,7 @@
 // Shop items customers can put on their banner (price added to the download).
 export const SHOP_KINDS = [
   { key: "BACKGROUND", label: "พื้นหลัง" },
-  { key: "HERO", label: "รูปฮีโร่" },
+  { key: "HERO", label: "ตัวละคร" },
   { key: "FRAME", label: "กรอบรูป" },
 ] as const;
 

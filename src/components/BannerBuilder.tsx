@@ -395,17 +395,17 @@ function linedUp(edges: number[], targets: number[]) {
 }
 
 // Controls on the right (below on phones), live preview on the left.
-function Layout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
+// The banner being made sits on top, full width, with every control below it;
+// on wide screens it stays on the left (kept in view while scrolling) and the controls go right.
+export function StepLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
   return (
-    <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="order-2 min-w-0 lg:order-1">
-        <p className="mb-2 text-sm text-ink-muted lg:hidden">ตัวอย่างป้าย</p>
-        {preview}
-      </div>
-      <div className="order-1 space-y-4 lg:order-2">{children}</div>
+    <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+      <div className="min-w-0 lg:sticky lg:top-[132px] lg:max-h-[calc(100vh-148px)] lg:overflow-y-auto">{preview}</div>
+      <div className="min-w-0 space-y-4">{children}</div>
     </div>
   );
 }
+const Layout = StepLayout;
 
 // --- Step 2: background ------------------------------------------------------------
 
@@ -1214,7 +1214,7 @@ export function PayStep({
             {decorations.length ? (
               <div className="flex justify-between">
                 <span className="text-ink-muted">
-                  ของตกแต่ง {decorations.length} × {coins(wallet.skinPriceCents)}
+                  อุปกรณ์เสริม {decorations.length} × {coins(wallet.skinPriceCents)}
                 </span>
                 <span className="text-ink">{coins(decorations.length * wallet.skinPriceCents)}</span>
               </div>

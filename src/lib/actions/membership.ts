@@ -116,7 +116,9 @@ export async function chargeDownloadAction(
   expectPlan = false,
   // Shop items on the banner (background, hero picture, frame): their prices are
   // added to the download, also for monthly members.
-  itemIds: string[] = []
+  itemIds: string[] = [],
+  // Decorations on the banner (kill banners, buttons, ...): charged like skins.
+  decorationIds: string[] = []
 ): Promise<ChargeResult> {
   const session = await getSession();
   if (!session?.user?.id) return { ok: false, reason: "login", message: "กรุณาเข้าสู่ระบบก่อนดาวน์โหลด" };
@@ -124,9 +126,15 @@ export async function chargeDownloadAction(
   if (!Array.isArray(skinIds) || skinIds.length > 1000 || skinIds.some((id) => typeof id !== "string")) {
     return { ok: false, reason: "invalid", message: "ข้อมูลไม่ถูกต้อง" };
   }
+  if (!Array.isArray(decorationIds) || decorationIds.length > 500 || decorationIds.some((id) => typeof id !== "string")) {
+    return { ok: false, reason: "invalid", message: "ข้อมูลไม่ถูกต้อง" };
+  }
   const uniqueIds = [...new Set(skinIds)];
   const skinCount = await prisma.skin.count({ where: { id: { in: uniqueIds } } });
-  if (skinCount === 0) return { ok: false, reason: "invalid", message: "ยังไม่ได้เลือกสกิน" };
+  const decorationCount = decorationIds.length
+    ? await prisma.decoration.count({ where: { id: { in: [...new Set(decorationIds)] } } })
+    : 0;
+  if (skinCount + decorationCount === 0) return { ok: false, reason: "invalid", message: "ยังไม่ได้เลือกสกิน" };
 
   if (session.user.role === "ADMIN") return { ok: true, balanceCents: 0, costCents: 0 };
   const userId = session.user.id;
@@ -156,7 +164,7 @@ export async function chargeDownloadAction(
   }
 
   const settings = await getSettings();
-  const cost = (planActive ? 0 : downloadCostCents(skinCount, Boolean(noWatermark), settings)) + itemsCost;
+  const cost = (planActive ? 0 : downloadCostCents(skinCount + decorationCount, Boolean(noWatermark), settings)) + itemsCost;
 
   const result = await prisma.$transaction(async (tx) => {
     const { count } = await tx.user.updateMany({

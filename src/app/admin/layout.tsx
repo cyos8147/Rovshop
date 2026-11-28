@@ -33,6 +33,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               ร้านพื้นหลัง/กรอบ
             </Link>
             <Link
+              href="/admin/decorations"
+              className="block rounded-lg px-3 py-2 text-ink transition hover:bg-bg-soft"
+            >
+              ของตกแต่ง
+            </Link>
+            <Link
               href="/admin/payments"
               className="block rounded-lg px-3 py-2 text-ink transition hover:bg-bg-soft"
             >

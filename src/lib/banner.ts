@@ -1,3 +1,4 @@
+import type { ShopPick } from "@/lib/shop";
 // Client-side banner renderer for the skin sorter. Everything is drawn on a
 // <canvas> in the visitor's browser, so generating a banner costs the server
 // nothing beyond serving the skin images.
@@ -106,7 +107,17 @@ export type BannerDesign = {
   background: string | null;
   // Skins per row; 0 = choose automatically from the number of skins.
   skinsPerRow: number;
+  // Items from the shop (price added to the download): a background, a hero
+  // picture drawn on the right of the header, and a frame over the header.
+  items?: { background: ShopPick | null; hero: ShopPick | null; frame: ShopPick | null };
 };
+
+export const NO_ITEMS = { background: null, hero: null, frame: null };
+
+export function itemsOf(design: BannerDesign): ShopPick[] {
+  const items = design.items ?? NO_ITEMS;
+  return [items.background, items.hero, items.frame].filter((i): i is ShopPick => Boolean(i));
+}
 
 export const DEFAULT_DESIGN: BannerDesign = {
   info: EMPTY_INFO,
@@ -115,6 +126,7 @@ export const DEFAULT_DESIGN: BannerDesign = {
   showNames: false,
   background: null,
   skinsPerRow: 0,
+  items: NO_ITEMS,
 };
 
 export type BannerOptions = {
@@ -328,7 +340,8 @@ function drawHeader(
   design: BannerDesign,
   skins: BannerSkin[],
   bg: HTMLImageElement | null,
-  font: string
+  font: string,
+  heroImg: HTMLImageElement | null = null
 ) {
   const { info } = design;
   const theme = BANNER_THEMES[design.theme] ?? BANNER_THEMES.royal;
@@ -367,6 +380,14 @@ function drawHeader(
     }
     ctx.restore();
   }
+  // Hero picture (transparent PNG) on the right, standing on the bottom edge.
+  if (heroImg) {
+    const h = H * 0.96;
+    const w = Math.min(WIDTH * 0.62, (heroImg.naturalWidth / heroImg.naturalHeight) * h);
+    const hh = (w / heroImg.naturalWidth) * heroImg.naturalHeight;
+    ctx.drawImage(heroImg, WIDTH - w - PAD * 0.5, H - hh, w, hh);
+  }
+
   // Fade the bottom into the page so the skin grid joins smoothly.
   const fade = ctx.createLinearGradient(0, H - 170, 0, H);
   fade.addColorStop(0, "rgba(0,0,0,0)");
@@ -455,8 +476,11 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
 
   // Load all pictures before touching the canvas so the visible preview
   // never flashes half-drawn.
-  const [bgImage, ...images] = await Promise.all([
-    design.background ? loadImage(design.background) : null,
+  const shopBg = design.items?.background?.imageUrl ?? null;
+  const [bgImage, heroImage, frameImage, ...images] = await Promise.all([
+    shopBg ? loadImage(shopBg) : design.background ? loadImage(design.background) : null,
+    design.items?.hero ? loadImage(design.items.hero.imageUrl) : null,
+    design.items?.frame ? loadImage(design.items.frame.imageUrl) : null,
     ...skins.map((skin) => (skin.imageUrl ? loadImage(skin.imageUrl) : null)),
   ]);
 
@@ -487,7 +511,8 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   ctx.fillStyle = theme.bgBottom;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  drawHeader(ctx, design, skins, bgImage, font);
+  drawHeader(ctx, design, skins, bgImage, font, heroImage);
+  if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
 
   // Skin grid
   const nameSize = Math.max(12, Math.min(34, Math.round(tileW * 0.115)));

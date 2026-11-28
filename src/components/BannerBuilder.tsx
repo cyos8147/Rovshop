@@ -13,7 +13,10 @@ import {
   type BannerSkin,
   type BannerThemeKey,
   type BannerWatermark,
+  itemsOf,
+  NO_ITEMS,
 } from "@/lib/banner";
+import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 
@@ -126,11 +129,13 @@ export function BackgroundStep({
   setDesign,
   skins,
   watermark,
+  shop = [],
 }: {
   design: BannerDesign;
   setDesign: SetDesign;
   skins: BannerSkin[];
   watermark: BannerWatermark;
+  shop?: ShopPick[];
 }) {
   const chooserRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -138,6 +143,7 @@ export function BackgroundStep({
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview />}>
+      {shop.length > 0 ? <ShopPicker shop={shop} design={design} setDesign={setDesign} /> : null}
       <div className="card space-y-3 p-4">
         <div>
           <h2 className="font-semibold text-ink">รูปพื้นหลัง (อยู่เหนือแถวสกิน)</h2>
@@ -223,7 +229,8 @@ export function BackgroundStep({
           title="ครอปพื้นหลัง"
           onCancel={() => setCropFile(null)}
           onDone={({ dataUrl }) => {
-            setDesign((d) => ({ ...d, background: dataUrl }));
+            // The visitor's own picture replaces a background from the shop.
+            setDesign((d) => ({ ...d, background: dataUrl, items: { ...(d.items ?? NO_ITEMS), background: null } }));
             setCropFile(null);
             void saveUserImage(BACKGROUND_KEY, dataUrl).then((ok) =>
               setNotice(ok ? null : "บันทึกรูปไว้ในเครื่องไม่ได้ (โหมดส่วนตัว?) รูปจะอยู่แค่ระหว่างที่เปิดหน้านี้")
@@ -232,6 +239,91 @@ export function BackgroundStep({
         />
       ) : null}
     </Layout>
+  );
+}
+
+// --- Shop: backgrounds, hero pictures and frames ----------------------------------------
+
+const SLOT: Record<ShopKind, "background" | "hero" | "frame"> = { BACKGROUND: "background", HERO: "hero", FRAME: "frame" };
+
+function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: BannerDesign; setDesign: SetDesign }) {
+  const kinds = SHOP_KINDS.filter((k) => shop.some((i) => i.kind === k.key));
+  const [kind, setKind] = useState<ShopKind>(kinds[0]?.key ?? "BACKGROUND");
+  const [category, setCategory] = useState("");
+  const ofKind = shop.filter((i) => i.kind === kind);
+  const categories = [...new Set(ofKind.map((i) => i.category).filter(Boolean))].sort();
+  const shown = category ? ofKind.filter((i) => i.category === category) : ofKind;
+  const items = design.items ?? NO_ITEMS;
+  const toggle = (item: ShopPick) =>
+    setDesign((d) => {
+      const current = d.items ?? NO_ITEMS;
+      const slot = SLOT[item.kind];
+      return { ...d, items: { ...current, [slot]: current[slot]?.id === item.id ? null : item } };
+    });
+
+  return (
+    <div className="card space-y-3 p-4">
+      <div>
+        <h2 className="font-semibold text-ink">ร้านพื้นหลัง รูปฮีโร่ และกรอบรูป</h2>
+        <p className="mt-1 text-xs text-ink-muted">แตะเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ราคาจะรวมตอนดาวน์โหลด</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {kinds.map((k) => (
+          <button
+            key={k.key}
+            type="button"
+            onClick={() => {
+              setKind(k.key);
+              setCategory("");
+            }}
+            className={kind === k.key ? "btn-primary" : "btn-secondary"}
+          >
+            {k.label}
+            {items[SLOT[k.key]] ? " ✓" : ""}
+          </button>
+        ))}
+      </div>
+      {categories.length > 1 ? (
+        <div className="flex flex-wrap gap-1">
+          {["", ...categories].map((c) => (
+            <button
+              key={c || "all"}
+              type="button"
+              onClick={() => setCategory(c)}
+              className={`rounded-md border px-2 py-0.5 text-xs ${category === c ? "border-gold text-ink" : "border-border text-ink-muted"}`}
+            >
+              {c || "ทั้งหมด"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+        {shown.map((item) => {
+          const on = items[SLOT[item.kind]]?.id === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => toggle(item)}
+              aria-pressed={on}
+              className={`overflow-hidden rounded-xl border-2 text-left transition ${on ? "border-gold" : "border-transparent hover:border-border"}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.imageUrl}
+                alt={item.name}
+                loading="lazy"
+                className={`aspect-[1080/600] w-full bg-bg-soft ${item.kind === "BACKGROUND" ? "object-cover" : "object-contain"}`}
+              />
+              <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
+                <span className="truncate text-ink">{item.name}</span>
+                <span className="shrink-0 text-gold">{item.priceCents > 0 ? `${coins(item.priceCents)} คอยน์` : "ฟรี"}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -464,8 +556,10 @@ export function PayStep({
   const isAdmin = wallet.state === "admin";
   const onPlan = Boolean(wallet.planUntil);
   const alreadyPaid = paidKeys.includes(bannerKey);
-  const isPaid = isAdmin || onPlan || alreadyPaid;
-  const costCents = skins.length * wallet.skinPriceCents + (noWatermark ? wallet.noWatermarkCents : 0);
+  const picked = itemsOf(design);
+  const itemsCents = picked.reduce((sum, item) => sum + item.priceCents, 0);
+  const isPaid = isAdmin || (onPlan && itemsCents === 0) || alreadyPaid;
+  const costCents = (onPlan ? 0 : skins.length * wallet.skinPriceCents + (noWatermark ? wallet.noWatermarkCents : 0)) + itemsCents;
   const canAfford = balance >= costCents;
   const shownWatermark = noWatermark ? null : watermark;
 
@@ -481,7 +575,8 @@ export function PayStep({
       const result = await chargeDownloadAction(
         skins.map((s) => s.id),
         noWatermark,
-        onPlan
+        onPlan,
+        picked.map((item) => item.id)
       );
       if (!result.ok) {
         if (result.balanceCents !== undefined) setBalance(result.balanceCents);
@@ -509,7 +604,7 @@ export function PayStep({
         resolve(null);
       }
     });
-  }, [isAdmin, alreadyPaid, skins, noWatermark, onPlan, bannerKey, paidKeys, design, shownWatermark]);
+  }, [isAdmin, alreadyPaid, skins, noWatermark, onPlan, bannerKey, paidKeys, design, shownWatermark, picked]);
 
   const fileName = () => `oscar-skins-${skins.length}-${Date.now()}.png`;
 
@@ -578,6 +673,12 @@ export function PayStep({
                 <span className="text-ink">{coins(wallet.noWatermarkCents)}</span>
               </div>
             ) : null}
+            {picked.map((item) => (
+              <div key={item.id} className="flex justify-between">
+                <span className="text-ink-muted">{item.name}</span>
+                <span className="text-ink">{item.priceCents > 0 ? coins(item.priceCents) : "ฟรี"}</span>
+              </div>
+            ))}
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
@@ -588,7 +689,7 @@ export function PayStep({
           <div className="flex items-baseline justify-between border-t border-border pt-3">
             <span className="text-ink-muted">รวมทั้งหมด</span>
             <span className="text-2xl font-bold text-gold">
-              {isAdmin ? "ฟรี (แอดมิน)" : onPlan ? "ฟรี (รายเดือน)" : isPaid ? "จ่ายแล้ว" : `${coins(costCents)} คอยน์`}
+              {isAdmin ? "ฟรี (แอดมิน)" : onPlan && itemsCents === 0 ? "ฟรี (รายเดือน)" : isPaid ? "จ่ายแล้ว" : `${coins(costCents)} คอยน์`}
             </span>
           </div>
 
@@ -597,7 +698,7 @@ export function PayStep({
               รายเดือนใช้ได้ถึง {new Date(wallet.planUntil!).toLocaleDateString("th-TH", { dateStyle: "medium" })} · ดาวน์โหลดไม่จำกัด
             </p>
           ) : null}
-          {!isAdmin && !onPlan ? (
+          {!isAdmin && (!onPlan || itemsCents > 0) ? (
             <p className="text-xs text-ink-muted">
               คอยน์คงเหลือ <span className="font-semibold text-ink">{coins(balance)}</span> ·{" "}
               <a href="/account" className="text-gold hover:underline">

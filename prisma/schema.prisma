@@ -165,3 +165,19 @@ model Skin {
   @@unique([heroId, name])
   @@index([tier])
 }
+
+// Shop for the banner maker: backgrounds, hero pictures (transparent PNG) and
+// frames. The price is added to the download that uses the item.
+model ShopItem {
+  id         String   @id @default(cuid())
+  // BACKGROUND | HERO | FRAME (see SHOP_KINDS in src/lib/shop.ts)
+  kind       String
+  // Group shown to customers, e.g. the hero's name.
+  category   String   @default("")
+  name       String
+  imageUrl   String
+  priceCents Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([kind])
+}

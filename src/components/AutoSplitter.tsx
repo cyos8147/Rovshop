@@ -297,12 +297,25 @@ export function AutoSplitter({
       });
       const built: Row[] = [];
       const hashes: string[] = [];
+      // Names read more than once in the batch (an EVO skin has one card per level).
+      const readCounts = new Map<string, number>();
+      plan.forEach((p) =>
+        p.cardAt.forEach((at) => {
+          const key = normalizeSkinName(cleanName(reads[at] ?? ""));
+          readCounts.set(key, (readCounts.get(key) ?? 0) + 1);
+        })
+      );
       const badges: string[] = [];
       loaded.forEach(({ img, cards }, imageIndex) => {
         const cardReads = plan[imageIndex].cardAt.map((at) => reads[at] ?? "");
         cards.forEach((card, i) => {
           const hash = cardHash(img, card);
           const badge = badgeHash(img, card);
+          const level = evoLevel(img, card);
+          const readKey = normalizeSkinName(cleanName(cardReads[i]));
+          const evoCard =
+            Boolean(level && readKey) &&
+            ((readCounts.get(readKey) ?? 0) >= 2 || library.some((l) => normalizeSkinName(l.name).startsWith(`${readKey} evo`)));
           // Same picture = same artwork AND the same badge corner: the levels of an
           // evolving (EVO) skin share the artwork and differ only in the badge.
           const sameArt = (k: number) => Boolean(hashes[k] && hash && hashDistance(hashes[k], hash) <= 4);
@@ -311,7 +324,7 @@ export function AutoSplitter({
           const pictureDup = hashes.findIndex(
             (_, k) => {
               if (built[k].imageIndex === imageIndex || !sameArt(k) || hashDistance(badges[k], badge) > 22) return false;
-              const a = evoLevel(img, card);
+              const a = level;
               const b = evoLevel(loaded[built[k].imageIndex].img, built[k].card);
               return !a || !b || a === b;
             }
@@ -326,7 +339,7 @@ export function AutoSplitter({
 
           // Same picture as a skin already in the library? (clearly the closest one)
           let libId: string | null = null;
-          if (hash) {
+          if (hash && !evoCard) {
             const scored = [...libHashes.entries()]
               .map(([id, h]) => ({ id, d: hashDistance(h, hash) }))
               .sort((a, b) => a.d - b.d);
@@ -402,7 +415,7 @@ export function AutoSplitter({
             duplicateOf: duplicateOf >= 0 ? duplicateOf : null,
             variantOf: variantNote ? nameDup : null,
             unsure: Boolean(unsureReads[plan[imageIndex].cardAt[i]]),
-            evo: variantNote || nameDup >= 0 ? evoLevel(img, card) : "",
+            evo: variantNote || nameDup >= 0 ? level : "",
             duplicateKind: duplicateOf < 0 ? null : pictureDup >= 0 ? "picture" : "name",
             status: "idle",
           });
@@ -474,6 +487,7 @@ export function AutoSplitter({
         // "<skin> (k)": a level that cannot be read; the number depends on the batch, so
         // any saved "<skin> (j)" of this hero is the same kind of entry.
         const numbered = row.newName.match(/^(.*) \(\d+\)$/);
+        const versionBase = row.newName.match(/^(.*?)\s+(?:EVO(?:\s+(?:I|II|III|IV|V))?(?:\s+\(\d+\))?|\(\d+\))$/i)?.[1];
         const existing =
           own.find((l) => normalizeSkinName(l.name) === normalizeSkinName(row.newName)) ??
           (numbered
@@ -482,9 +496,17 @@ export function AutoSplitter({
                 return Boolean(m && normalizeSkinName(m[1]) === normalizeSkinName(numbered[1]));
               })
             : undefined) ??
+          (versionBase ? own.find((l) => normalizeSkinName(l.name) === normalizeSkinName(versionBase)) : undefined) ??
           (row.variantOf === null ? own.find((l) => keepsSavedName(l.name, row.newName, row.unsure)) : undefined);
         if (!existing) return;
         usedIds.add(existing.id);
+        if (versionBase && normalizeSkinName(existing.name) === normalizeSkinName(versionBase)) {
+          // Renamed to its level, and given this card's picture (skinId = libId).
+          row.libId = existing.id;
+          row.skinId = existing.id;
+          row.include = true;
+          return;
+        }
         const savedHash = libHashes.get(existing.id);
         row.skinId = existing.id;
         row.newName = "";
@@ -598,8 +620,10 @@ export function AutoSplitter({
 
       // A skin found again by its picture: only its name / hero is corrected.
       if (row.libId) {
+        let renamed = false;
         try {
           const result = await fixSkinAction(row.libId, heroFor(row.imageIndex), row.newName);
+          renamed = result.ok;
           if (!result.ok) fail(i, { status: "error", note: result.error });
           else if (result.status === "same") update(i, { status: "ok", note: "ชื่อถูกต้องอยู่แล้ว" });
           else {
@@ -609,7 +633,8 @@ export function AutoSplitter({
         } catch {
           fail(i, { status: "error", note: "บันทึกไม่สำเร็จ" });
         }
-        continue;
+        // A bare-named EVO entry renamed to its level also gets this card's picture.
+        if (row.skinId !== row.libId || !renamed) continue;
       }
 
       // Same size as the skin pictures already added, else the card's own size.

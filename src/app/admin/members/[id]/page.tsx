@@ -18,7 +18,7 @@ import { ConfirmButton, MemberPasswordForm, MemberPlanForm, MemberProfileForm } 
 export const metadata: Metadata = { title: "จัดการสมาชิก" };
 
 const STATUS: Record<string, string> = { PENDING: "รอตรวจ", APPROVED: "อนุมัติแล้ว", REJECTED: "ไม่อนุมัติ" };
-const LOG: Record<string, string> = { PLAN: "ซื้อรายเดือน", BONUS: "โบนัสสมัคร", ADJUST: "แอดมินปรับคอยน์" };
+const LOG: Record<string, string> = { PLAN: "ซื้อรายเดือน", BONUS: "โบนัสสมัคร", ADJUST: "แอดมินปรับโทเคน" };
 
 export default async function MemberPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -51,14 +51,14 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
       at: d.createdAt,
       label: "ดาวน์โหลดป้าย",
       detail: `${d.skinCount} สกิน${d.itemsCents ? ` · ของในร้าน ${formatCoins(d.itemsCents)}` : ""}`,
-      amount: `-${formatCoins(d.costCents)} คอยน์`,
+      amount: `-${formatCoins(d.costCents)} โทเคน`,
       tone: "text-ink",
     })),
     ...member.coinLogs.map((l) => ({
       at: l.createdAt,
       label: LOG[l.kind] ?? l.kind,
       detail: l.note,
-      amount: `${l.deltaCents > 0 ? "+" : ""}${formatCoins(l.deltaCents)} คอยน์`,
+      amount: `${l.deltaCents > 0 ? "+" : ""}${formatCoins(l.deltaCents)} โทเคน`,
       tone: l.deltaCents > 0 ? "text-emerald-300" : "text-ink",
     })),
   ]
@@ -84,9 +84,9 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          ["คอยน์คงเหลือ", formatCoins(member.coinCents)],
+          ["โทเคนคงเหลือ", formatCoins(member.coinCents)],
           ["เติมเงินรวม", formatTHB(toppedUp._sum.amount ?? 0)],
-          ["ใช้ดาวน์โหลดรวม", `${formatCoins(spent._sum.costCents ?? 0)} คอยน์`],
+          ["ใช้ดาวน์โหลดรวม", `${formatCoins(spent._sum.costCents ?? 0)} โทเคน`],
           ["ดาวน์โหลด", `${spent._count.toLocaleString("th-TH")} ครั้ง`],
         ].map(([label, value]) => (
           <div key={label} className="card p-4">
@@ -111,8 +111,8 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>
-          <h2 className="font-semibold text-ink">คอยน์</h2>
-          <p className="text-xs text-ink-muted">เพิ่มคอยน์ (เช่น ชดเชย รับเงินช่องทางอื่น) หรือใส่ติดลบเพื่อหัก</p>
+          <h2 className="font-semibold text-ink">โทเคน</h2>
+          <p className="text-xs text-ink-muted">เพิ่มโทเคน (เช่น ชดเชย รับเงินช่องทางอื่น) หรือใส่ติดลบเพื่อหัก</p>
           <CoinAdjustForm action={adjustCoinsAction.bind(null, id)} />
         </section>
         <section className={card}>
@@ -159,7 +159,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
             action={closeMemberAction.bind(null, id)}
             label="ปิดบัญชีถาวร"
             danger
-            confirm="ปิดบัญชีนี้ถาวร? ข้อมูลส่วนตัวและคอยน์คงเหลือจะถูกลบ (ประวัติการเงินยังอยู่ในรายงาน) ย้อนกลับไม่ได้"
+            confirm="ปิดบัญชีนี้ถาวร? ข้อมูลส่วนตัวและโทเคนคงเหลือจะถูกลบ (ประวัติการเงินยังอยู่ในรายงาน) ย้อนกลับไม่ได้"
           />
         </div>
       </section>

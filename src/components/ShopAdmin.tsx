@@ -1,10 +1,15 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { addOscarFramesAction, addShopItemsAction, deleteShopItemAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
+import { addOscarFramesAction, addShopItemsAction, deleteShopItemAction, updateShopItemsAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
 import { OSCAR_FRAMES, SHOP_KINDS } from "@/lib/shop";
 
 type Item = { id: string; kind: string; category: string; name: string; imageUrl: string; priceCents: number };
+// What the admin typed for an item, kept until it is saved.
+type Draft = { name: string; category: string; price: string };
+const draftOf = (item: Item): Draft => ({ name: item.name, category: item.category, price: String(item.priceCents / 100) });
+const isChanged = (item: Item, d: Draft | undefined) =>
+  Boolean(d) && (d!.name !== item.name || d!.category !== item.category || Math.round(Number(d!.price) * 100) !== item.priceCents);
 
 // Upload choices: a set (one splash art split into background + character) or one kind.
 const FORM_KINDS = [{ key: "SET", label: "ชุด: พื้นหลัง + ตัวละคร" }, ...SHOP_KINDS];
@@ -48,6 +53,18 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
     }
   };
   const [tab, setTab] = useState<string>("BACKGROUND");
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [bulkPrice, setBulkPrice] = useState("");
+  const [saveNote, setSaveNote] = useState("");
+  const [saving, startSave] = useTransition();
+  const changed = items.filter((i) => isChanged(i, drafts[i.id]));
+  const setDraft = (id: string, d: Draft) => setDrafts((all) => ({ ...all, [id]: d }));
+  const saveAll = () =>
+    startSave(async () => {
+      const r = await updateShopItemsAction(changed.map((i) => ({ id: i.id, ...drafts[i.id] })));
+      setSaveNote(r.ok ? `บันทึกแล้ว ${r.count} รายการ` : r.message);
+      if (r.ok) setDrafts({});
+    });
   const shown = items.filter((i) => i.kind === tab);
   const groups = [...new Set(shown.map((i) => i.category))];
 
@@ -74,12 +91,12 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
             <input name="name" className="input mt-1" />
           </label>
           <label className="text-sm text-ink-muted">
-            {kind === "SET" ? "ราคาพื้นหลัง (คอยน์/ครั้ง)" : "ราคา (คอยน์ ต่อการใช้ 1 ครั้ง)"}
+            {kind === "SET" ? "ราคาพื้นหลัง (โทเคน/ครั้ง)" : "ราคา (โทเคน ต่อการใช้ 1 ครั้ง)"}
             <input name="price" type="number" min="0" step="0.5" defaultValue="0" className="input mt-1" />
           </label>
           {kind === "SET" ? (
             <label className="text-sm text-ink-muted">
-              ราคาตัวละคร (คอยน์/ครั้ง)
+              ราคาตัวละคร (โทเคน/ครั้ง)
               <input name="heroPrice" type="number" min="0" step="0.5" defaultValue="0" className="input mt-1" />
             </label>
           ) : null}
@@ -120,6 +137,39 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
           ))}
         </div>
         {shown.length === 0 ? <p className="text-sm text-ink-muted">ยังไม่มีรูปในหมวดนี้</p> : null}
+        {shown.length > 0 ? (
+          <div className="card sticky top-[71px] z-10 flex flex-wrap items-center gap-2 p-3 text-sm">
+            <span className="text-ink-muted">ตั้งราคาทุกชิ้นในแท็บนี้</span>
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              value={bulkPrice}
+              onChange={(e) => setBulkPrice(e.target.value)}
+              placeholder="โทเคน"
+              aria-label="ราคาสำหรับทุกชิ้น"
+              className="input w-24 py-1.5"
+            />
+            <button
+              type="button"
+              disabled={bulkPrice === "" || Number(bulkPrice) < 0}
+              onClick={() =>
+                setDrafts((all) => {
+                  const next = { ...all };
+                  for (const i of shown) next[i.id] = { ...(next[i.id] ?? draftOf(i)), price: bulkPrice };
+                  return next;
+                })
+              }
+              className="btn-secondary px-3 py-1.5 text-sm"
+            >
+              ใช้กับทุกชิ้น
+            </button>
+            <button type="button" disabled={saving || changed.length === 0} onClick={saveAll} className="btn-primary ml-auto px-4 py-1.5 text-sm">
+              {saving ? "กำลังบันทึก..." : `บันทึกทั้งหมด${changed.length ? ` (${changed.length})` : ""}`}
+            </button>
+            {saveNote ? <span className="w-full text-right text-xs text-emerald-300">{saveNote}</span> : null}
+          </div>
+        ) : null}
         {groups.map((group) => (
           <section key={group} className="space-y-2">
             <h3 className="text-sm font-semibold text-gold-soft">{group || "ไม่มีหมวด"}</h3>
@@ -127,7 +177,13 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
               {shown
                 .filter((i) => i.category === group)
                 .map((item) => (
-                  <ItemCard key={item.id} item={item} />
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    draft={drafts[item.id] ?? draftOf(item)}
+                    changed={isChanged(item, drafts[item.id])}
+                    onChange={(d) => setDraft(item.id, d)}
+                  />
                 ))}
             </div>
           </section>
@@ -182,10 +238,18 @@ function OscarFrames() {
   );
 }
 
-function ItemCard({ item }: { item: Item }) {
-  const [name, setName] = useState(item.name);
-  const [category, setCategory] = useState(item.category);
-  const [price, setPrice] = useState(String(item.priceCents / 100));
+function ItemCard({
+  item,
+  draft,
+  changed,
+  onChange,
+}: {
+  item: Item;
+  draft: Draft;
+  changed: boolean;
+  onChange: (d: Draft) => void;
+}) {
+  const { name, category, price } = draft;
   const [note, setNote] = useState("");
   const [busy, start] = useTransition();
   return (
@@ -196,10 +260,25 @@ function ItemCard({ item }: { item: Item }) {
         alt={item.name}
         className={`w-full rounded-lg object-contain ${item.kind === "BACKGROUND" ? "aspect-[1080/600] object-cover" : "aspect-[1080/600] bg-[repeating-conic-gradient(#333_0_25%,#222_0_50%)] bg-[length:16px_16px]"}`}
       />
-      <input value={name} onChange={(e) => setName(e.target.value)} className="input" aria-label="ชื่อ" />
+      <input value={name} onChange={(e) => onChange({ ...draft, name: e.target.value })} className="input" aria-label="ชื่อ" />
       <div className="flex gap-2">
-        <input value={category} onChange={(e) => setCategory(e.target.value)} list="shop-heroes" className="input" aria-label="หมวด" placeholder="หมวด" />
-        <input value={price} onChange={(e) => setPrice(e.target.value)} type="number" min="0" step="0.5" className="input w-24" aria-label="ราคา" />
+        <input
+          value={category}
+          onChange={(e) => onChange({ ...draft, category: e.target.value })}
+          list="shop-heroes"
+          className="input"
+          aria-label="หมวด"
+          placeholder="หมวด"
+        />
+        <input
+          value={price}
+          onChange={(e) => onChange({ ...draft, price: e.target.value })}
+          type="number"
+          min="0"
+          step="0.5"
+          className="input w-24"
+          aria-label="ราคา (โทเคน)"
+        />
       </div>
       <div className="flex items-center gap-2">
         <button
@@ -225,7 +304,7 @@ function ItemCard({ item }: { item: Item }) {
         >
           ลบ
         </button>
-        <span className="text-xs text-ink-muted">{note}</span>
+        <span className="text-xs text-ink-muted">{changed ? <span className="text-gold">ยังไม่บันทึก</span> : note}</span>
       </div>
     </div>
   );

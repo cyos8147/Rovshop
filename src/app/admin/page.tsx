@@ -190,8 +190,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card space-y-4 p-5">
           <div>
-            <h2 className="font-semibold text-ink">การใช้คอยน์ของลูกค้า</h2>
-            <p className="text-xs text-ink-muted">บริการที่ส่งมอบแล้วในช่วงนี้ รวม {formatCoins(usageTotal)} คอยน์</p>
+            <h2 className="font-semibold text-ink">การใช้โทเคนของลูกค้า</h2>
+            <p className="text-xs text-ink-muted">บริการที่ส่งมอบแล้วในช่วงนี้ รวม {formatCoins(usageTotal)} โทเคน</p>
           </div>
           <div className="space-y-3">
             {usage.map((u) => (
@@ -220,11 +220,11 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             </div>
             <div>
               <dt className="text-xs text-ink-muted">โบนัสสมัครที่แจก</dt>
-              <dd className="font-semibold text-ink">{formatCoins(logSum("BONUS"))} คอยน์</dd>
+              <dd className="font-semibold text-ink">{formatCoins(logSum("BONUS"))} โทเคน</dd>
             </div>
             <div>
-              <dt className="text-xs text-ink-muted">แอดมินปรับคอยน์ (สุทธิ)</dt>
-              <dd className="font-semibold text-ink">{formatCoins(logSum("ADJUST"))} คอยน์</dd>
+              <dt className="text-xs text-ink-muted">แอดมินปรับโทเคน (สุทธิ)</dt>
+              <dd className="font-semibold text-ink">{formatCoins(logSum("ADJUST"))} โทเคน</dd>
             </div>
           </dl>
         </section>
@@ -237,7 +237,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
               ["สมาชิกใหม่ในช่วงนี้", newMembers.toLocaleString("th-TH")],
               ["รายเดือนที่ใช้งานอยู่", activePlans.toLocaleString("th-TH")],
               ["บัญชีที่ถูกระงับ", suspended.toLocaleString("th-TH")],
-              ["คอยน์คงค้างของลูกค้า", `${formatCoins(outstanding._sum.coinCents ?? 0)} คอยน์`],
+              ["โทเคนคงค้างของลูกค้า", `${formatCoins(outstanding._sum.coinCents ?? 0)} โทเคน`],
               ["สลิปรอตรวจ", `${pending._count.toLocaleString("th-TH")} รายการ · ${baht((pending._sum.amount ?? 0) * 100)}`],
             ].map(([k, v]) => (
               <div key={k}>
@@ -247,7 +247,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             ))}
           </dl>
           <p className="border-t border-border pt-3 text-xs text-ink-muted">
-            คอยน์คงค้าง = เงินที่ลูกค้าเติมแล้วแต่ยังไม่ได้ใช้ (ยังต้องให้บริการ)
+            โทเคนคงค้าง = เงินที่ลูกค้าเติมแล้วแต่ยังไม่ได้ใช้ (ยังต้องให้บริการ)
             {pending._count > 0 ? (
               <>
                 {" · "}

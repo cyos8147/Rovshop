@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getSettings } from "@/lib/settings";
+import { getSettings, topupPresetsOf } from "@/lib/settings";
 import { maskPromptPayId, parsePromptPayId, promptPayPayload } from "@/lib/promptpay";
-import { formatCoins, MAX_TOPUP, TOPUP_PRESETS } from "@/lib/coins";
+import { formatCoins } from "@/lib/coins";
 import { SlipForm } from "@/components/SlipForm";
 import { SignOutButton } from "@/components/SignOutButton";
 import { BuyPlanForm } from "@/components/BuyPlanForm";
@@ -38,10 +38,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
   // Amount is chosen with plain links (?amount=50) so the QR is rendered
   // on the server; anything out of range falls back to the first preset.
-  const presets = TOPUP_PRESETS.filter((p) => p >= settings.minTopup);
+  const presets = topupPresetsOf(settings);
   const requested = Math.floor(Number(sp.amount));
   const amount =
-    Number.isFinite(requested) && requested >= settings.minTopup && requested <= MAX_TOPUP
+    Number.isFinite(requested) && requested >= settings.minTopup && requested <= settings.maxTopup
       ? requested
       : (presets[0] ?? settings.minTopup);
 
@@ -129,7 +129,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               type="number"
               name="amount"
               min={settings.minTopup}
-              max={MAX_TOPUP}
+              max={settings.maxTopup}
               placeholder={`จำนวนอื่น (ขั้นต่ำ ${settings.minTopup})`}
               className="input"
             />

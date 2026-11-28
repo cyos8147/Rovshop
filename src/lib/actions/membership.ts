@@ -13,7 +13,7 @@ import { verifySlip } from "@/lib/slip";
 import { savePrivateSlip, saveUploadedImage, validateImageFile } from "@/lib/uploads";
 import { parsePromptPayId } from "@/lib/promptpay";
 import { after } from "next/server";
-import { downloadCostCents, formatCoins, MAX_TOPUP } from "@/lib/coins";
+import { downloadCostCents, formatCoins } from "@/lib/coins";
 import { maskEmail, notifyAdmins } from "@/lib/notify";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -198,8 +198,8 @@ export async function submitSlipAction(_prev: SlipState, formData: FormData): Pr
   const settings = await getSettings();
   if (!parsePromptPayId(settings.promptpayId)) return { error: "ร้านยังไม่ได้ตั้งค่าการรับเงิน กรุณาติดต่อแอดมิน" };
 
-  const amount = z.coerce.number().int().min(settings.minTopup).max(MAX_TOPUP).safeParse(formData.get("amount"));
-  if (!amount.success) return { error: `เติมได้ตั้งแต่ ${settings.minTopup} ถึง ${MAX_TOPUP} บาท` };
+  const amount = z.coerce.number().int().min(settings.minTopup).max(settings.maxTopup).safeParse(formData.get("amount"));
+  if (!amount.success) return { error: `เติมได้ตั้งแต่ ${settings.minTopup} ถึง ${settings.maxTopup} บาท` };
 
   const file = formData.get("slip");
   if (!(file instanceof File) || file.size === 0) return { error: "กรุณาเลือกรูปสลิป" };
@@ -396,7 +396,13 @@ const pricingSchema = z.object({
   skinPrice: coinField(1000),
   noWatermark: coinField(10_000),
   signupBonus: coinField(10_000),
-  minTopup: z.coerce.number().int().min(1).max(MAX_TOPUP),
+  minTopup: z.coerce.number().int().min(1).max(100_000),
+  maxTopup: z.coerce.number().int().min(1).max(100_000),
+  topupPresets: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((v) => v === "" || /^\s*\d+(\s*,\s*\d+)*\s*$/.test(v), { message: "ปุ่มจำนวนเติม ใส่เป็นตัวเลขคั่นด้วย , เช่น 20,50,100,300" }),
   planPrice: z.coerce.number().int().min(0).max(100_000),
   planDays: z.coerce.number().int().min(1).max(3650),
 });
@@ -410,10 +416,13 @@ export async function updatePricingAction(_prev: AdminFormState, formData: FormD
     noWatermark: formData.get("noWatermark"),
     signupBonus: formData.get("signupBonus"),
     minTopup: formData.get("minTopup"),
+    maxTopup: formData.get("maxTopup"),
+    topupPresets: formData.get("topupPresets") ?? "",
     planPrice: formData.get("planPrice"),
     planDays: formData.get("planDays"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง" };
+  if (parsed.data.minTopup > parsed.data.maxTopup) return { error: "เติมขั้นต่ำต้องไม่มากกว่าเติมสูงสุด" };
 
   const data = {
     promptpayId: parsed.data.promptpayId,
@@ -422,6 +431,8 @@ export async function updatePricingAction(_prev: AdminFormState, formData: FormD
     noWatermarkCents: parsed.data.noWatermark,
     signupBonusCents: parsed.data.signupBonus,
     minTopup: parsed.data.minTopup,
+    maxTopup: parsed.data.maxTopup,
+    topupPresets: parsed.data.topupPresets.replace(/\s+/g, ""),
     planPrice: parsed.data.planPrice,
     planDays: parsed.data.planDays,
   };

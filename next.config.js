@@ -18,6 +18,10 @@ const nextConfig = {
       { source: "/admin/accounts", destination: "/admin", permanent: true },
     ];
   },
+  // The name reader's engine (~7 MB): kept by the browser so it loads once, not per use.
+  async headers() {
+    return [{ source: "/ocr/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] }];
+  },
   experimental: {
     serverActions: {
       // Default is 1 MB, which rejects most phone screenshots of payment

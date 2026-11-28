@@ -200,9 +200,21 @@ export function AutoSplitter({
       const unsureReads: boolean[] = [];
       let readFailed = false;
       try {
-        setProgress(`กำลังอ่านชื่อ 0/${strips.length}`);
+        setProgress("กำลังโหลดตัวอ่านชื่อ (ครั้งแรกอาจใช้เวลาสักครู่)");
         const singleLine = strips.map((_, k) => plan.some((p) => p.heroAt === k));
-        reads = await readNames(strips, (done, total) => setProgress(`กำลังอ่านชื่อ ${done}/${total}`), singleLine, unsureReads);
+        let started = false;
+        reads = await readNames(
+          strips,
+          (done, total) => {
+            started = true;
+            setProgress(`กำลังอ่านชื่อ ${done}/${total}`);
+          },
+          singleLine,
+          unsureReads,
+          (load) => {
+            if (!started) setProgress(`กำลังโหลดตัวอ่านชื่อ ${Math.round(load * 100)}% (ครั้งแรกอาจใช้เวลาสักครู่)`);
+          }
+        );
       } catch {
         readFailed = true;
       }

@@ -280,9 +280,9 @@ export type BannerDesign = {
   background: string | null;
   // Skins per row; 0 = choose automatically from the number of skins.
   skinsPerRow: number;
-  // Items from the shop (price added to the download): a background, a hero
-  // picture drawn on the right of the header, and a frame over the header.
-  items?: { background: ShopPick | null; hero: ShopPick | null; frame: ShopPick | null };
+  // Items from the shop (price added to the download): a background, character
+  // pictures (up to MAX_SHOP_HEROES) standing on the right of the header, and a frame over it.
+  items?: { background: ShopPick | null; heroes: ShopPick[]; frame: ShopPick | null };
   // Where the visitor dragged each part of the header (offset in banner pixels and size).
   layout?: Partial<Record<LayoutKey, Placement>>;
   // The visitor's own pictures pasted onto the header (e.g. the in-game player
@@ -307,12 +307,18 @@ export const LAYOUT_LABELS = {
   price: "ราคา",
   installment: "รายละเอียดการผ่อน",
   detail: "รายละเอียดเพิ่มเติม",
-  hero: "ตัวละคร",
 } as const;
-// Fixed parts, and one "pic-<id>" per pasted picture.
-export type LayoutKey = keyof typeof LAYOUT_LABELS | `pic-${string}`;
+// Fixed parts, one "pic-<id>" per pasted picture and one "chr-<id>" per shop character.
+export type LayoutKey = keyof typeof LAYOUT_LABELS | `pic-${string}` | `chr-${string}`;
+
+export const MAX_SHOP_HEROES = 4;
 
 export function layoutLabel(key: LayoutKey, design?: BannerDesign) {
+  if (key.startsWith("chr-")) {
+    const heroes = design?.items?.heroes ?? [];
+    const n = heroes.findIndex((h) => `chr-${h.id}` === key);
+    return heroes.length > 1 && n >= 0 ? `ตัวละคร ${n + 1}` : "ตัวละคร";
+  }
   if (key.startsWith("pic-")) {
     const n = (design?.stickers ?? []).findIndex((st) => `pic-${st.id}` === key);
     return `รูปที่แปะ ${n >= 0 ? n + 1 : ""}`.trim();
@@ -324,11 +330,11 @@ export type Placement = { dx: number; dy: number; scale: number };
 export type BannerBox = { key: LayoutKey; x: number; y: number; w: number; h: number; ax: number; ay: number };
 export const NO_PLACEMENT: Placement = { dx: 0, dy: 0, scale: 1 };
 
-export const NO_ITEMS = { background: null, hero: null, frame: null };
+export const NO_ITEMS: NonNullable<BannerDesign["items"]> = { background: null, heroes: [], frame: null };
 
 export function itemsOf(design: BannerDesign): ShopPick[] {
   const items = design.items ?? NO_ITEMS;
-  return [items.background, items.hero, items.frame].filter((i): i is ShopPick => Boolean(i));
+  return [items.background, ...(items.heroes ?? []), items.frame].filter((i): i is ShopPick => Boolean(i));
 }
 
 export const DEFAULT_DESIGN: BannerDesign = {
@@ -593,7 +599,7 @@ function drawHeader(
   skins: BannerSkin[],
   bg: HTMLImageElement | null,
   font: string,
-  heroImg: HTMLImageElement | null = null,
+  heroImgs: { id: string; img: HTMLImageElement }[] = [],
   stickers: { id: string; img: HTMLImageElement }[] = []
 ) {
   const { info } = design;
@@ -677,15 +683,22 @@ function drawHeader(
     return { x, y: y - size * 1.05, w: end - x, h: size * 1.35 };
   };
 
-  // Hero picture (transparent PNG) on the right, standing on the bottom edge.
-  if (heroImg) {
-    const h = H * 0.96;
-    const w = Math.min(WIDTH * 0.62, (heroImg.naturalWidth / heroImg.naturalHeight) * h);
-    const hh = (w / heroImg.naturalWidth) * heroImg.naturalHeight;
-    const x = WIDTH - w - PAD * 0.5;
+  // Character pictures (transparent PNG) on the right, standing on the bottom
+  // edge. One fills the right side; several stand side by side, a little
+  // smaller and overlapping, the first picked in front on the right.
+  const n = heroImgs.length;
+  const region = WIDTH * (n > 1 ? 0.7 : 0.62);
+  const sizeK = [1, 1, 0.9, 0.84, 0.78][Math.min(n, 4)];
+  for (let i = n - 1; i >= 0; i--) {
+    const { id, img } = heroImgs[i];
+    const h = H * 0.96 * sizeK;
+    const w = Math.min(n > 1 ? (region / n) * 1.45 : region, (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const right = WIDTH - PAD * 0.5 - (n > 1 ? (region - (region / n) * 1.45) * (i / Math.max(1, n - 1)) : 0);
+    const x = right - w;
     const y = H - hh;
-    place("hero", x, y, () => {
-      ctx.drawImage(heroImg, x, y, w, hh);
+    place(`chr-${id}`, x, y, () => {
+      ctx.drawImage(img, x, y, w, hh);
       return { x, y, w, h: hh };
     });
   }
@@ -840,9 +853,10 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const stickerImages = await Promise.all((design.stickers ?? []).map((st) => loadImage(st.src)));
   const decorations = design.decorations ?? [];
   const decorationImages = Promise.all(decorations.map((d) => loadImage(d.imageUrl)));
-  const [bgImage, heroImage, frameImage, ...images] = await Promise.all([
+  const shopHeroes = design.items?.heroes ?? [];
+  const heroImages = Promise.all(shopHeroes.map((h) => loadImage(h.imageUrl)));
+  const [bgImage, frameImage, ...images] = await Promise.all([
     shopBg ? loadImage(shopBg) : design.background ? loadImage(design.background) : null,
-    design.items?.hero ? loadImage(design.items.hero.imageUrl) : null,
     design.items?.frame ? loadImage(design.items.frame.imageUrl) : null,
     ...skins.map((skin) => (skin.imageUrl ? loadImage(skin.imageUrl) : null)),
   ]);
@@ -882,7 +896,10 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const stickers = (design.stickers ?? [])
     .map((st, i) => ({ id: st.id, img: stickerImages[i] }))
     .filter((st): st is { id: string; img: HTMLImageElement } => Boolean(st.img));
-  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroImage, stickers);
+  const heroes = (await heroImages)
+    .map((img, i) => ({ id: shopHeroes[i].id, img }))
+    .filter((h): h is { id: string; img: HTMLImageElement } => Boolean(h.img));
+  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers);
   if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
 
   // Skin grid

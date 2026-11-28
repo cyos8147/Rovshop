@@ -139,7 +139,7 @@ export async function chargeDownloadAction(
   if (session.user.role === "ADMIN") return { ok: true, balanceCents: 0, costCents: 0 };
   const userId = session.user.id;
 
-  if (!Array.isArray(itemIds) || itemIds.length > 3 || itemIds.some((id) => typeof id !== "string")) {
+  if (!Array.isArray(itemIds) || itemIds.length > 8 || itemIds.some((id) => typeof id !== "string")) {
     return { ok: false, reason: "invalid", message: "ข้อมูลไม่ถูกต้อง" };
   }
   const items = await prisma.shopItem.findMany({ where: { id: { in: [...new Set(itemIds)] } }, select: { priceCents: true } });

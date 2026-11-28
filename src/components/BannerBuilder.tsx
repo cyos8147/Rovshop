@@ -17,6 +17,7 @@ import {
   isBlackTheme,
   DEFAULT_BG_DIM,
   NO_ITEMS,
+  MAX_SHOP_HEROES,
   NO_PLACEMENT,
   layoutLabel,
   type BannerBox,
@@ -145,7 +146,7 @@ export function BannerPreview({
     const inside = (b: BannerBox, m: number) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
     return boxes
       .filter((b) => inside(b, 10))
-      .map((b) => ({ b, rank: [inside(b, 0) ? 0 : 1, b.key === "hero" ? 1 : 0, b.w * b.h] }))
+      .map((b) => ({ b, rank: [inside(b, 0) ? 0 : 1, b.key.startsWith("chr-") ? 1 : 0, b.w * b.h] }))
       .sort((p, q) => p.rank[0] - q.rank[0] || p.rank[1] - q.rank[1] || p.rank[2] - q.rank[2])[0]?.b;
   };
   const resize = (key: LayoutKey, factor: number) => {
@@ -203,6 +204,18 @@ export function BannerPreview({
               <button type="button" onClick={() => resize(selected, 1.1)} className="btn-secondary px-3 py-1 text-xs">
                 ขยาย +
               </button>
+              {selected.startsWith("chr-") ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeShopHero(setDesign!, selected.slice(4));
+                    setSelected(null);
+                  }}
+                  className="btn-secondary px-3 py-1 text-xs text-rose-300"
+                >
+                  เอาตัวละครนี้ออก
+                </button>
+              ) : null}
               {selected.startsWith("pic-") ? (
                 <button
                   type="button"
@@ -504,8 +517,7 @@ export function BackgroundStep({
 
 // --- Shop: backgrounds, hero pictures and frames ----------------------------------------
 
-const SLOT: Record<ShopKind, "background" | "hero" | "frame"> = { BACKGROUND: "background", HERO: "hero", FRAME: "frame" };
-
+// Characters: several at once (up to MAX_SHOP_HEROES); background and frame: one each.
 function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: BannerDesign; setDesign: SetDesign }) {
   const kinds = SHOP_KINDS.filter((k) => shop.some((i) => i.kind === k.key));
   const [kind, setKind] = useState<ShopKind>(kinds[0]?.key ?? "BACKGROUND");
@@ -514,9 +526,30 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
   const categories = [...new Set(ofKind.map((i) => i.category).filter(Boolean))].sort();
   const shown = category ? ofKind.filter((i) => i.category === category) : ofKind;
   const items = design.items ?? NO_ITEMS;
+  const heroes = items.heroes ?? [];
+  const [note, setNote] = useState("");
+  const isOn = (item: ShopPick) =>
+    item.kind === "HERO" ? heroes.some((h) => h.id === item.id) : (item.kind === "BACKGROUND" ? items.background : items.frame)?.id === item.id;
+  const countOf = (kind: ShopKind) => (kind === "HERO" ? heroes.length : (kind === "BACKGROUND" ? items.background : items.frame) ? 1 : 0);
   const toggle = (item: ShopPick) => {
-    const slot = SLOT[item.kind];
-    const turningOn = (design.items ?? NO_ITEMS)[slot]?.id !== item.id;
+    setNote("");
+    const turningOn = !isOn(item);
+    if (item.kind === "HERO") {
+      if (turningOn && heroes.length >= MAX_SHOP_HEROES) {
+        setNote(`ใส่ตัวละครได้สูงสุด ${MAX_SHOP_HEROES} ตัว แตะตัวที่เลือกไว้เพื่อเอาออกก่อน`);
+        return;
+      }
+      if (!turningOn) {
+        removeShopHero(setDesign, item.id);
+        return;
+      }
+      setDesign((d) => {
+        const current = d.items ?? NO_ITEMS;
+        return { ...d, items: { ...current, heroes: [...(current.heroes ?? []), item] } };
+      });
+      return;
+    }
+    const slot = item.kind === "BACKGROUND" ? "background" : "frame";
     // Only one background at a time: a background from the shop replaces the visitor's own picture.
     if (slot === "background" && turningOn) void removeUserImage(BACKGROUND_KEY);
     setDesign((d) => {
@@ -533,7 +566,9 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
     <div className="card space-y-3 p-4">
       <div>
         <h2 className="font-semibold text-ink">ร้านพื้นหลัง ตัวละคร และกรอบรูป</h2>
-        <p className="mt-1 text-xs text-ink-muted">แตะเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ราคาจะรวมตอนดาวน์โหลด</p>
+        <p className="mt-1 text-xs text-ink-muted">
+          แตะเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ตัวละครใส่ได้หลายตัว (สูงสุด {MAX_SHOP_HEROES}) ลากบนป้ายเพื่อจัดตำแหน่ง ราคาจะรวมตอนดาวน์โหลด
+        </p>
       </div>
       <div className="flex flex-wrap gap-2">
         {kinds.map((k) => (
@@ -547,7 +582,7 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
             className={kind === k.key ? "btn-primary" : "btn-secondary"}
           >
             {k.label}
-            {items[SLOT[k.key]] ? " ✓" : ""}
+            {countOf(k.key) ? (k.key === "HERO" ? ` ✓${countOf(k.key)}` : " ✓") : ""}
           </button>
         ))}
       </div>
@@ -567,7 +602,8 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
       ) : null}
       <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
         {shown.map((item) => {
-          const on = items[SLOT[item.kind]]?.id === item.id;
+          const on = isOn(item);
+          const order = item.kind === "HERO" && heroes.length > 1 ? heroes.findIndex((h) => h.id === item.id) + 1 : 0;
           return (
             <button
               key={item.id}
@@ -595,6 +631,11 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
                     ตัวอย่าง · OSCAR · ตัวอย่าง
                   </span>
                 </span>
+                {order ? (
+                  <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
+                    {order}
+                  </span>
+                ) : null}
               </span>
               <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
                 <span className="truncate text-ink">{item.name}</span>
@@ -604,6 +645,7 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
           );
         })}
       </div>
+      {note ? <p className="text-xs text-rose-300">{note}</p> : null}
     </div>
   );
 }
@@ -612,6 +654,15 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
 
 export const STICKER_PREFIX = "sticker:"; // keys in the browser-only image store
 const MAX_STICKERS = 6;
+
+function removeShopHero(setDesign: SetDesign, id: string) {
+  setDesign((d) => {
+    const layout = { ...(d.layout ?? {}) };
+    delete layout[`chr-${id}`];
+    const items = d.items ?? NO_ITEMS;
+    return { ...d, layout, items: { ...items, heroes: (items.heroes ?? []).filter((h) => h.id !== id) } };
+  });
+}
 
 function removeSticker(setDesign: SetDesign, id: string) {
   setDesign((d) => {

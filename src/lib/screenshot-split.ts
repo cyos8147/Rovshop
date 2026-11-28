@@ -561,13 +561,17 @@ export type NameReading = {
 };
 
 // One OCR worker that can read many strips (create once, read, then close).
-export async function createNameReader() {
+// onLoad: loading progress of the engine (0-1), shown while it downloads.
+export async function createNameReader(onLoad?: (progress: number) => void) {
   const { createWorker } = await import("tesseract.js");
   const worker = await createWorker("eng", 1, {
     workerPath: "/ocr/worker.min.js",
     corePath: "/ocr/core",
     langPath: "/ocr/lang",
     gzip: true,
+    logger: (m: { status: string; progress: number }) => {
+      if (onLoad && /loading|initializ/.test(m.status)) onLoad(m.progress);
+    },
   });
   await worker.setParameters({
     tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 :'\u2019-.",
@@ -618,9 +622,10 @@ export async function readNames(
   onProgress?: (done: number, total: number) => void,
   singleLine: boolean[] = [],
   // Filled with true for a reading that may be incomplete (a word was too unclear to keep).
-  unsure: boolean[] = []
+  unsure: boolean[] = [],
+  onLoad?: (progress: number) => void
 ): Promise<string[]> {
-  const reader = await createNameReader();
+  const reader = await createNameReader(onLoad);
   try {
     const reads: string[] = [];
     for (let i = 0; i < strips.length; i++) {

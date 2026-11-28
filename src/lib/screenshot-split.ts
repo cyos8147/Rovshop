@@ -158,6 +158,17 @@ export function detectCards(
     }
     return total ? hit / total : 0;
   };
+  // A card inside the grid whose artwork is dark, close to the page colour, can fail
+  // the row/column scan (e.g. "The Joker"). A grid position in a row and a column
+  // where other cards were found is a card when part of it differs from the page;
+  // an empty slot (the end of the list) stays page colour.
+  for (const y of rowYs) {
+    if (y + ref.h > limit + 1) continue;
+    for (const x of colXs) {
+      const taken = cards.some((c) => Math.abs(c.x - x) < ref.w * 0.3 && Math.abs(c.y - y) < ref.h * 0.5);
+      if (!taken && coverage(x, y) > 0.25) cards.push({ x, y, w: ref.w, h: ref.h });
+    }
+  }
   let nextY = rowYs.length ? rowYs[rowYs.length - 1] + ref.h + gap : 0;
   while (rowYs.length && nextY + ref.h <= limit + 1) {
     let added = 0;
@@ -599,6 +610,8 @@ export async function createNameReader(onLoad?: (progress: number) => void) {
       const kept = all.filter((word) => {
         const letters = (word.text.match(/[A-Za-z0-9]/g) ?? []).length;
         if (letters === 0) return word.confidence >= 60;
+        // A clean 3-letter capital word (AIC, MVP) is kept a little more easily.
+        if (letters === 3 && /^[A-Z0-9]{3}$/.test(word.text)) return word.confidence >= 75;
         if (letters <= 3) return word.confidence >= 85;
         return word.confidence >= 20;
       });

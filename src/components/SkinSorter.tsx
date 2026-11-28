@@ -107,15 +107,17 @@ export function SkinSorter({
   // Without a search, heroes are listed first; tapping one opens its skins.
   const [openHero, setOpenHero] = useState<string | null>(null);
   // Names only (quick with many skins), or pictures. Remembered in this browser.
-  const [pickMode, setPickMode] = useState<"names" | "pictures">("names");
+  // "list": hero names, skins as pictures; "names": names only; "pictures": hero cards.
+  const [pickMode, setPickMode] = useState<"list" | "names" | "pictures">("list");
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(PICK_MODE_KEY) === "pictures") setPickMode("pictures");
+      const saved = window.localStorage.getItem(PICK_MODE_KEY);
+      if (saved === "pictures" || saved === "names" || saved === "list") setPickMode(saved);
     } catch {
       // storage unavailable: names
     }
   }, []);
-  const choosePickMode = (mode: "names" | "pictures") => {
+  const choosePickMode = (mode: "list" | "names" | "pictures") => {
     setPickMode(mode);
     try {
       window.localStorage.setItem(PICK_MODE_KEY, mode);
@@ -286,6 +288,7 @@ export function SkinSorter({
               <div className="ml-auto flex rounded-xl border border-border p-0.5 text-sm" role="group" aria-label="รูปแบบการแสดง">
                 {(
                   [
+                    ["list", "ชื่อ+รูป"],
                     ["names", "แค่ชื่อ"],
                     ["pictures", "มีรูป"],
                   ] as const
@@ -304,8 +307,9 @@ export function SkinSorter({
             </div>
           </div>
 
-          {pickMode === "names" ? (
+          {pickMode !== "pictures" ? (
             <NamePicker
+              chips={pickMode === "names"}
               heroes={filteredHeroes}
               allHeroes={heroes}
               selectedSet={selectedSet}
@@ -529,8 +533,8 @@ function SkinTile({
           {heroName.slice(0, 1)}
         </div>
       )}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-1.5 pb-1 pt-6">
-        <p className="truncate text-[11px] font-medium leading-tight text-white">{name}</p>
+      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-1.5 pb-1 pt-7">
+        <p className="truncate text-xs font-bold leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">{name}</p>
       </div>
       {active ? (
         <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
@@ -614,7 +618,9 @@ function NamePicker({
   forceOpen,
   onToggle,
   onToggleHero,
+  chips = false,
 }: {
+  chips?: boolean;
   heroes: SorterHero[];
   allHeroes: SorterHero[];
   selectedSet: Set<string>;
@@ -666,7 +672,7 @@ function NamePicker({
                     aria-expanded={isOpen}
                     className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-bg-soft"
                   >
-                    <span className="min-w-0 flex-1 truncate font-medium text-ink">{hero.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-base font-bold text-white">{hero.name}</span>
                     {picked > 0 ? (
                       <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-semibold text-gold">
                         เลือก {picked}/{full.skins.length}
@@ -685,18 +691,42 @@ function NamePicker({
                           {allOn ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมด"}
                         </button>
                       </div>
-                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-                        {hero.skins.map((skin) => (
-                          <SkinTile
-                            key={skin.id}
-                            name={skin.name}
-                            heroName={hero.name}
-                            imageUrl={skin.imageUrl}
-                            active={selectedSet.has(skin.id)}
-                            onClick={() => onToggle(skin.id)}
-                          />
-                        ))}
-                      </div>
+                      {chips ? (
+                        <div className="flex flex-wrap gap-2">
+                          {hero.skins.map((skin) => {
+                            const on = selectedSet.has(skin.id);
+                            return (
+                              <button
+                                key={skin.id}
+                                type="button"
+                                onClick={() => onToggle(skin.id)}
+                                aria-pressed={on}
+                                className={`min-h-10 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${
+                                  on
+                                    ? "border-gold bg-gold font-bold text-[#1a1206] shadow-[0_0_12px_rgba(232,182,74,0.35)]"
+                                    : "border-border bg-bg-soft text-white hover:border-gold/60"
+                                }`}
+                              >
+                                {on ? "✓ " : ""}
+                                {skin.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                          {hero.skins.map((skin) => (
+                            <SkinTile
+                              key={skin.id}
+                              name={skin.name}
+                              heroName={hero.name}
+                              imageUrl={skin.imageUrl}
+                              active={selectedSet.has(skin.id)}
+                              onClick={() => onToggle(skin.id)}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ) : null}
                 </div>

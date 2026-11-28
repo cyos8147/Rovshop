@@ -252,6 +252,23 @@ export function isLightTheme(key: BannerThemeKey) {
 
 // Soft glow behind text so it reads over any picture: dark under light text, light under dark text.
 let textGlow = "rgba(0,0,0,0.8)";
+// Set per render from design.textAura.
+let auraOn = true;
+
+// A colour moved toward white (amount > 0) or black (amount < 0).
+function tint(hex: string, amount: number) {
+  const h = hex.replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(h)) return hex;
+  const target = amount < 0 ? 0 : 255;
+  const k = Math.min(1, Math.abs(amount));
+  return (
+    "#" +
+    [0, 2, 4]
+      .map((i) => parseInt(h.slice(i, i + 2), 16))
+      .map((v) => Math.round(v + (target - v) * k).toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
 
 // Everything the visitor can design (as opposed to what is being sold).
 export type BannerDesign = {
@@ -272,6 +289,8 @@ export type BannerDesign = {
   stickers?: { id: string; src: string }[];
   // How much a background picture is faded (0-0.8) so the text stands out.
   bgDim?: number;
+  // Glowing "aura" and metallic shine on the big text (default on).
+  textAura?: boolean;
 };
 
 export const DEFAULT_BG_DIM = 0.35;
@@ -497,7 +516,9 @@ function drawRuns(
   maxW: number,
   font: string,
   weight = 700,
-  outline: string | null = null
+  outline: string | null = null,
+  // 0 = plain; up to 1 = a strong glow in the text's own colour plus a metallic shine.
+  aura = 0
 ) {
   let s = size;
   const measure = () => {
@@ -509,6 +530,27 @@ function drawRuns(
     return w;
   };
   while (s > 22 && measure() > maxW) s -= 2;
+  const glow = auraOn ? aura : 0;
+  if (glow > 0) {
+    // Aura: the text blurred in its own colour, twice (wide and close), behind the letters.
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    let gx = x;
+    for (const r of runs) {
+      ctx.font = `${weight} ${Math.round(s * (r.scale ?? 1))}px ${font}`;
+      ctx.fillStyle = r.color;
+      ctx.shadowColor = r.color;
+      ctx.globalAlpha = 0.7 * glow;
+      ctx.shadowBlur = s * 0.7 * glow;
+      ctx.fillText(r.text, gx, y);
+      ctx.globalAlpha = 0.7 * glow;
+      ctx.shadowBlur = s * 0.22 * glow;
+      ctx.fillText(r.text, gx, y);
+      gx += ctx.measureText(r.text).width;
+    }
+    ctx.restore();
+  }
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -524,7 +566,17 @@ function drawRuns(
       ctx.strokeStyle = outline;
       ctx.strokeText(r.text, cx, y);
     }
-    ctx.fillStyle = r.color;
+    if (glow > 0) {
+      // Metallic shine: lighter at the top, deeper at the bottom.
+      const size = s * (r.scale ?? 1);
+      const shine = ctx.createLinearGradient(0, y - size * 0.85, 0, y + size * 0.1);
+      shine.addColorStop(0, tint(r.color, 0.55));
+      shine.addColorStop(0.5, r.color);
+      shine.addColorStop(1, tint(r.color, -0.3));
+      ctx.fillStyle = shine;
+    } else {
+      ctx.fillStyle = r.color;
+    }
     ctx.fillText(r.text, cx, y);
     cx += ctx.measureText(r.text).width;
   }
@@ -617,8 +669,8 @@ function drawHeader(
       boxes.push({ key, ax, ay, x: ax + p.dx + (b.x - ax) * p.scale, y: ay + p.dy + (b.y - ay) * p.scale, w: b.w * p.scale, h: b.h * p.scale });
     }
   };
-  const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number): Rect => {
-    const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight);
+  const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number, aura = 0): Rect => {
+    const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight, null, aura);
     return { x, y: y - size * 1.05, w: end - x, h: size * 1.35 };
   };
 
@@ -659,7 +711,7 @@ function drawHeader(
 
   // Product code
   if (info.code.trim()) {
-    place("code", PAD, 34, () => runsBox([{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, 700));
+    place("code", PAD, 34, () => runsBox([{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, 700, 0.6));
   }
 
   // Big line: heroes & skins
@@ -669,7 +721,7 @@ function drawHeader(
     bigRuns.push({ text: "ฮีโร่ ", color: theme.text }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
   }
   bigRuns.push({ text: "สกิน ", color: theme.text }, { text: skinTotal, color: theme.accent });
-  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800));
+  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1));
 
   // Win rate & matches
   const statRuns: Run[] = [];
@@ -683,7 +735,7 @@ function drawHeader(
   if (info.matches.trim()) {
     statRuns.push({ text: "จำนวนเล่น ", color: theme.text }, { text: fmtNum(info.matches), color: theme.accent });
   }
-  if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600));
+  if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600, 0.45));
 
   // Rank / VIP / items as chips, wrapping onto a second row if needed
   const chips: [string, string][] = [];
@@ -762,7 +814,7 @@ function drawHeader(
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
-      drawRuns(ctx, runs, PAD, baseline, s, innerW, font, 800, "rgba(0,0,0,0.55)");
+      drawRuns(ctx, runs, PAD, baseline, s, innerW, font, 800, "rgba(0,0,0,0.55)", 1);
       return plate;
     });
   }
@@ -818,6 +870,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   ctx.fillRect(0, 0, WIDTH, height);
 
   textGlow = isLightTheme(design.theme) ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.8)";
+  auraOn = design.textAura !== false;
   const stickers = (design.stickers ?? [])
     .map((st, i) => ({ id: st.id, img: stickerImages[i] }))
     .filter((st): st is { id: string; img: HTMLImageElement } => Boolean(st.img));

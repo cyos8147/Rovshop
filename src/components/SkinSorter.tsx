@@ -46,6 +46,7 @@ type Saved = {
   showNames: boolean;
   skinsPerRow: number;
   bgDim?: number;
+  textAura?: boolean;
 };
 
 function readSaved(): Partial<Saved> | null {
@@ -138,6 +139,7 @@ export function SkinSorter({
         showNames: typeof saved.showNames === "boolean" ? saved.showNames : d.showNames,
         skinsPerRow: typeof saved.skinsPerRow === "number" ? saved.skinsPerRow : d.skinsPerRow,
         bgDim: typeof saved.bgDim === "number" ? saved.bgDim : d.bgDim,
+        textAura: typeof saved.textAura === "boolean" ? saved.textAura : d.textAura,
         // keep only fields the current form knows (older versions had others)
         info: saved.info
           ? { ...EMPTY_INFO, ...Object.fromEntries(Object.entries(saved.info).filter(([k]) => k in EMPTY_INFO)) }
@@ -159,13 +161,14 @@ export function SkinSorter({
         showNames: design.showNames,
         skinsPerRow: design.skinsPerRow,
         bgDim: design.bgDim,
+        textAura: design.textAura,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim]);
+  }, [loaded, selected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.textAura]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 

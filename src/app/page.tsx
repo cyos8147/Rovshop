@@ -82,7 +82,7 @@ export default async function HomePage() {
             </Link>
           </div>
           <p className="mt-7 max-w-md text-sm leading-relaxed text-ink-muted">
-            มี {skinCount.toLocaleString("th-TH")} สกินให้เลือก ตกแต่งและดูตัวอย่างก่อนจ่าย คิด {c(settings.skinPriceCents)} คอยน์ต่อสกินตอนดาวน์โหลด
+            มี {skinCount.toLocaleString("th-TH")} สกินให้เลือก ตกแต่งและดูตัวอย่างก่อนจ่าย คิด {c(settings.skinPriceCents)} โทเคนต่อสกินตอนดาวน์โหลด
           </p>
         </div>
       </section>
@@ -109,20 +109,20 @@ export default async function HomePage() {
         </p>
         <dl className="mt-8 max-w-3xl divide-y divide-border border-y border-border">
           {[
-            { price: `${c(settings.skinPriceCents)} คอยน์`, label: "ดาวน์โหลดป้าย คิดต่อสกินในภาพ", gold: true },
+            { price: `${c(settings.skinPriceCents)} โทเคน`, label: "ดาวน์โหลดป้าย คิดต่อสกินในภาพ", gold: true },
             { price: "ตามราคาในร้าน", label: "พื้นหลัง ตัวละคร และกรอบจากร้าน (ใส่หรือไม่ใส่ก็ได้)" },
             {
-              price: `+${c(settings.noWatermarkCents)} คอยน์`,
+              price: `+${c(settings.noWatermarkCents)} โทเคน`,
               label: "ไม่มีลายน้ำ OSCAR (แสดงราคาก่อนชำระทุกครั้ง)",
             },
             { price: "ไม่คิดซ้ำ", label: "ดาวน์โหลดซ้ำป้ายเดิม" },
             ...(settings.planPrice > 0
-              ? [{ price: `${settings.planPrice} คอยน์`, label: `รายเดือน ${settings.planDays} วัน ดาวน์โหลดไม่จำกัดและไม่มีลายน้ำ`, gold: true }]
+              ? [{ price: `${settings.planPrice} โทเคน`, label: `รายเดือน ${settings.planDays} วัน ดาวน์โหลดไม่จำกัดและไม่มีลายน้ำ`, gold: true }]
               : []),
             settings.signupBonusCents > 0
-              ? { price: `${c(settings.signupBonusCents)} คอยน์`, label: "แจกเมื่อสมัครสมาชิก", gold: true }
-              : { price: "ไม่หมดอายุ", label: "คอยน์ที่เติมไว้ใช้ได้ตลอด" },
-            { price: "1 บาท = 1 คอยน์", label: `เติมผ่านพร้อมเพย์ ขั้นต่ำ ${settings.minTopup} บาท` },
+              ? { price: `${c(settings.signupBonusCents)} โทเคน`, label: "แจกเมื่อสมัครสมาชิก", gold: true }
+              : { price: "ไม่หมดอายุ", label: "โทเคนที่เติมไว้ใช้ได้ตลอด" },
+            { price: "1 บาท = 1 โทเคน", label: `เติมผ่านพร้อมเพย์ ขั้นต่ำ ${settings.minTopup} บาท` },
           ].map((item, i) => (
             <div key={i} className="flex items-baseline justify-between gap-6 py-4">
               <dt className="text-ink-muted">{item.label}</dt>
@@ -135,7 +135,7 @@ export default async function HomePage() {
             เริ่มทำป้าย
           </Link>
           <Link href="/account" className="btn-secondary px-6">
-            เติมคอยน์
+            เติมโทเคน
           </Link>
         </div>
       </section>

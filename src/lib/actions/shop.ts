@@ -103,6 +103,23 @@ export async function updateShopItemAction(id: string, data: { name: string; cat
   return { ok: true };
 }
 
+// "บันทึกทั้งหมด": every edited item at once (all or nothing).
+export async function updateShopItemsAction(
+  items: { id: string; name: string; category: string; price: string }[]
+): Promise<{ ok: true; count: number } | { ok: false; message: string }> {
+  await requireAdmin();
+  if (!Array.isArray(items) || items.length === 0 || items.length > 500) return { ok: false, message: "ไม่มีรายการที่แก้" };
+  const rows = items.map((i) => ({ id: String(i.id), name: String(i.name ?? "").trim().slice(0, 80), category: String(i.category ?? "").trim().slice(0, 60), price: priceCents(i.price) }));
+  const bad = rows.find((r) => !r.name || r.price === null);
+  if (bad) return { ok: false, message: `ข้อมูลไม่ถูกต้อง: ${bad.name || "ไม่มีชื่อ"}` };
+  await prisma.$transaction(
+    rows.map((r) => prisma.shopItem.update({ where: { id: r.id }, data: { name: r.name, category: r.category, priceCents: r.price! } }))
+  );
+  revalidatePath("/admin/shop");
+  revalidatePath("/sort");
+  return { ok: true, count: rows.length };
+}
+
 export async function deleteShopItemAction(id: string) {
   await requireAdmin();
   await prisma.shopItem.deleteMany({ where: { id } });

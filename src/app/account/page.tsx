@@ -12,7 +12,7 @@ import { SignOutButton } from "@/components/SignOutButton";
 import { BuyPlanForm } from "@/components/BuyPlanForm";
 import { PAYMENT_STATUS_LABELS, type PaymentStatus } from "@/lib/types";
 
-export const metadata: Metadata = { title: "เติมคอยน์" };
+export const metadata: Metadata = { title: "เติมโทเคน" };
 
 function thaiDateTime(d: Date) {
   return d.toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
@@ -68,9 +68,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <div className="card mt-6 flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <p className="text-sm text-ink-muted">คอยน์คงเหลือ</p>
+          <p className="text-sm text-ink-muted">โทเคนคงเหลือ</p>
           <p className="text-3xl font-black text-gold">
-            {formatCoins(user.coinCents)} <span className="text-base font-semibold text-ink">คอยน์</span>
+            {formatCoins(user.coinCents)} <span className="text-base font-semibold text-ink">โทเคน</span>
           </p>
         </div>
         <Link href="/sort" className="btn-primary">
@@ -84,7 +84,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <p className="font-semibold text-ink">
               รายเดือน ดาวน์โหลดไม่จำกัด{" "}
               <span className="text-gold">
-                {settings.planPrice} คอยน์ / {settings.planDays} วัน
+                {settings.planPrice} โทเคน / {settings.planDays} วัน
               </span>
             </p>
             <p className="text-sm text-ink-muted">
@@ -95,7 +95,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </div>
           <div className="w-full sm:w-56">
             <BuyPlanForm
-              label={planActive ? `ต่ออายุ (${settings.planPrice} คอยน์)` : `สมัครรายเดือน (${settings.planPrice} คอยน์)`}
+              label={planActive ? `ต่ออายุ (${settings.planPrice} โทเคน)` : `สมัครรายเดือน (${settings.planPrice} โทเคน)`}
             />
           </div>
         </div>
@@ -103,9 +103,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <div className="card p-5">
-          <h2 className="font-semibold text-ink">เติมคอยน์</h2>
+          <h2 className="font-semibold text-ink">เติมโทเคน</h2>
           <p className="mt-1 text-sm text-ink-muted">
-            1 บาท = 1 คอยน์ · คอยน์ไม่มีวันหมดอายุ ·{" "}
+            1 บาท = 1 โทเคน · โทเคนไม่มีวันหมดอายุ ·{" "}
             <Link href="/terms" className="text-gold hover:underline">
               เงื่อนไขการเติมและการคืนเงิน
             </Link>
@@ -146,7 +146,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 พร้อมเพย์ {maskPromptPayId(settings.promptpayId)}
                 {settings.promptpayName ? ` · ${settings.promptpayName}` : ""}
               </p>
-              <p className="mt-1 text-xs text-ink-muted">ได้ {amount} คอยน์ ≈ ทำป้ายได้ {skinsPerTopup.toLocaleString("th-TH")} สกิน</p>
+              <p className="mt-1 text-xs text-ink-muted">ได้ {amount} โทเคน ≈ ทำป้ายได้ {skinsPerTopup.toLocaleString("th-TH")} สกิน</p>
             </div>
           ) : (
             <p className="mt-4 rounded-lg bg-bg-soft p-3 text-sm text-ink-muted">ร้านยังไม่ได้ตั้งค่าการรับเงิน กรุณาติดต่อแอดมิน</p>
@@ -158,7 +158,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <ol className="list-inside list-decimal space-y-1 text-sm text-ink-muted">
             <li>เลือกจำนวนเงิน แล้วสแกน QR ด้วยแอปธนาคาร</li>
             <li>อัปโหลดสลิปด้านล่าง</li>
-            <li>ระบบตรวจสลิปและเติมคอยน์ให้ทันที (ถ้าตรวจอัตโนมัติไม่ได้ แอดมินจะตรวจให้)</li>
+            <li>ระบบตรวจสลิปและเติมโทเคนให้ทันที (ถ้าตรวจอัตโนมัติไม่ได้ แอดมินจะตรวจให้)</li>
           </ol>
           {qr ? <SlipForm key={amount} amount={amount} /> : null}
         </div>
@@ -171,7 +171,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             {user.payments.map((p) => (
               <div key={p.id} className="card flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                 <span className="text-ink-muted">{thaiDateTime(p.createdAt)}</span>
-                <span className="text-ink">+{p.amount} คอยน์</span>
+                <span className="text-ink">+{p.amount} โทเคน</span>
                 <span
                   className={
                     p.status === "APPROVED" ? "text-emerald-300" : p.status === "REJECTED" ? "text-rose-300" : "text-gold"
@@ -192,7 +192,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 <span className="text-ink-muted">{thaiDateTime(d.createdAt)}</span>
                 <span className="text-ink">{d.skinCount} สกิน</span>
                 <span className={d.costCents === 0 ? "text-emerald-300" : "text-rose-200"}>
-                  {d.costCents === 0 ? "รายเดือน" : `-${formatCoins(d.costCents)} คอยน์`}
+                  {d.costCents === 0 ? "รายเดือน" : `-${formatCoins(d.costCents)} โทเคน`}
                 </span>
               </div>
             ))}

@@ -30,7 +30,7 @@ export async function GET(request: Request) {
   const cell = (v: string) => `"${(/^(?:[=+@]|-(?!\d))/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
   const lines = [
     ["วันที่", "ประเภท", "รายการ", "รายละเอียด", "จำนวนเงิน (บาท)"],
-    ...payments.map((p) => [day(p.reviewedAt!), "รายรับ", "เติมคอยน์", `${p.user.email}${p.transRef ? ` · ${p.transRef}` : ""}`, String(p.amount)]),
+    ...payments.map((p) => [day(p.reviewedAt!), "รายรับ", "เติมโทเคน", `${p.user.email}${p.transRef ? ` · ${p.transRef}` : ""}`, String(p.amount)]),
     ...expenses.map((e) => [day(e.date), "รายจ่าย", e.category, e.note, (-e.amountCents / 100).toFixed(2)]),
   ]
     .sort((a, b) => (a[0] === "วันที่" ? -1 : b[0] === "วันที่" ? 1 : a[0].localeCompare(b[0])))

@@ -59,7 +59,7 @@ export function RegisterForm({ callbackUrl, bonusText }: { callbackUrl: string; 
         <input type="password" name="confirm" required minLength={8} autoComplete="new-password" className="input" />
       </div>
       <button type="submit" disabled={pending || signingIn} className="btn-primary w-full">
-        {pending || signingIn ? "กำลังสมัคร..." : bonusText ? `สมัครและรับ ${bonusText} คอยน์` : "สมัครสมาชิก"}
+        {pending || signingIn ? "กำลังสมัคร..." : bonusText ? `สมัครและรับ ${bonusText} โทเคน` : "สมัครสมาชิก"}
       </button>
       <p className="text-center text-xs text-ink-muted">
         การสมัครถือว่ายอมรับ{" "}

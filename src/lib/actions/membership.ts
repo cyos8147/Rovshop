@@ -172,7 +172,7 @@ export async function chargeDownloadAction(
     return {
       ok: false,
       reason: "funds",
-      message: `คอยน์ไม่พอ ต้องใช้ ${formatCoins(cost)} คอยน์`,
+      message: `โทเคนไม่พอ ต้องใช้ ${formatCoins(cost)} โทเคน`,
       balanceCents: user?.coinCents ?? 0,
     };
   }
@@ -210,7 +210,7 @@ export async function submitSlipAction(_prev: SlipState, formData: FormData): Pr
   }
 
   const pending = await prisma.payment.findFirst({ where: { userId, status: "PENDING" } });
-  if (pending) return { pending: "มีสลิปที่รอแอดมินตรวจสอบอยู่แล้ว ระบบจะเติมคอยน์ให้หลังตรวจเสร็จ" };
+  if (pending) return { pending: "มีสลิปที่รอแอดมินตรวจสอบอยู่แล้ว ระบบจะเติมโทเคนให้หลังตรวจเสร็จ" };
 
   const result = await verifySlip(file, amount.data);
   if (result.kind === "rejected") return { error: result.reason };
@@ -240,8 +240,8 @@ export async function submitSlipAction(_prev: SlipState, formData: FormData): Pr
         return user.coinCents;
       });
       revalidatePath("/account");
-      notifyLater([`✅ เติมคอยน์อัตโนมัติ ฿${credited}`, `สมาชิก: ${maskEmail(session.user.email ?? "")}`]);
-      return { success: `เติม ${credited} คอยน์สำเร็จ ยอดคงเหลือ ${formatCoins(balance)} คอยน์` };
+      notifyLater([`✅ เติมโทเคนอัตโนมัติ ฿${credited}`, `สมาชิก: ${maskEmail(session.user.email ?? "")}`]);
+      return { success: `เติม ${credited} โทเคนสำเร็จ ยอดคงเหลือ ${formatCoins(balance)} โทเคน` };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         return { error: "สลิปนี้เคยถูกใช้งานแล้ว" };
@@ -306,9 +306,9 @@ export async function buyPlanAction(_prev: PlanState, _formData: FormData): Prom
     return paidUntil;
   });
 
-  if (!until) return { error: `คอยน์ไม่พอ ต้องใช้ ${settings.planPrice} คอยน์ — เติมคอยน์ด้านล่างก่อน` };
+  if (!until) return { error: `โทเคนไม่พอ ต้องใช้ ${settings.planPrice} โทเคน — เติมโทเคนด้านล่างก่อน` };
   revalidatePath("/account");
-  notifyLater([`⭐ สมัครรายเดือน ${settings.planPrice} คอยน์`, `สมาชิก: ${maskEmail(session.user.email ?? "")}`]);
+  notifyLater([`⭐ สมัครรายเดือน ${settings.planPrice} โทเคน`, `สมาชิก: ${maskEmail(session.user.email ?? "")}`]);
   return {
     success: `สมัครรายเดือนแล้ว ดาวน์โหลดได้ไม่จำกัดถึง ${until.toLocaleDateString("th-TH", { dateStyle: "long" })}`,
   };
@@ -358,7 +358,7 @@ export async function adjustCoinsAction(
 ): Promise<AdminFormState> {
   await requireAdmin();
   const coins = z.coerce.number().min(-100_000).max(100_000).safeParse(formData.get("coins"));
-  if (!coins.success || coins.data === 0) return { error: "จำนวนคอยน์ไม่ถูกต้อง" };
+  if (!coins.success || coins.data === 0) return { error: "จำนวนโทเคนไม่ถูกต้อง" };
   const delta = Math.round(coins.data * 100);
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { coinCents: true } });
@@ -373,7 +373,7 @@ export async function adjustCoinsAction(
   });
   revalidatePath("/admin/members");
   revalidatePath(`/admin/members/${userId}`);
-  return { success: `ยอดคงเหลือ ${formatCoins(updated.coinCents)} คอยน์` };
+  return { success: `ยอดคงเหลือ ${formatCoins(updated.coinCents)} โทเคน` };
 }
 
 // Admin types prices in coins (e.g. "0.3"); stored as hundredths.

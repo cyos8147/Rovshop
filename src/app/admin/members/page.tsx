@@ -42,7 +42,7 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
       <div>
         <h1 className="text-2xl font-bold text-ink">สมาชิก</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          กดที่สมาชิกเพื่อจัดการบัญชี: แก้ข้อมูล ตั้งรหัสผ่านใหม่ ปรับคอยน์ เพิ่มวันรายเดือน ดูประวัติ ระงับ หรือปิดบัญชี
+          กดที่สมาชิกเพื่อจัดการบัญชี: แก้ข้อมูล ตั้งรหัสผ่านใหม่ ปรับโทเคน เพิ่มวันรายเดือน ดูประวัติ ระงับ หรือปิดบัญชี
         </p>
       </div>
       <form className="flex gap-2">
@@ -73,7 +73,7 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
                 รายเดือนถึง {m.paidUntil.toLocaleDateString("th-TH", { dateStyle: "medium" })}
               </span>
             ) : null}
-            <span className="font-semibold text-gold">{formatCoins(m.coinCents)} คอยน์</span>
+            <span className="font-semibold text-gold">{formatCoins(m.coinCents)} โทเคน</span>
             <span className="text-ink-muted">จัดการ →</span>
           </Link>
         ))}

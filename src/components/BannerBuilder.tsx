@@ -550,7 +550,7 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
               </span>
               <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
                 <span className="truncate text-ink">{item.name}</span>
-                <span className="shrink-0 text-gold">{item.priceCents > 0 ? `${coins(item.priceCents)} คอยน์` : "0 คอยน์"}</span>
+                <span className="shrink-0 text-gold">{item.priceCents > 0 ? `${coins(item.priceCents)} โทเคน` : "0 โทเคน"}</span>
               </span>
             </button>
           );
@@ -828,7 +828,7 @@ export function PayStep({
       } catch {
         // ignore
       }
-      if (result.costCents > 0) setNotice(`ชำระ ${coins(result.costCents)} คอยน์แล้ว`);
+      if (result.costCents > 0) setNotice(`ชำระ ${coins(result.costCents)} โทเคนแล้ว`);
     }
     const out = document.createElement("canvas");
     await renderBanner(out, { design, skins, fontFamily: fontFamily(), watermark: shownWatermark, preview: false });
@@ -919,13 +919,13 @@ export function PayStep({
 
           <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={noWatermark} onChange={(e) => setNoWatermark(e.target.checked)} />
-            ไม่มีลายน้ำ OSCAR {onPlan ? "(รวมในรายเดือน)" : `(+${coins(wallet.noWatermarkCents)} คอยน์)`}
+            ไม่มีลายน้ำ OSCAR {onPlan ? "(รวมในรายเดือน)" : `(+${coins(wallet.noWatermarkCents)} โทเคน)`}
           </label>
 
           <div className="flex items-baseline justify-between border-t border-border pt-3">
             <span className="text-ink-muted">รวมทั้งหมด</span>
             <span className="text-2xl font-bold text-gold">
-              {isAdmin ? "0 คอยน์ (แอดมิน)" : onPlan && itemsCents === 0 ? "รวมในรายเดือน" : isPaid ? "จ่ายแล้ว" : `${coins(costCents)} คอยน์`}
+              {isAdmin ? "0 โทเคน (แอดมิน)" : onPlan && itemsCents === 0 ? "รวมในรายเดือน" : isPaid ? "จ่ายแล้ว" : `${coins(costCents)} โทเคน`}
             </span>
           </div>
 
@@ -936,9 +936,9 @@ export function PayStep({
           ) : null}
           {!isAdmin && (!onPlan || itemsCents > 0) ? (
             <p className="text-xs text-ink-muted">
-              คอยน์คงเหลือ <span className="font-semibold text-ink">{coins(balance)}</span> ·{" "}
+              โทเคนคงเหลือ <span className="font-semibold text-ink">{coins(balance)}</span> ·{" "}
               <a href="/account" className="text-gold hover:underline">
-                เติมคอยน์
+                เติมโทเคน
               </a>
             </p>
           ) : null}
@@ -954,7 +954,7 @@ export function PayStep({
             </div>
           ) : (
             <a href="/account" className="btn-primary block">
-              คอยน์ไม่พอ — เติมคอยน์
+              โทเคนไม่พอ — เติมโทเคน
             </a>
           )}
 
@@ -966,7 +966,7 @@ export function PayStep({
                   {" "}
                   · ทำบ่อย?{" "}
                   <a href="/account" className="text-gold hover:underline">
-                    รายเดือน {wallet.planPrice} คอยน์ ไม่จำกัด
+                    รายเดือน {wallet.planPrice} โทเคน ไม่จำกัด
                   </a>
                 </>
               ) : null}
@@ -988,12 +988,12 @@ function GuestPanel({ wallet, costCents }: { wallet: SorterWallet; costCents: nu
   return (
     <div className="card space-y-3 border-gold/50 p-4 text-center">
       <p className="font-semibold text-ink">
-        ป้ายนี้ {coins(costCents)} คอยน์{" "}
-        <span className="text-sm font-normal text-ink-muted">({coins(wallet.skinPriceCents)} คอยน์/สกิน)</span>
+        ป้ายนี้ {coins(costCents)} โทเคน{" "}
+        <span className="text-sm font-normal text-ink-muted">({coins(wallet.skinPriceCents)} โทเคน/สกิน)</span>
       </p>
       <p className="text-sm text-ink-muted">
         สมัครด้วยอีเมลเพื่อดาวน์โหลด
-        {wallet.signupBonusCents > 0 ? ` · สมัครรับ ${coins(wallet.signupBonusCents)} คอยน์` : ""} · ป้ายที่ทำไว้ไม่หาย
+        {wallet.signupBonusCents > 0 ? ` · สมัครรับ ${coins(wallet.signupBonusCents)} โทเคน` : ""} · ป้ายที่ทำไว้ไม่หาย
       </p>
       <a href="/register?callbackUrl=%2Fsort" className="btn-primary block">
         สมัครสมาชิก

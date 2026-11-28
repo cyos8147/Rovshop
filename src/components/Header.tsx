@@ -38,14 +38,14 @@ export async function Header() {
           <div className="flex items-center gap-2 max-lg:ml-auto">
             <Link
               href="/account"
-              aria-label="บัญชีของฉัน / เติมคอยน์"
+              aria-label="บัญชีของฉัน / เติมโทเคน"
               className="btn-secondary flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm"
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-b from-[#f5d78e] to-coin text-[10px] font-black text-[#2a1b05]">
                 C
               </span>
               <span className="font-bold text-coin">{formatCoins(member?.coinCents ?? 0)}</span>
-              <span className="text-ink-muted">คอยน์</span>
+              <span className="text-ink-muted">โทเคน</span>
             </Link>
             {/* On phones sign-out lives on /account to keep the header on one line. */}
             <span className="hidden sm:inline">

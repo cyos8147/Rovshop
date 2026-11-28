@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600">
+<defs>
+  <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="240" y2="130" spreadMethod="reflect">
+    <stop offset="0" stop-color="#fff5cf"/>
+    <stop offset=".22" stop-color="#e8c065"/>
+    <stop offset=".45" stop-color="#a87a22"/>
+    <stop offset=".62" stop-color="#f6db8c"/>
+    <stop offset=".82" stop-color="#c08f2e"/>
+    <stop offset="1" stop-color="#f2d27c"/>
+  </linearGradient>
+  <filter id="sh" x="-10%" y="-10%" width="120%" height="120%">
+    <feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".65"/>
+  </filter>
+  <filter id="neon" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur stdDeviation="3" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+
+<g filter="url(#sh)" fill="none" stroke="url(#g)" stroke-linejoin="miter">
+  <path d="M42,12 H1038 L1068,42 V558 L1038,588 H42 L12,558 V42 Z" stroke-width="3"/>
+  <path d="M58,22 H1022 L1058,58 V542 L1022,578 H58 L22,542 V58 Z" stroke-width="1.2" opacity=".75"/>
+  <g stroke-width="6">
+    <path d="M12,112 V42 L42,12 H112"/>
+    <path d="M968,12 H1038 L1068,42 V112"/>
+    <path d="M1068,488 V558 L1038,588 H968"/>
+    <path d="M112,588 H42 L12,558 V488"/>
+  </g>
+</g>
+<g filter="url(#sh)" fill="url(#g)" stroke="#3a2608" stroke-width="1">
+  <path d="M27,15 L39,27 L27,39 L15,27 Z"/><path d="M1053,15 L1065,27 L1053,39 L1041,27 Z"/>
+  <path d="M1053,561 L1065,573 L1053,585 L1041,573 Z"/><path d="M27,561 L39,573 L27,585 L15,573 Z"/>
+  <path d="M540,2 L551,12 L540,22 L529,12 Z"/><path d="M516,7 L521,12 L516,17 L511,12 Z"/><path d="M564,7 L569,12 L564,17 L559,12 Z"/>
+  <path d="M540,578 L551,588 L540,598 L529,588 Z"/><path d="M516,583 L521,588 L516,593 L511,588 Z"/><path d="M564,583 L569,588 L564,593 L559,588 Z"/>
+  <path d="M12,290 L20,300 L12,310 L4,300 Z"/><path d="M1068,290 L1076,300 L1068,310 L1060,300 Z"/>
+</g>
+</svg>

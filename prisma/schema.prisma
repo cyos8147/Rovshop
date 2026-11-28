@@ -130,6 +130,11 @@ model Settings {
   promptpayName    String   @default("")
   skinPriceCents   Int      @default(30)
   noWatermarkCents Int      @default(2000)
+  // Prices shown struck through as "was" (0 = not on sale): per skin and no
+  // watermark in coin hundredths, the plan in coins.
+  skinPriceFullCents   Int  @default(0)
+  noWatermarkFullCents Int  @default(0)
+  planFullPrice        Int  @default(0)
   signupBonusCents Int      @default(0)
   minTopup         Int      @default(20)
   // Largest top-up per slip (baht), and the quick amounts offered on the

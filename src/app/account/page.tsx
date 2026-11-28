@@ -83,6 +83,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <div className="min-w-0">
             <p className="font-semibold text-ink">
               รายเดือน ดาวน์โหลดไม่จำกัด{" "}
+              {settings.planFullPrice > settings.planPrice ? (
+                <s className="mr-1 text-sm font-normal text-ink-muted">{settings.planFullPrice}</s>
+              ) : null}
               <span className="text-gold">
                 {settings.planPrice} โทเคน / {settings.planDays} วัน
               </span>

@@ -212,15 +212,28 @@ export default async function HomePage() {
         </p>
         <dl className="mt-8 max-w-3xl divide-y divide-border border-y border-border">
           {[
-            { price: `${c(settings.skinPriceCents)} โทเคน`, label: "ดาวน์โหลดป้าย คิดต่อสกินในภาพ", gold: true },
+            {
+              price: `${c(settings.skinPriceCents)} โทเคน`,
+              was: settings.skinPriceFullCents > settings.skinPriceCents ? c(settings.skinPriceFullCents) : null,
+              label: "ดาวน์โหลดป้าย คิดต่อสกินในภาพ",
+              gold: true,
+            },
             { price: "ตามราคาในร้าน", label: "พื้นหลัง ตัวละคร และกรอบจากร้าน (ใส่หรือไม่ใส่ก็ได้)" },
             {
               price: `+${c(settings.noWatermarkCents)} โทเคน`,
+              was: settings.noWatermarkFullCents > settings.noWatermarkCents ? c(settings.noWatermarkFullCents) : null,
               label: "ไม่มีลายน้ำ OSCAR (แสดงราคาก่อนชำระทุกครั้ง)",
             },
             { price: "ไม่คิดซ้ำ", label: "ดาวน์โหลดซ้ำป้ายเดิม" },
             ...(settings.planPrice > 0
-              ? [{ price: `${settings.planPrice} โทเคน`, label: `รายเดือน ${settings.planDays} วัน ดาวน์โหลดไม่จำกัดและไม่มีลายน้ำ`, gold: true }]
+              ? [
+                  {
+                    price: `${settings.planPrice} โทเคน`,
+                    was: settings.planFullPrice > settings.planPrice ? String(settings.planFullPrice) : null,
+                    label: `รายเดือน ${settings.planDays} วัน ดาวน์โหลดไม่จำกัดและไม่มีลายน้ำ`,
+                    gold: true,
+                  },
+                ]
               : []),
             settings.signupBonusCents > 0
               ? { price: `${c(settings.signupBonusCents)} โทเคน`, label: "แจกเมื่อสมัครสมาชิก", gold: true }
@@ -229,7 +242,15 @@ export default async function HomePage() {
           ].map((item, i) => (
             <div key={i} className="flex items-baseline justify-between gap-6 py-4">
               <dt className="text-ink-muted">{item.label}</dt>
-              <dd className={`shrink-0 text-lg font-bold ${item.gold ? "text-gold-soft" : "text-ink"}`}>{item.price}</dd>
+              <dd className={`flex shrink-0 items-baseline gap-2 text-lg font-bold ${item.gold ? "text-gold-soft" : "text-ink"}`}>
+                {"was" in item && item.was ? (
+                  <>
+                    <span className="rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-rose-300">ลด</span>
+                    <s className="text-sm font-normal text-ink-muted">{item.was}</s>
+                  </>
+                ) : null}
+                {item.price}
+              </dd>
             </div>
           ))}
         </dl>

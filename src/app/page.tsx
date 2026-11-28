@@ -121,7 +121,8 @@ export default async function HomePage() {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_78%_45%,rgba(232,182,74,0.14),transparent_70%),radial-gradient(40%_50%_at_10%_80%,rgba(124,92,255,0.12),transparent_70%)]"
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:py-20 lg:grid-cols-[1fr_430px]">
-          <div>
+          {/* Centred when the picture sits below (phones, tablets); left-aligned beside it on wide screens. */}
+          <div className="text-center lg:text-left">
             <p className="text-sm font-semibold text-gold">ผลงานจริงจาก OSCAR</p>
             <h2 className="mt-3 text-3xl font-bold leading-tight text-ink sm:text-4xl">
               ป้ายสวยระดับมืออาชีพ
@@ -129,10 +130,10 @@ export default async function HomePage() {
                 ทำเองได้ในไม่กี่นาที
               </span>
             </h2>
-            <p className="mt-4 max-w-lg text-ink-muted">
+            <p className="mx-auto mt-4 max-w-lg text-ink-muted lg:mx-0">
               ป้ายตัวอย่างนี้ทำจากหน้าทำป้ายของเว็บเราทั้งหมด เลือกสกิน แต่งพื้นหลัง ใส่ข้อมูลไอดี แล้วดาวน์โหลดเป็นภาพเดียวพร้อมโพสต์
             </p>
-            <ul className="mt-7 space-y-3">
+            <ul className="mx-auto mt-7 w-fit space-y-3 text-left lg:mx-0">
               {FEATURES.map((f) => (
                 <li key={f} className="flex items-start gap-3 text-ink">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#fff3c4] via-[#e8b64a] to-[#9c6b16] text-xs font-bold text-[#1a1206] shadow-[0_0_14px_rgba(232,182,74,0.45)]">
@@ -142,7 +143,7 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
               <Link href="/sort" className="btn-primary px-7">
                 เริ่มทำป้าย
               </Link>

@@ -584,7 +584,7 @@ function DecorationPicker({
         <h2 className="font-semibold text-ink">
           อุปกรณ์เสริม {chosen.size ? <span className="text-sm font-normal text-violet-soft">· เลือกแล้ว {chosen.size}</span> : null}
         </h2>
-        <p className="mt-1 text-xs text-ink-muted">ป้ายคิล ปุ่ม และอื่นๆ ที่ไอดีนี้มี แตะเลือกได้หลายชิ้น คิดราคาเท่าสกินชิ้นละ 1 รายการ</p>
+        <p className="mt-1 text-xs text-ink-muted">ป้ายคิล ปุ่ม และอื่นๆ ที่ไอดีนี้มี แตะเลือกได้หลายชิ้น จะไปอยู่ส่วนบนของป้าย ลากย้าย ย่อ ขยายได้ คิดราคาเท่าสกินชิ้นละ 1 รายการ</p>
       </div>
       <div className="space-y-3">
         <div className="grid grid-cols-5 gap-1 rounded-xl border border-border p-1 text-sm" role="tablist" aria-label="หมวดอุปกรณ์เสริม">

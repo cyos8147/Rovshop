@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { chargeDownloadAction } from "@/lib/actions/membership";
+import { chargeDownloadAction, saveBannerImageAction } from "@/lib/actions/membership";
 import { ImageCropper } from "@/components/ImageCropper";
 import {
   BANNER_HEADER_HEIGHT,
@@ -983,6 +983,7 @@ export function PayStep({
   const paidBlob = useCallback(async (): Promise<Blob | null> => {
     setError(null);
     setNotice(null);
+    let downloadId: string | null = null;
     // Plan members still go through the server: it re-checks the plan is
     // active and logs the (free) download.
     if (!isAdmin && !alreadyPaid) {
@@ -1007,9 +1008,24 @@ export function PayStep({
         // ignore
       }
       if (result.costCents > 0) setNotice(`ชำระ ${coins(result.costCents)} โทเคนแล้ว`);
+      downloadId = result.downloadId ?? null;
     }
     const out = document.createElement("canvas");
     await renderBanner(out, { design, skins, fontFamily: fontFamily(), watermark: shownWatermark, preview: false });
+    if (downloadId) {
+      // A copy for "ประวัติการซื้อ", so it can be downloaded again on any device.
+      const id = downloadId;
+      out.toBlob(
+        (blob) => {
+          if (!blob) return;
+          const form = new FormData();
+          form.append("image", new File([blob], "banner.jpg", { type: "image/jpeg" }));
+          void saveBannerImageAction(id, form).catch(() => undefined);
+        },
+        "image/jpeg",
+        0.92
+      );
+    }
     return new Promise((resolve) => {
       try {
         out.toBlob((blob) => resolve(blob), "image/png");
@@ -1158,7 +1174,10 @@ export function PayStep({
 
           {!isPaid && !isAdmin ? (
             <p className="text-center text-xs text-ink-muted">
-              จ่ายครั้งเดียวต่อป้าย ดาวน์โหลดซ้ำป้ายเดิมไม่เสียเพิ่ม
+              จ่ายครั้งเดียวต่อป้าย ดาวน์โหลดซ้ำได้ที่{" "}
+              <a href="/account/history" className="text-gold hover:underline">
+                ประวัติการซื้อ
+              </a>
               {wallet.planPrice > 0 ? (
                 <>
                   {" "}

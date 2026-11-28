@@ -73,9 +73,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             {formatCoins(user.coinCents)} <span className="text-base font-semibold text-ink">โทเคน</span>
           </p>
         </div>
-        <Link href="/sort" className="btn-primary">
-          ไปทำป้าย
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/account/history" className="btn-secondary">
+            ประวัติการซื้อ
+          </Link>
+          <Link href="/sort" className="btn-primary">
+            ไปทำป้าย
+          </Link>
+        </div>
       </div>
 
       {settings.planPrice > 0 ? (

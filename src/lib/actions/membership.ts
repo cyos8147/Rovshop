@@ -10,7 +10,7 @@ import { getSession, requireAdmin } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSettings, SETTINGS_ID } from "@/lib/settings";
 import { verifySlip } from "@/lib/slip";
-import { savePrivateSlip, saveUploadedImage, validateImageFile } from "@/lib/uploads";
+import { savePrivateSlip, saveUploadedImage, validateImageFile, savePrivateBanner } from "@/lib/uploads";
 import { parsePromptPayId } from "@/lib/promptpay";
 import { after } from "next/server";
 import { downloadCostCents, formatCoins } from "@/lib/coins";
@@ -99,7 +99,7 @@ async function isSuspended(userId: string) {
 // --- Pay for a download -----------------------------------------------------------
 
 export type ChargeResult =
-  | { ok: true; balanceCents: number; costCents: number }
+  | { ok: true; balanceCents: number; costCents: number; downloadId?: string }
   | { ok: false; reason: "login" | "funds" | "invalid"; message: string; balanceCents?: number };
 
 // Deducts the price of one banner download. The price is computed here
@@ -147,8 +147,8 @@ export async function chargeDownloadAction(
   if (!member || member.suspended) return { ok: false, reason: "invalid", message: "บัญชีนี้ถูกระงับ กรุณาติดต่อแอดมิน" };
   const planActive = Boolean(member?.paidUntil && member.paidUntil.getTime() > Date.now());
   if (planActive && itemsCost === 0) {
-    await prisma.download.create({ data: { userId, skinCount, costCents: 0 } });
-    return { ok: true, balanceCents: member?.coinCents ?? 0, costCents: 0 };
+    const download = await prisma.download.create({ data: { userId, skinCount, costCents: 0 } });
+    return { ok: true, balanceCents: member?.coinCents ?? 0, costCents: 0, downloadId: download.id };
   }
   if (expectPlan && !planActive) {
     return { ok: false, reason: "invalid", message: "รายเดือนหมดอายุแล้ว กรุณารีเฟรชหน้าเพื่อดูราคา" };
@@ -163,8 +163,9 @@ export async function chargeDownloadAction(
       data: { coinCents: { decrement: cost } },
     });
     if (count === 0) return null;
-    await tx.download.create({ data: { userId, skinCount, costCents: cost, itemsCents: itemsCost } });
-    return tx.user.findUniqueOrThrow({ where: { id: userId }, select: { coinCents: true } });
+    const download = await tx.download.create({ data: { userId, skinCount, costCents: cost, itemsCents: itemsCost } });
+    const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { coinCents: true } });
+    return { coinCents: user.coinCents, downloadId: download.id };
   });
 
   if (!result) {
@@ -176,7 +177,25 @@ export async function chargeDownloadAction(
       balanceCents: user?.coinCents ?? 0,
     };
   }
-  return { ok: true, balanceCents: result.coinCents, costCents: cost };
+  return { ok: true, balanceCents: result.coinCents, costCents: cost, downloadId: result.downloadId };
+}
+
+// The banner just paid for, stored so it can be downloaded again from the history.
+export async function saveBannerImageAction(downloadId: string, formData: FormData): Promise<{ ok: boolean }> {
+  const session = await getSession();
+  if (!session?.user?.id) return { ok: false };
+  const download = await prisma.download.findFirst({ where: { id: downloadId, userId: session.user.id }, select: { id: true } });
+  const file = formData.get("image");
+  if (!download || !(file instanceof File) || file.size === 0 || file.size > 15 * 1024 * 1024) return { ok: false };
+  if (file.type !== "image/jpeg" && file.type !== "image/png") return { ok: false };
+  try {
+    const path = await savePrivateBanner(session.user.id, downloadId, Buffer.from(await file.arrayBuffer()), file.type);
+    await prisma.download.update({ where: { id: downloadId }, data: { imagePath: path } });
+    revalidatePath("/account/history");
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }
 
 // --- Top up with a slip -------------------------------------------------------------

@@ -114,6 +114,8 @@ model Download {
   costCents  Int
   // Part of costCents paid for shop items (background, character, frame).
   itemsCents Int      @default(0)
+  // The banner as downloaded (private storage path), for re-downloading from the history.
+  imagePath  String?
   createdAt  DateTime @default(now())
 
   @@index([userId])

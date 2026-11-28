@@ -129,3 +129,25 @@ export async function signedSlipUrl(path: string): Promise<string | null> {
     return null;
   }
 }
+
+// Paid banners, kept PRIVATE (same bucket as slips, under banners/) so a
+// customer can download them again from their purchase history.
+export async function savePrivateBanner(userId: string, downloadId: string, bytes: Buffer, contentType: string) {
+  const path = `banners/${userId}/${downloadId}.${contentType === "image/png" ? "png" : "jpg"}`;
+  const { error } = await getSupabaseAdminClient()
+    .storage.from(slipBucket())
+    .upload(path, bytes, { contentType, upsert: true });
+  if (error) throw new Error("บันทึกรูปป้ายไม่สำเร็จ");
+  return path;
+}
+
+export async function signedPrivateUrl(path: string, downloadName?: string): Promise<string | null> {
+  try {
+    const { data } = await getSupabaseAdminClient()
+      .storage.from(slipBucket())
+      .createSignedUrl(path, 60 * 60, downloadName ? { download: downloadName } : undefined);
+    return data?.signedUrl ?? null;
+  } catch {
+    return null;
+  }
+}

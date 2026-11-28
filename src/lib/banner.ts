@@ -164,6 +164,46 @@ export const BANNER_THEMES = {
     muted: "#aab3c2",
     tile: "#181b22",
   },
+  ink: {
+    label: "Ink",
+    bgTop: "#ffffff",
+    bgBottom: "#ececec",
+    accent: "#111111",
+    accent2: "#9a9a9a",
+    text: "#111111",
+    muted: "#555555",
+    tile: "#ffffff",
+  },
+  ivory: {
+    label: "Ivory",
+    bgTop: "#fffdf6",
+    bgBottom: "#f1ead8",
+    accent: "#a8740a",
+    accent2: "#d4a73c",
+    text: "#16120a",
+    muted: "#6b6252",
+    tile: "#ffffff",
+  },
+  sky: {
+    label: "Sky",
+    bgTop: "#f4f9ff",
+    bgBottom: "#dce9f8",
+    accent: "#1d4ed8",
+    accent2: "#38bdf8",
+    text: "#0b1220",
+    muted: "#4b5563",
+    tile: "#ffffff",
+  },
+  blush: {
+    label: "Blush",
+    bgTop: "#fff6f9",
+    bgBottom: "#f9e1ea",
+    accent: "#c2185b",
+    accent2: "#f472b6",
+    text: "#1a0f14",
+    muted: "#6b5560",
+    tile: "#ffffff",
+  },
   mono: {
     label: "Mono",
     bgTop: "#1c1c1c",
@@ -177,6 +217,16 @@ export const BANNER_THEMES = {
 } as const;
 
 export type BannerThemeKey = keyof typeof BANNER_THEMES;
+
+// A theme with dark text on a bright header (Ink, Ivory, Sky, Blush).
+export function isLightTheme(key: BannerThemeKey) {
+  const hex = (BANNER_THEMES[key] ?? BANNER_THEMES.royal).bgBottom.slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5;
+}
+
+// Soft glow behind text so it reads over any picture: dark under light text, light under dark text.
+let textGlow = "rgba(0,0,0,0.8)";
 
 // Everything the visitor can design (as opposed to what is being sold).
 export type BannerDesign = {
@@ -362,7 +412,7 @@ function drawChip(
   const h = 48;
 
   roundRect(ctx, x, y, w, h, 24);
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fillStyle = textGlow.startsWith("rgba(0") ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.05)";
   ctx.fill();
   ctx.strokeStyle = color;
   ctx.globalAlpha = 0.5;
@@ -420,7 +470,7 @@ function drawRuns(
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.shadowColor = "rgba(0,0,0,0.8)";
+  ctx.shadowColor = textGlow;
   ctx.shadowBlur = 12;
   ctx.shadowOffsetY = 2;
   let cx = x;
@@ -451,9 +501,11 @@ function drawHeader(
   if (bg) {
     drawCover(ctx, bg, 0, 0, WIDTH, H);
     const shade = ctx.createLinearGradient(0, 0, WIDTH, 0);
-    shade.addColorStop(0, "rgba(0,0,0,0.72)");
-    shade.addColorStop(0.55, "rgba(0,0,0,0.35)");
-    shade.addColorStop(1, "rgba(0,0,0,0.05)");
+    // Darkens (or, for dark text, lightens) the text side of the picture.
+    const tone = isLightTheme(design.theme) ? "255,255,255" : "0,0,0";
+    shade.addColorStop(0, `rgba(${tone},0.72)`);
+    shade.addColorStop(0.55, `rgba(${tone},0.35)`);
+    shade.addColorStop(1, `rgba(${tone},0.05)`);
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, WIDTH, H);
   } else {
@@ -482,7 +534,7 @@ function drawHeader(
 
   // Fade the bottom into the page so the skin grid joins smoothly.
   const fade = ctx.createLinearGradient(0, H - 170, 0, H);
-  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0, `${theme.bgBottom}00`);
   fade.addColorStop(1, theme.bgBottom);
   ctx.fillStyle = fade;
   ctx.fillRect(0, H - 170, WIDTH, 170);
@@ -540,22 +592,22 @@ function drawHeader(
   const skinTotal = info.skinCount.trim() ? fmtNum(info.skinCount) : String(skins.length);
   const bigRuns: Run[] = [];
   if (info.heroCount.trim()) {
-    bigRuns.push({ text: "ฮีโร่ ", color: "#ffffff" }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
+    bigRuns.push({ text: "ฮีโร่ ", color: theme.text }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
   }
-  bigRuns.push({ text: "สกิน ", color: "#ffffff" }, { text: skinTotal, color: theme.accent });
+  bigRuns.push({ text: "สกิน ", color: theme.text }, { text: skinTotal, color: theme.accent });
   place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800));
 
   // Win rate & matches
   const statRuns: Run[] = [];
   if (info.winRate.trim()) {
     statRuns.push(
-      { text: "อัตราชนะ ", color: "#ffffff" },
+      { text: "อัตราชนะ ", color: theme.text },
       { text: `${info.winRate.replace(/%/g, "").trim()}%`, color: theme.accent },
-      { text: "   ", color: "#ffffff" }
+      { text: "   ", color: theme.text }
     );
   }
   if (info.matches.trim()) {
-    statRuns.push({ text: "จำนวนเล่น ", color: "#ffffff" }, { text: fmtNum(info.matches), color: theme.accent });
+    statRuns.push({ text: "จำนวนเล่น ", color: theme.text }, { text: fmtNum(info.matches), color: theme.accent });
   }
   if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600));
 
@@ -580,7 +632,7 @@ function drawHeader(
           cx = PAD;
           cy += 58;
         }
-        cx += drawChip(ctx, cx, cy, label, value, theme.accent, "#ffffff", font) + 12;
+        cx += drawChip(ctx, cx, cy, label, value, theme.accent, theme.text, font) + 12;
         right = Math.max(right, cx - 12);
       }
       return { x: PAD, y: 250, w: right - PAD, h: cy + 48 - 250 };
@@ -591,7 +643,7 @@ function drawHeader(
   // details, each moved and resized on its own.
   if (info.installment.trim()) {
     place("installment", PAD, H - 184, () =>
-      runsBox([{ text: info.installment.trim(), color: "#ffffff" }], PAD, H - 150, 32, 600)
+      runsBox([{ text: info.installment.trim(), color: theme.text }], PAD, H - 150, 32, 600)
     );
   }
   if (info.price.trim()) {
@@ -599,9 +651,9 @@ function drawHeader(
     const runs: Run[] = info.priceOnly
       ? [{ text: num, color: theme.accent }]
       : [
-          { text: "ราคา ", color: "#ffffff", scale: 0.6 },
+          { text: "ราคา ", color: theme.text, scale: 0.6 },
           { text: num, color: theme.accent },
-          { text: " บาท", color: "#ffffff", scale: 0.6 },
+          { text: " บาท", color: theme.text, scale: 0.6 },
         ];
     place("price", PAD, H - 171, () => runsBox(runs, PAD, H - 62, 104, 800));
   }
@@ -655,6 +707,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   ctx.fillStyle = theme.bgBottom;
   ctx.fillRect(0, 0, WIDTH, height);
 
+  textGlow = isLightTheme(design.theme) ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.8)";
   const boxes = drawHeader(ctx, design, skins, bgImage, font, heroImage);
   if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
 
@@ -767,8 +820,9 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.font = `900 64px ${font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(255,255,255,0.16)";
-    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    const lightPage = isLightTheme(design.theme);
+    ctx.fillStyle = lightPage ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.16)";
+    ctx.strokeStyle = lightPage ? "rgba(255,255,255,0.3)" : "rgba(0,0,0,0.25)";
     ctx.lineWidth = 2;
     const span = Math.hypot(WIDTH, height);
     for (let y = -span / 2; y < span / 2; y += 170) {

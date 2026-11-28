@@ -14,6 +14,7 @@ import {
   type BannerThemeKey,
   type BannerWatermark,
   itemsOf,
+  isLightTheme,
   NO_ITEMS,
   NO_PLACEMENT,
   LAYOUT_LABELS,
@@ -400,28 +401,36 @@ export function BackgroundStep({
       <div className="card space-y-3 p-4">
         <h2 className="font-semibold text-ink">ธีมสี</h2>
         <p className="text-xs text-ink-muted">ใช้กับสีตัวหนังสือ ขอบ และพื้นหลังเมื่อไม่ได้ใส่รูป</p>
-        <div className="grid grid-cols-4 gap-2">
-          {(Object.keys(BANNER_THEMES) as BannerThemeKey[]).map((key) => {
-            const t = BANNER_THEMES[key];
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setDesign((d) => ({ ...d, theme: key }))}
-                aria-pressed={design.theme === key}
-                className={`rounded-xl border-2 p-1 text-xs transition ${
-                  design.theme === key ? "border-gold" : "border-transparent"
-                }`}
-              >
-                <span
-                  className="block h-10 rounded-lg"
-                  style={{ background: `linear-gradient(135deg, ${t.bgTop}, ${t.accent})` }}
-                />
-                <span className="mt-1 block text-ink-muted">{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {[
+          { label: "ตัวหนังสือสีขาว (พื้นเข้ม)", light: false },
+          { label: "ตัวหนังสือสีดำ (พื้นสว่าง)", light: true },
+        ].map((group) => (
+          <div key={group.label} className="space-y-1.5">
+            <p className="text-xs text-ink-muted">{group.label}</p>
+            <div className="grid grid-cols-4 gap-2">
+              {(Object.keys(BANNER_THEMES) as BannerThemeKey[]).filter((key) => isLightTheme(key) === group.light).map((key) => {
+                const t = BANNER_THEMES[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setDesign((d) => ({ ...d, theme: key }))}
+                    aria-pressed={design.theme === key}
+                    className={`rounded-xl border-2 p-1 text-xs transition ${
+                      design.theme === key ? "border-gold" : "border-transparent"
+                    }`}
+                  >
+                    <span
+                      className="block h-10 rounded-lg"
+                      style={{ background: `linear-gradient(135deg, ${t.bgTop}, ${t.accent})` }}
+                    />
+                    <span className="mt-1 block text-ink-muted">{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
 
       {cropFile ? (

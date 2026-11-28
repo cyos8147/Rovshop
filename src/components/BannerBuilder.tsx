@@ -17,7 +17,7 @@ import {
   isLightTheme,
   NO_ITEMS,
   NO_PLACEMENT,
-  LAYOUT_LABELS,
+  layoutLabel,
   type BannerBox,
   type LayoutKey,
   type Placement,
@@ -190,13 +190,25 @@ export function BannerPreview({
         <div className="flex min-h-9 flex-wrap items-center gap-2 px-1 pb-2 text-xs">
           {selected ? (
             <>
-              <span className="font-semibold text-ink">{LAYOUT_LABELS[selected]}</span>
+              <span className="font-semibold text-ink">{layoutLabel(selected, design)}</span>
               <button type="button" onClick={() => resize(selected, 1 / 1.1)} className="btn-secondary px-3 py-1 text-xs">
                 ย่อ −
               </button>
               <button type="button" onClick={() => resize(selected, 1.1)} className="btn-secondary px-3 py-1 text-xs">
                 ขยาย +
               </button>
+              {selected.startsWith("pic-") ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeSticker(setDesign!, selected.slice(4));
+                    setSelected(null);
+                  }}
+                  className="btn-secondary px-3 py-1 text-xs text-rose-300"
+                >
+                  ลบรูปนี้
+                </button>
+              ) : null}
               <button type="button" onClick={() => setPlacement(selected, null)} className="btn-secondary px-3 py-1 text-xs">
                 ที่เดิม
               </button>
@@ -560,6 +572,131 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
   );
 }
 
+// --- Pasted pictures (player profile, kill banners, ...) -------------------------------
+
+export const STICKER_PREFIX = "sticker:"; // keys in the browser-only image store
+const MAX_STICKERS = 6;
+
+function removeSticker(setDesign: SetDesign, id: string) {
+  setDesign((d) => {
+    const layout = { ...(d.layout ?? {}) };
+    delete layout[`pic-${id}`];
+    return { ...d, layout, stickers: (d.stickers ?? []).filter((st) => st.id !== id) };
+  });
+  void removeUserImage(STICKER_PREFIX + id);
+}
+
+function StickerSection({ design, setDesign }: { design: BannerDesign; setDesign: SetDesign }) {
+  const chooserRef = useRef<HTMLInputElement>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [note, setNote] = useState("");
+  const stickers = design.stickers ?? [];
+  const full = stickers.length >= MAX_STICKERS;
+  const take = (file: File | null | undefined) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    if (full) {
+      setNote(`แปะได้สูงสุด ${MAX_STICKERS} รูป`);
+      return;
+    }
+    setNote("");
+    setCropFile(file);
+  };
+  const paste = async () => {
+    try {
+      if (!navigator.clipboard?.read) {
+        setNote("เบราว์เซอร์นี้วางด้วยปุ่มไม่ได้ ให้กดเลือกรูปแทน");
+        return;
+      }
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) {
+          const blob = await item.getType(type);
+          take(new File([blob], "paste.png", { type }));
+          return;
+        }
+      }
+      setNote("ในคลิปบอร์ดไม่มีรูป ให้แคปหรือคัดลอกรูปก่อน");
+    } catch {
+      setNote("วางรูปไม่สำเร็จ ลองอีกครั้ง หรือกดเลือกรูปแทน");
+    }
+  };
+
+  return (
+    <Section title="แปะรูปจากเกม" defaultOpen hint={stickers.length ? `${stickers.length} รูป` : "เช่น หน้าข้อมูลผู้เล่น"}>
+      <div
+        tabIndex={0}
+        onPaste={(event) => {
+          const file = Array.from(event.clipboardData.files).find((f) => f.type.startsWith("image/"));
+          if (file) {
+            event.preventDefault();
+            take(file);
+          }
+        }}
+        className="space-y-3 rounded-xl outline-none"
+      >
+        <p className="text-xs text-ink-muted">
+          แคปหน้าข้อมูลผู้เล่น แรงค์ หรือป้ายสังหารในเกม แล้ววางหรือเลือกรูป ครอปเฉพาะส่วนที่ต้องการ แล้วลากหรือใช้สองนิ้วปรับขนาดบนป้าย
+          รูปเก็บในเครื่องคุณเท่านั้น
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={paste} disabled={full} className="btn-primary">
+            วางรูป
+          </button>
+          <button type="button" onClick={() => chooserRef.current?.click()} disabled={full} className="btn-secondary">
+            เลือกรูป
+          </button>
+        </div>
+        <input
+          ref={chooserRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => {
+            take(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+        {note ? <p className="text-xs text-gold">{note}</p> : null}
+        {stickers.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {stickers.map((st, i) => (
+              <div key={st.id} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={st.src} alt={`รูปที่แปะ ${i + 1}`} className="h-16 w-auto max-w-28 rounded-lg border border-border object-contain" />
+                <button
+                  type="button"
+                  aria-label={`ลบรูปที่แปะ ${i + 1}`}
+                  onClick={() => removeSticker(setDesign, st.id)}
+                  className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-bg text-xs text-rose-300 shadow"
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {cropFile ? (
+        <ImageCropper
+          file={cropFile}
+          mode="free"
+          aspect={4 / 3}
+          title="ครอปเฉพาะส่วนที่จะแปะ"
+          onCancel={() => setCropFile(null)}
+          onDone={({ dataUrl }) => {
+            const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+            setDesign((d) => ({ ...d, stickers: [...(d.stickers ?? []), { id, src: dataUrl }] }));
+            setCropFile(null);
+            void saveUserImage(STICKER_PREFIX + id, dataUrl).then((ok) =>
+              setNote(ok ? "" : "บันทึกรูปไว้ในเครื่องไม่ได้ (โหมดส่วนตัว?) รูปจะอยู่แค่ระหว่างที่เปิดหน้านี้")
+            );
+          }}
+        />
+      ) : null}
+    </Section>
+  );
+}
+
 // --- Step 3: ID details ----------------------------------------------------------------
 
 function Section({
@@ -657,6 +794,8 @@ export function DetailsStep({
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
       <p className="text-xs text-ink-muted">ข้ามช่องที่ไม่อยากแสดงได้ทุกช่อง ช่องที่ว่างจะไม่แสดงบนป้าย</p>
+
+      <StickerSection design={design} setDesign={setDesign} />
 
       <Section
         title="ข้อมูลไอดี"
@@ -775,7 +914,11 @@ export function PayStep({
     () =>
       JSON.stringify({
         ids: skins.map((s) => s.id),
-        design: { ...design, background: design.background ? design.background.length : null },
+        design: {
+          ...design,
+          background: design.background ? design.background.length : null,
+          stickers: (design.stickers ?? []).map((st) => `${st.id}:${st.src.length}`),
+        },
         noWatermark,
       }),
     [skins, design, noWatermark]

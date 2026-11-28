@@ -242,6 +242,9 @@ export type BannerDesign = {
   items?: { background: ShopPick | null; hero: ShopPick | null; frame: ShopPick | null };
   // Where the visitor dragged each part of the header (offset in banner pixels and size).
   layout?: Partial<Record<LayoutKey, Placement>>;
+  // The visitor's own pictures pasted onto the header (e.g. the in-game player
+  // profile or kill banners), cropped data URLs kept in this browser only.
+  stickers?: { id: string; src: string }[];
 };
 
 // Parts of the header the visitor can drag and resize on the preview.
@@ -255,7 +258,16 @@ export const LAYOUT_LABELS = {
   detail: "รายละเอียดเพิ่มเติม",
   hero: "ตัวละคร",
 } as const;
-export type LayoutKey = keyof typeof LAYOUT_LABELS;
+// Fixed parts, and one "pic-<id>" per pasted picture.
+export type LayoutKey = keyof typeof LAYOUT_LABELS | `pic-${string}`;
+
+export function layoutLabel(key: LayoutKey, design?: BannerDesign) {
+  if (key.startsWith("pic-")) {
+    const n = (design?.stickers ?? []).findIndex((st) => `pic-${st.id}` === key);
+    return `รูปที่แปะ ${n >= 0 ? n + 1 : ""}`.trim();
+  }
+  return LAYOUT_LABELS[key as keyof typeof LAYOUT_LABELS];
+}
 export type Placement = { dx: number; dy: number; scale: number };
 // x/y/w/h: where the part is now; ax/ay: the point it is moved and scaled from.
 export type BannerBox = { key: LayoutKey; x: number; y: number; w: number; h: number; ax: number; ay: number };
@@ -490,7 +502,8 @@ function drawHeader(
   skins: BannerSkin[],
   bg: HTMLImageElement | null,
   font: string,
-  heroImg: HTMLImageElement | null = null
+  heroImg: HTMLImageElement | null = null,
+  stickers: { id: string; img: HTMLImageElement }[] = []
 ) {
   const { info } = design;
   const theme = BANNER_THEMES[design.theme] ?? BANNER_THEMES.royal;
@@ -579,6 +592,25 @@ function drawHeader(
       return { x, y, w, h: hh };
     });
   }
+
+  // Pasted pictures: centred to start with (each a little lower and to the right of
+  // the one before), over the character and under the text.
+  stickers.forEach(({ id, img }, i) => {
+    const k = Math.min((WIDTH * 0.46) / img.naturalWidth, (H * 0.78) / img.naturalHeight);
+    const w = img.naturalWidth * k;
+    const h = img.naturalHeight * k;
+    const x = WIDTH * 0.5 - w / 2 + i * 36;
+    const y = (H - h) / 2 + i * 28;
+    place(`pic-${id}`, x, y, () => {
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      ctx.drawImage(img, x, y, w, h);
+      ctx.restore();
+      return { x, y, w, h };
+    });
+  });
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -673,6 +705,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   // Load all pictures before touching the canvas so the visible preview
   // never flashes half-drawn.
   const shopBg = design.items?.background?.imageUrl ?? null;
+  const stickerImages = await Promise.all((design.stickers ?? []).map((st) => loadImage(st.src)));
   const [bgImage, heroImage, frameImage, ...images] = await Promise.all([
     shopBg ? loadImage(shopBg) : design.background ? loadImage(design.background) : null,
     design.items?.hero ? loadImage(design.items.hero.imageUrl) : null,
@@ -708,7 +741,10 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   ctx.fillRect(0, 0, WIDTH, height);
 
   textGlow = isLightTheme(design.theme) ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.8)";
-  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroImage);
+  const stickers = (design.stickers ?? [])
+    .map((st, i) => ({ id: st.id, img: stickerImages[i] }))
+    .filter((st): st is { id: string; img: HTMLImageElement } => Boolean(st.img));
+  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroImage, stickers);
   if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
 
   // Skin grid

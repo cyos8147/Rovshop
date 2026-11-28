@@ -27,19 +27,19 @@ export const OSCAR_FRAMES = [
   { file: "sakura", name: "OSCAR ซากุระ" },
 ] as const;
 
-// OSCAR's own backgrounds, made by code (design/backgrounds/make_backgrounds.py):
-// public/backgrounds/oscar-<file>.jpg.
+// OSCAR's own battle-arena backgrounds, made by code (design/backgrounds/make_moba.py;
+// no game logos, characters or official art): public/backgrounds/oscar-<file>.jpg.
 export const OSCAR_BACKGROUNDS = [
-  { file: "royal-rays", name: "OSCAR แสงทองราชา" },
-  { file: "hex-arena", name: "OSCAR สนามหกเหลี่ยม" },
-  { file: "ember-storm", name: "OSCAR พายุประกายไฟ" },
-  { file: "crystal-shards", name: "OSCAR คริสตัล" },
-  { file: "synthwave", name: "OSCAR ซินธ์เวฟ" },
-  { file: "aurora", name: "OSCAR แสงเหนือ" },
-  { file: "nebula", name: "OSCAR เนบิวลา" },
-  { file: "gold-marble", name: "OSCAR หินอ่อนทอง" },
-  { file: "sakura-night", name: "OSCAR ซากุระราตรี" },
-  { file: "thunder", name: "OSCAR สายฟ้า" },
+  { file: "battle-lanes", name: "OSCAR สนามสามเลน" },
+  { file: "blue-vs-red", name: "OSCAR ฟ้าปะทะแดง" },
+  { file: "crossed-swords", name: "OSCAR ดาบไขว้โล่ทอง" },
+  { file: "rank-emblem", name: "OSCAR ตราแรงค์ทอง" },
+  { file: "base-crystal", name: "OSCAR คริสตัลฐานทัพ" },
+  { file: "fortress-dusk", name: "OSCAR ป้อมปราการสนธยา" },
+  { file: "spell-circle", name: "OSCAR วงเวทมนตร์" },
+  { file: "mystic-jungle", name: "OSCAR ป่าลึกลับ" },
+  { file: "victory", name: "OSCAR แสงแห่งชัยชนะ" },
+  { file: "lane-tower", name: "OSCAR ป้อมป้องกันเลน" },
 ] as const;
 
 // Where each ready-made collection lives.

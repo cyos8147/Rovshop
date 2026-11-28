@@ -43,6 +43,7 @@ type Saved = {
   theme: string;
   showNames: boolean;
   skinsPerRow: number;
+  bgDim?: number;
 };
 
 function readSaved(): Partial<Saved> | null {
@@ -117,6 +118,7 @@ export function SkinSorter({
         theme: saved.theme && saved.theme in BANNER_THEMES ? (saved.theme as BannerDesign["theme"]) : d.theme,
         showNames: typeof saved.showNames === "boolean" ? saved.showNames : d.showNames,
         skinsPerRow: typeof saved.skinsPerRow === "number" ? saved.skinsPerRow : d.skinsPerRow,
+        bgDim: typeof saved.bgDim === "number" ? saved.bgDim : d.bgDim,
         // keep only fields the current form knows (older versions had others)
         info: saved.info
           ? { ...EMPTY_INFO, ...Object.fromEntries(Object.entries(saved.info).filter(([k]) => k in EMPTY_INFO)) }
@@ -137,13 +139,14 @@ export function SkinSorter({
         theme: design.theme,
         showNames: design.showNames,
         skinsPerRow: design.skinsPerRow,
+        bgDim: design.bgDim,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow]);
+  }, [loaded, selected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 

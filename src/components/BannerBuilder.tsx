@@ -15,6 +15,7 @@ import {
   type BannerWatermark,
   itemsOf,
   isLightTheme,
+  DEFAULT_BG_DIM,
   NO_ITEMS,
   NO_PLACEMENT,
   layoutLabel,
@@ -396,6 +397,27 @@ export function BackgroundStep({
           </button>
         </div>
         {notice ? <p className="text-xs text-gold">{notice}</p> : null}
+        {design.background || shopBackground ? (
+          <label className="block space-y-1 text-sm">
+            <span className="flex justify-between text-ink-muted">
+              <span>ความจางของพื้นหลัง (ยิ่งจาง ตัวหนังสือยิ่งชัด)</span>
+              <span className="font-semibold text-ink">{Math.round((design.bgDim ?? DEFAULT_BG_DIM) * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={80}
+              step={5}
+              value={Math.round((design.bgDim ?? DEFAULT_BG_DIM) * 100)}
+              onChange={(e) => {
+                const v = Number(e.target.value) / 100;
+                setDesign((d) => ({ ...d, bgDim: v }));
+              }}
+              className="w-full accent-[#e8b64a]"
+              aria-label="ความจางของพื้นหลัง"
+            />
+          </label>
+        ) : null}
         <input
           ref={chooserRef}
           type="file"

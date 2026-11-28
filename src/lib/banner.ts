@@ -245,7 +245,11 @@ export type BannerDesign = {
   // The visitor's own pictures pasted onto the header (e.g. the in-game player
   // profile or kill banners), cropped data URLs kept in this browser only.
   stickers?: { id: string; src: string }[];
+  // How much a background picture is faded (0-0.8) so the text stands out.
+  bgDim?: number;
 };
+
+export const DEFAULT_BG_DIM = 0.35;
 
 // Parts of the header the visitor can drag and resize on the preview.
 export const LAYOUT_LABELS = {
@@ -521,6 +525,12 @@ function drawHeader(
     shade.addColorStop(1, `rgba(${tone},0.05)`);
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, WIDTH, H);
+    // Fades the whole picture (dark themes darker, light themes lighter).
+    const dim = Math.min(0.8, Math.max(0, design.bgDim ?? DEFAULT_BG_DIM));
+    if (dim > 0) {
+      ctx.fillStyle = `rgba(${tone},${dim})`;
+      ctx.fillRect(0, 0, WIDTH, H);
+    }
   } else {
     const g = ctx.createLinearGradient(0, 0, WIDTH, H);
     g.addColorStop(0, theme.bgTop);

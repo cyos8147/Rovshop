@@ -407,7 +407,7 @@ export function StepLayout({ preview, children }: { preview: ReactNode; children
 }
 const Layout = StepLayout;
 
-// --- Step 2: background ------------------------------------------------------------
+// --- Step 2: background and accessories ---------------------------------------------
 
 export function BackgroundStep({
   design,
@@ -415,12 +415,15 @@ export function BackgroundStep({
   skins,
   watermark,
   shop = [],
+  extras,
 }: {
   design: BannerDesign;
   setDesign: SetDesign;
   skins: BannerSkin[];
   watermark: BannerWatermark;
   shop?: ShopPick[];
+  // The accessories picker (อุปกรณ์เสริม), shown first.
+  extras?: ReactNode;
 }) {
   const chooserRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -429,6 +432,7 @@ export function BackgroundStep({
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
+      {extras}
       {shop.length > 0 ? <ShopPicker shop={shop} design={design} setDesign={setDesign} /> : null}
       <div className="card space-y-3 p-4">
         <div>

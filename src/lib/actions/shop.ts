@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { saveUploadedImage } from "@/lib/uploads";
-import { OSCAR_FRAMES, isShopKind } from "@/lib/shop";
+import { OSCAR_SETS, isShopKind } from "@/lib/shop";
 
 export type ShopFormState = { ok: boolean; message: string } | null;
 
@@ -74,20 +74,22 @@ async function addSetAction(formData: FormData, category: string, name: string, 
 // shop once as free items; the admin sets their prices afterwards.
 
 
-export async function addOscarFramesAction(): Promise<ShopFormState> {
+export async function addOscarItemsAction(kind: "FRAME" | "BACKGROUND"): Promise<ShopFormState> {
   await requireAdmin();
-  const urls = OSCAR_FRAMES.map((f) => `/frames/oscar-${f.file}.png`);
+  const set = OSCAR_SETS[kind];
+  if (!set) return { ok: false, message: "ไม่พบชุดนี้" };
+  const urls = set.items.map((f) => set.url(f.file));
   const existing = new Set(
     (await prisma.shopItem.findMany({ where: { imageUrl: { in: urls } }, select: { imageUrl: true } })).map((i) => i.imageUrl)
   );
-  const missing = OSCAR_FRAMES.filter((f) => !existing.has(`/frames/oscar-${f.file}.png`));
-  if (missing.length === 0) return { ok: true, message: "มีกรอบ OSCAR ครบแล้ว" };
+  const missing = set.items.filter((f) => !existing.has(set.url(f.file)));
+  if (missing.length === 0) return { ok: true, message: `มี${set.label} OSCAR ครบแล้ว` };
   await prisma.shopItem.createMany({
-    data: missing.map((f) => ({ kind: "FRAME", category: "OSCAR", name: f.name, imageUrl: `/frames/oscar-${f.file}.png`, priceCents: 0 })),
+    data: missing.map((f) => ({ kind, category: "OSCAR", name: f.name, imageUrl: set.url(f.file), priceCents: 0 })),
   });
   revalidatePath("/admin/shop");
   revalidatePath("/sort");
-  return { ok: true, message: `เพิ่มกรอบ OSCAR ${missing.length} แบบแล้ว ตั้งราคาได้ในแท็บกรอบรูป` };
+  return { ok: true, message: `เพิ่ม${set.label} OSCAR ${missing.length} แบบแล้ว ตั้งราคาได้ในแท็บ${kind === "FRAME" ? "กรอบรูป" : "พื้นหลัง"}` };
 }
 
 export async function updateShopItemAction(id: string, data: { name: string; category: string; price: string }) {

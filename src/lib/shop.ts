@@ -26,3 +26,24 @@ export const OSCAR_FRAMES = [
   { file: "flame", name: "OSCAR เปลวไฟ" },
   { file: "sakura", name: "OSCAR ซากุระ" },
 ] as const;
+
+// OSCAR's own backgrounds, made by code (design/backgrounds/make_backgrounds.py):
+// public/backgrounds/oscar-<file>.jpg.
+export const OSCAR_BACKGROUNDS = [
+  { file: "royal-rays", name: "OSCAR แสงทองราชา" },
+  { file: "hex-arena", name: "OSCAR สนามหกเหลี่ยม" },
+  { file: "ember-storm", name: "OSCAR พายุประกายไฟ" },
+  { file: "crystal-shards", name: "OSCAR คริสตัล" },
+  { file: "synthwave", name: "OSCAR ซินธ์เวฟ" },
+  { file: "aurora", name: "OSCAR แสงเหนือ" },
+  { file: "nebula", name: "OSCAR เนบิวลา" },
+  { file: "gold-marble", name: "OSCAR หินอ่อนทอง" },
+  { file: "sakura-night", name: "OSCAR ซากุระราตรี" },
+  { file: "thunder", name: "OSCAR สายฟ้า" },
+] as const;
+
+// Where each ready-made collection lives.
+export const OSCAR_SETS = {
+  FRAME: { items: OSCAR_FRAMES, url: (file: string) => `/frames/oscar-${file}.png`, label: "กรอบ" },
+  BACKGROUND: { items: OSCAR_BACKGROUNDS, url: (file: string) => `/backgrounds/oscar-${file}.jpg`, label: "พื้นหลัง" },
+} as const;

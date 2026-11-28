@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { deleteMemberBanners } from "@/lib/banner-cleanup";
 import type { AdminFormState } from "@/lib/actions/membership";
 
 // Admin tools for a customer's account. Passwords are never stored in a
@@ -108,6 +109,8 @@ export async function closeMemberAction(userId: string) {
       paidUntil: null,
     },
   });
+  // Their stored banners go too; if storage is down the 90-day clean-up still removes them later.
+  await deleteMemberBanners(userId).catch((e) => console.error("Closing account: banner delete failed", e instanceof Error ? e.message : e));
   revalidatePath("/admin/members");
   redirect("/admin/members");
 }

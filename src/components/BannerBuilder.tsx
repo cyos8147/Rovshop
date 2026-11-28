@@ -26,6 +26,7 @@ import {
 import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
+import { BANNER_KEEP_DAYS } from "@/lib/retention";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -1174,7 +1175,7 @@ export function PayStep({
 
           {!isPaid && !isAdmin ? (
             <p className="text-center text-xs text-ink-muted">
-              จ่ายครั้งเดียวต่อป้าย ดาวน์โหลดซ้ำได้ที่{" "}
+              จ่ายครั้งเดียวต่อป้าย ดาวน์โหลดซ้ำได้ภายใน {BANNER_KEEP_DAYS} วันที่{" "}
               <a href="/account/history" className="text-gold hover:underline">
                 ประวัติการซื้อ
               </a>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ShopPick } from "@/lib/shop";
+import { DECORATION_KINDS, MAX_DECORATIONS, type DecorationKind, type DecorationPick } from "@/lib/decorations";
 import { SkinOrderGrid } from "@/components/SkinOrderGrid";
 import { BACKGROUND_KEY, STICKER_PREFIX, BackgroundStep, DetailsStep, PayStep, type SorterWallet } from "@/components/BannerBuilder";
 import { loadUserImages } from "@/lib/user-images";
@@ -23,7 +24,7 @@ export type SorterHero = {
 
 type SortMode = "hero" | "manual";
 type Tab = "pick" | "background" | "details" | "pay";
-type PickView = "pick" | "order";
+type PickView = "pick" | "deco" | "order";
 
 const PICK_MODE_KEY = "oscar:pick-mode";
 
@@ -47,6 +48,7 @@ type Saved = {
   skinsPerRow: number;
   bgDim?: number;
   textAura?: boolean;
+  decorations?: string[];
 };
 
 function readSaved(): Partial<Saved> | null {
@@ -63,11 +65,13 @@ export function SkinSorter({
   watermark,
   wallet,
   shop = [],
+  decorations = [],
 }: {
   heroes: SorterHero[];
   watermark: BannerWatermark;
   wallet: SorterWallet;
   shop?: ShopPick[];
+  decorations?: DecorationPick[];
 }) {
   // Flat lookup of every skin with its hero name attached.
   const skinById = useMemo(() => {
@@ -98,6 +102,8 @@ export function SkinSorter({
 
   const [tab, setTab] = useState<Tab>("pick");
   const [selected, setSelected] = useState<string[]>([]);
+  // Decorations picked, in the order they were tapped.
+  const [decoSelected, setDecoSelected] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>("hero");
   const [pickView, setPickView] = useState<PickView>("pick");
   const [design, setDesign] = useState<BannerDesign>(DEFAULT_DESIGN);
@@ -133,6 +139,7 @@ export function SkinSorter({
     const saved = readSaved();
     if (saved) {
       if (Array.isArray(saved.selected)) setSelected(saved.selected.filter((id) => typeof id === "string"));
+      if (Array.isArray(saved.decorations)) setDecoSelected(saved.decorations.filter((id) => typeof id === "string"));
       // (an older "by rarity" choice becomes "by hero name")
       if (saved.sortMode === "manual") setSortMode("manual");
       setDesign((d) => ({
@@ -164,13 +171,25 @@ export function SkinSorter({
         skinsPerRow: design.skinsPerRow,
         bgDim: design.bgDim,
         textAura: design.textAura,
+        decorations: decoSelected,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.textAura]);
+  }, [loaded, selected, decoSelected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.textAura]);
+
+  // Picked decorations (ones an admin has since deleted are dropped) go onto
+  // the design every later step draws from.
+  const pickedDecorations = useMemo(() => {
+    const byId = new Map(decorations.map((d) => [d.id, d]));
+    return decoSelected.map((id) => byId.get(id)).filter((d): d is DecorationPick => Boolean(d));
+  }, [decorations, decoSelected]);
+  const bannerDesign = useMemo(() => ({ ...design, decorations: pickedDecorations }), [design, pickedDecorations]);
+  const toggleDecoration = useCallback((id: string) => {
+    setDecoSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].slice(0, MAX_DECORATIONS)));
+  }, []);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
@@ -248,6 +267,7 @@ export function SkinSorter({
           {(
             [
               ["pick", "เลือกสกิน"],
+              ["deco", `ของตกแต่ง${pickedDecorations.length ? ` (${pickedDecorations.length})` : ""}`],
               ["order", `จัดเรียง (${ordered.length})`],
             ] as [PickView, string][]
           ).map(([view, label]) => (
@@ -413,6 +433,10 @@ export function SkinSorter({
         </div>
       ) : null}
 
+      {tab === "pick" && pickView === "deco" ? (
+        <DecorationPicker items={decorations} selected={decoSelected} onToggle={toggleDecoration} onClear={(ids) => setDecoSelected((prev) => prev.filter((id) => !ids.includes(id)))} />
+      ) : null}
+
       {tab === "pick" && pickView === "order" ? (
         <div className="mt-4 space-y-4">
           <div className="card flex flex-wrap items-center gap-2 p-3 text-sm">
@@ -464,13 +488,13 @@ export function SkinSorter({
       ) : null}
 
       {tab === "background" ? (
-        <BackgroundStep design={design} setDesign={setDesign} skins={ordered} watermark={watermark} shop={shop} />
+        <BackgroundStep design={bannerDesign} setDesign={setDesign} skins={ordered} watermark={watermark} shop={shop} />
       ) : null}
       {tab === "details" ? (
-        <DetailsStep design={design} setDesign={setDesign} skins={ordered} watermark={watermark} />
+        <DetailsStep design={bannerDesign} setDesign={setDesign} skins={ordered} watermark={watermark} />
       ) : null}
       {tab === "pay" ? (
-        <PayStep design={design} skins={ordered} watermark={watermark} wallet={wallet} />
+        <PayStep design={bannerDesign} skins={ordered} watermark={watermark} wallet={wallet} />
       ) : null}
 
       {/* Bottom bar */}
@@ -478,6 +502,12 @@ export function SkinSorter({
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <p className="text-sm text-ink-muted">
             เลือกแล้ว <span className="text-lg font-bold text-gold">{ordered.length}</span> สกิน
+            {pickedDecorations.length ? (
+              <>
+                {" "}
+                · <span className="font-bold text-gold">{pickedDecorations.length}</span> ของตกแต่ง
+              </>
+            ) : null}
           </p>
           <div className="flex items-center gap-2">
             {stepIndex > 0 ? (
@@ -489,7 +519,7 @@ export function SkinSorter({
               <button
                 type="button"
                 onClick={() => goTo(STEPS[stepIndex + 1].key)}
-                disabled={tab === "pick" && ordered.length === 0}
+                disabled={tab === "pick" && ordered.length === 0 && pickedDecorations.length === 0}
                 className="btn-primary"
               >
                 ถัดไป: {STEPS[stepIndex].short}
@@ -735,6 +765,105 @@ function NamePicker({
           </div>
         </section>
       ))}
+    </div>
+  );
+}
+
+// Decorations by kind (tabs), each a picture with its name; tap to add or remove.
+function DecorationPicker({
+  items,
+  selected,
+  onToggle,
+  onClear,
+}: {
+  items: DecorationPick[];
+  selected: string[];
+  onToggle: (id: string) => void;
+  onClear: (ids: string[]) => void;
+}) {
+  const [kind, setKind] = useState<DecorationKind>(() => (items.some((d) => d.kind === "KILL") ? "KILL" : "BUTTON"));
+  const [query, setQuery] = useState("");
+  const chosen = useMemo(() => new Set(selected), [selected]);
+  const label = DECORATION_KINDS.find((k) => k.key === kind)?.label ?? "";
+  const inKind = items.filter((d) => d.kind === kind);
+  const q = query.trim().toLowerCase();
+  const shown = q ? inKind.filter((d) => d.name.toLowerCase().includes(q)) : inKind;
+  const pickedHere = inKind.filter((d) => chosen.has(d.id)).map((d) => d.id);
+  const wide = kind === "KILL";
+
+  return (
+    <div className="mt-4 space-y-3">
+      <div className="card space-y-3 p-3">
+        <div className="grid grid-cols-5 gap-1 rounded-xl border border-border p-1 text-sm" role="tablist" aria-label="หมวดของตกแต่ง">
+          {DECORATION_KINDS.map((k) => {
+            const n = items.filter((d) => d.kind === k.key && chosen.has(d.id)).length;
+            return (
+              <button
+                key={k.key}
+                type="button"
+                role="tab"
+                aria-selected={kind === k.key}
+                onClick={() => setKind(k.key)}
+                className={`rounded-lg px-1 py-2 transition ${kind === k.key ? "bg-gold font-semibold text-bg" : "text-ink-muted hover:text-ink"}`}
+              >
+                {k.label}
+                {n ? <span className="ml-1 text-xs">({n})</span> : null}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`ค้นหา${label} (${inKind.length})`}
+            className="input"
+          />
+          {pickedHere.length ? (
+            <button type="button" onClick={() => onClear(pickedHere)} className="whitespace-nowrap rounded-xl px-3 text-sm text-rose-300 hover:bg-rose-500/10">
+              ล้าง {pickedHere.length}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {inKind.length === 0 ? (
+        <p className="card p-10 text-center text-sm text-ink-muted">ยังไม่มี{label}ให้เลือก — เร็วๆ นี้</p>
+      ) : shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-ink-muted">ไม่พบ{label}ที่ค้นหา</p>
+      ) : (
+        <div className={`grid gap-2 ${wide ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3 sm:grid-cols-4 lg:grid-cols-6"}`}>
+          {shown.map((d) => {
+            const on = chosen.has(d.id);
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => onToggle(d.id)}
+                aria-pressed={on}
+                className={`relative overflow-hidden rounded-xl border bg-bg-soft text-left transition ${
+                  on ? "border-gold shadow-[0_0_0_2px_rgba(232,182,74,0.55)]" : "border-border hover:border-gold/60"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={d.imageUrl}
+                  alt={d.name}
+                  loading="lazy"
+                  className={`w-full object-contain p-2 ${wide ? "aspect-[3/1]" : "aspect-square"}`}
+                />
+                <span className="block truncate border-t border-border px-2 py-1.5 text-center text-xs text-ink">{d.name}</span>
+                {on ? (
+                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
+                    ✓
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

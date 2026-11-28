@@ -357,7 +357,7 @@ function ItemCard({
 
 // --- Picture input: choose a file, or paste one (a character copied on the iPad) ---------
 
-function PictureField({
+export function PictureField({
   label,
   files,
   setFiles,
@@ -471,15 +471,17 @@ function PictureField({
 // Backgrounds: JPEG at most 1920 px wide. Characters: PNG with the empty
 // transparent edges cut off, at most 1600 px. Frames are kept as they are.
 // Each stays under the 4 MB upload limit.
-async function prepareImage(file: File, kind: string): Promise<File> {
-  if (kind !== "BACKGROUND" && kind !== "HERO") return file;
+export async function prepareImage(file: File, kind: string): Promise<File> {
+  // DECORATION: like HERO (transparent edges cut off, PNG) but kept small, as they show small on the banner.
+  const transparent = kind === "HERO" || kind === "DECORATION";
+  if (kind !== "BACKGROUND" && !transparent) return file;
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
     let [sx, sy, sw, sh] = [0, 0, img.naturalWidth, img.naturalHeight];
-    if (kind === "HERO") {
+    if (transparent) {
       const c = document.createElement("canvas");
       c.width = sw;
       c.height = sh;
@@ -501,8 +503,8 @@ async function prepareImage(file: File, kind: string): Promise<File> {
         if (maxX >= minX) [sx, sy, sw, sh] = [minX, minY, maxX - minX + 1, maxY - minY + 1];
       }
     }
-    const type = kind === "HERO" ? "image/png" : "image/jpeg";
-    let k = Math.min(1, (kind === "HERO" ? 1600 : 1920) / Math.max(sw, sh));
+    const type = transparent ? "image/png" : "image/jpeg";
+    let k = Math.min(1, (kind === "DECORATION" ? 640 : kind === "HERO" ? 1600 : 1920) / Math.max(sw, sh));
     for (;;) {
       const c = document.createElement("canvas");
       c.width = Math.max(1, Math.round(sw * k));
@@ -511,7 +513,7 @@ async function prepareImage(file: File, kind: string): Promise<File> {
       const blob = await new Promise<Blob | null>((resolve) => c.toBlob(resolve, type, 0.9));
       if (!blob) return file;
       if (blob.size <= 3.9 * 1024 * 1024 || k < 0.3) {
-        return new File([blob], file.name.replace(/\.[^.]+$/, "") + (kind === "HERO" ? ".png" : ".jpg"), { type });
+        return new File([blob], file.name.replace(/\.[^.]+$/, "") + (transparent ? ".png" : ".jpg"), { type });
       }
       k *= 0.8;
     }

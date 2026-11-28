@@ -1,4 +1,5 @@
 import type { ShopPick } from "@/lib/shop";
+import { DECORATION_KINDS, type DecorationPick } from "@/lib/decorations";
 // Client-side banner renderer for the skin sorter. Everything is drawn on a
 // <canvas> in the visitor's browser, so generating a banner costs the server
 // nothing beyond serving the skin images.
@@ -291,6 +292,8 @@ export type BannerDesign = {
   bgDim?: number;
   // Glowing "aura" and metallic shine on the big text (default on).
   textAura?: boolean;
+  // In-game decorations (kill banners, buttons, ...) drawn under the skins, grouped by kind.
+  decorations?: DecorationPick[];
 };
 
 export const DEFAULT_BG_DIM = 0.35;
@@ -835,6 +838,8 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   // never flashes half-drawn.
   const shopBg = design.items?.background?.imageUrl ?? null;
   const stickerImages = await Promise.all((design.stickers ?? []).map((st) => loadImage(st.src)));
+  const decorations = design.decorations ?? [];
+  const decorationImages = Promise.all(decorations.map((d) => loadImage(d.imageUrl)));
   const [bgImage, heroImage, frameImage, ...images] = await Promise.all([
     shopBg ? loadImage(shopBg) : design.background ? loadImage(design.background) : null,
     design.items?.hero ? loadImage(design.items.hero.imageUrl) : null,
@@ -853,12 +858,15 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const tileAspect = shapes.length ? Math.min(1.2, Math.max(0.55, shapes[Math.floor(shapes.length / 2)])) : 0.72;
   const tileW = WIDTH / cols;
   const tileH = Math.round(tileW / tileAspect);
-  const rows = Math.max(1, Math.ceil(skins.length / cols));
+  // With only decorations picked there is no skin grid at all.
+  const rows = skins.length ? Math.ceil(skins.length / cols) : decorations.length ? 0 : 1;
 
   const headerH = BANNER_HEADER_HEIGHT;
   const gridH = rows * tileH;
+  const decoGroups = layoutDecorations(decorations, await decorationImages);
+  const decoH = decoGroups.reduce((sum, g) => sum + g.height, 0) + (decoGroups.length ? DECO_GAP : 0);
   const footerH = info.contact.trim() || info.note.trim() ? 130 : watermark ? 60 : 0;
-  const height = headerH + gridH + footerH;
+  const height = headerH + gridH + decoH + footerH;
 
   canvas.width = WIDTH;
   canvas.height = height;
@@ -932,7 +940,9 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.textAlign = "left";
   });
 
-  if (skins.length === 0) {
+  drawDecorations(ctx, decoGroups, headerH + gridH + DECO_GAP, theme, font);
+
+  if (skins.length === 0 && decorations.length === 0) {
     ctx.fillStyle = theme.muted;
     ctx.font = `400 32px ${font}`;
     ctx.textAlign = "center";
@@ -942,7 +952,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   }
 
   // Footer
-  let fy = headerH + gridH + 50;
+  let fy = headerH + gridH + decoH + 50;
   ctx.textBaseline = "alphabetic";
   if (info.contact.trim()) {
     ctx.font = `600 32px ${font}`;
@@ -1001,4 +1011,98 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.restore();
   }
   return boxes;
+}
+
+// --- Decorations: one section per kind under the skins ---------------------------------
+
+const DECO_GAP = 16; // space between the skins and the first section
+const DECO_HEAD = 64; // section title row
+const DECO_NAME = 54; // up to two name lines under each picture
+
+type DecoGroup = {
+  label: string;
+  items: { d: DecorationPick; img: HTMLImageElement | null }[];
+  cols: number;
+  picH: number;
+  height: number;
+};
+
+// Pictures keep their own shape: wide kill banners get 2-3 per row, round
+// buttons about 6. The middle shape of each kind decides the tile size.
+function layoutDecorations(decorations: DecorationPick[], images: (HTMLImageElement | null)[]): DecoGroup[] {
+  return DECORATION_KINDS.map((kind) => {
+    const items = decorations.map((d, i) => ({ d, img: images[i] })).filter((x) => x.d.kind === kind.key);
+    const shapes = items
+      .map((x) => (x.img ? x.img.naturalWidth / x.img.naturalHeight : null))
+      .filter((v): v is number => v !== null)
+      .sort((a, b) => a - b);
+    const aspect = Math.min(5, Math.max(0.5, shapes.length ? shapes[Math.floor(shapes.length / 2)] : kind.key === "KILL" ? 3 : 1));
+    const cols = Math.min(8, Math.max(2, Math.round(WIDTH / (175 * Math.max(1, aspect)))));
+    const picH = Math.round((WIDTH / cols - 24) / aspect);
+    const rows = Math.ceil(items.length / cols);
+    return { label: kind.label, items, cols, picH, height: DECO_HEAD + rows * (picH + DECO_NAME + 16) };
+  }).filter((g) => g.items.length > 0);
+}
+
+function drawDecorations(
+  ctx: CanvasRenderingContext2D,
+  groups: DecoGroup[],
+  top: number,
+  theme: (typeof BANNER_THEMES)[BannerThemeKey],
+  font: string
+) {
+  let y = top;
+  for (const group of groups) {
+    // Title: "ปุ่ม 12" with a thin line to the right edge.
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 34px ${font}`;
+    ctx.fillStyle = theme.accent;
+    const title = group.label;
+    ctx.fillText(title, PAD, y + DECO_HEAD / 2);
+    let tx = PAD + ctx.measureText(title).width + 12;
+    ctx.font = `600 26px ${font}`;
+    ctx.fillStyle = theme.muted;
+    ctx.fillText(String(group.items.length), tx, y + DECO_HEAD / 2 + 2);
+    tx += ctx.measureText(String(group.items.length)).width + 18;
+    ctx.fillStyle = theme.accent;
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(tx, y + DECO_HEAD / 2, WIDTH - PAD - tx, 2);
+    ctx.globalAlpha = 1;
+    y += DECO_HEAD;
+
+    const tileH = group.picH + DECO_NAME + 16;
+    const nameSize = Math.max(15, Math.min(22, Math.round(WIDTH / group.cols / 8.5)));
+    group.items.forEach(({ d, img }, i) => {
+      const col = i % group.cols;
+      const row = Math.floor(i / group.cols);
+      const x = Math.round((col * WIDTH) / group.cols);
+      const w = Math.round(((col + 1) * WIDTH) / group.cols) - x;
+      const ty = y + row * tileH;
+      // Soft panel behind each picture.
+      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      ctx.beginPath();
+      ctx.roundRect(x + 6, ty + 4, w - 12, tileH - 8, 14);
+      ctx.fill();
+      if (img) {
+        const boxW = w - 24;
+        const boxH = group.picH - 8;
+        const k = Math.min(boxW / img.naturalWidth, boxH / img.naturalHeight);
+        const dw = img.naturalWidth * k;
+        const dh = img.naturalHeight * k;
+        ctx.drawImage(img, x + (w - dw) / 2, ty + 10 + (boxH - dh) / 2, dw, dh);
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = `600 ${nameSize}px ${font}`;
+      ctx.fillStyle = theme.text;
+      const lines = wrapTwoLines(ctx, d.name, w - 18);
+      const lineH = Math.round(nameSize * 1.15);
+      const nameTop = ty + group.picH + 6 + (DECO_NAME - lines.length * lineH) / 2 + lineH / 2;
+      lines.forEach((line, li) => ctx.fillText(line, x + w / 2, nameTop + li * lineH));
+    });
+    y += Math.ceil(group.items.length / group.cols) * tileH;
+  }
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
 }

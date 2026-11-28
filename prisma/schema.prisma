@@ -124,31 +124,31 @@ model Download {
 
 // Single-row site settings. Always read/written with id = "main".
 model Settings {
-  id               String   @id
-  contactUrl       String   @default("https://www.facebook.com/")
+  id                   String   @id
+  contactUrl           String   @default("https://www.facebook.com/")
   // Banner-tool pricing (coin hundredths; 1 coin = 1 THB). promptpayId is
   // a phone number, citizen/tax ID or e-wallet ID; empty = top-ups off.
-  promptpayId      String   @default("")
-  promptpayName    String   @default("")
-  skinPriceCents   Int      @default(30)
-  noWatermarkCents Int      @default(2000)
+  promptpayId          String   @default("")
+  promptpayName        String   @default("")
+  skinPriceCents       Int      @default(30)
+  noWatermarkCents     Int      @default(2000)
   // Prices shown struck through as "was" (0 = not on sale): per skin and no
   // watermark in coin hundredths, the plan in coins.
-  skinPriceFullCents   Int  @default(0)
-  noWatermarkFullCents Int  @default(0)
-  planFullPrice        Int  @default(0)
-  signupBonusCents Int      @default(0)
-  minTopup         Int      @default(20)
+  skinPriceFullCents   Int      @default(0)
+  noWatermarkFullCents Int      @default(0)
+  planFullPrice        Int      @default(0)
+  signupBonusCents     Int      @default(0)
+  minTopup             Int      @default(20)
   // Largest top-up per slip (baht), and the quick amounts offered on the
   // top-up page (comma-separated baht).
-  maxTopup         Int      @default(5000)
-  topupPresets     String   @default("20,50,100,300")
+  maxTopup             Int      @default(5000)
+  topupPresets         String   @default("20,50,100,300")
   // Monthly unlimited plan, paid with coins. planPrice 0 = plan not offered.
-  planPrice        Int      @default(199)
-  planDays         Int      @default(30)
+  planPrice            Int      @default(199)
+  planDays             Int      @default(30)
   // Artwork behind the home-page hero, uploaded by the admin (public URL).
-  heroArtUrl       String?
-  updatedAt        DateTime @updatedAt
+  heroArtUrl           String?
+  updatedAt            DateTime @updatedAt
 }
 
 // ---------------------------------------------------------------------------
@@ -186,6 +186,18 @@ model Skin {
 
 // Shop for the banner maker: backgrounds, hero pictures (transparent PNG) and
 // frames. The price is added to the download that uses the item.
+// In-game decorations a customer can show on the banner next to the skins
+// (kill banners, attack buttons, frames, ...). Kinds: see src/lib/decorations.ts.
+model Decoration {
+  id        String   @id @default(cuid())
+  kind      String
+  name      String
+  imageUrl  String
+  createdAt DateTime @default(now())
+
+  @@index([kind])
+}
+
 model ShopItem {
   id         String   @id @default(cuid())
   // BACKGROUND | HERO | FRAME (see SHOP_KINDS in src/lib/shop.ts)

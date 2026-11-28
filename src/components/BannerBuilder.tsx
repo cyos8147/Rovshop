@@ -974,7 +974,10 @@ export function PayStep({
   const picked = itemsOf(design);
   const itemsCents = picked.reduce((sum, item) => sum + item.priceCents, 0);
   const isPaid = isAdmin || (onPlan && itemsCents === 0) || alreadyPaid;
-  const costCents = (onPlan ? 0 : skins.length * wallet.skinPriceCents + (noWatermark ? wallet.noWatermarkCents : 0)) + itemsCents;
+  // Decorations are charged like skins, one item each.
+  const decorations = design.decorations ?? [];
+  const pieceCount = skins.length + decorations.length;
+  const costCents = (onPlan ? 0 : pieceCount * wallet.skinPriceCents + (noWatermark ? wallet.noWatermarkCents : 0)) + itemsCents;
   const canAfford = balance >= costCents;
   const shownWatermark = noWatermark ? null : watermark;
 
@@ -992,7 +995,8 @@ export function PayStep({
         skins.map((s) => s.id),
         noWatermark,
         onPlan,
-        picked.map((item) => item.id)
+        picked.map((item) => item.id),
+        decorations.map((d) => d.id)
       );
       if (!result.ok) {
         if (result.balanceCents !== undefined) setBalance(result.balanceCents);
@@ -1098,6 +1102,14 @@ export function PayStep({
               </span>
               <span className="text-ink">{coins(skins.length * wallet.skinPriceCents)}</span>
             </div>
+            {decorations.length ? (
+              <div className="flex justify-between">
+                <span className="text-ink-muted">
+                  ของตกแต่ง {decorations.length} × {coins(wallet.skinPriceCents)}
+                </span>
+                <span className="text-ink">{coins(decorations.length * wallet.skinPriceCents)}</span>
+              </div>
+            ) : null}
             {noWatermark ? (
               <div className="flex justify-between">
                 <span className="text-ink-muted">ไม่มีลายน้ำ OSCAR</span>
@@ -1160,10 +1172,10 @@ export function PayStep({
 
           {isPaid || canAfford ? (
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={download} disabled={busy || skins.length === 0} className="btn-primary">
+              <button type="button" onClick={download} disabled={busy || pieceCount === 0} className="btn-primary">
                 {busy ? "กำลังเตรียม..." : isPaid ? "ดาวน์โหลด" : `ชำระและดาวน์โหลด · ${coins(costCents)}`}
               </button>
-              <button type="button" onClick={share} disabled={busy || skins.length === 0} className="btn-secondary">
+              <button type="button" onClick={share} disabled={busy || pieceCount === 0} className="btn-secondary">
                 แชร์
               </button>
             </div>
@@ -1191,7 +1203,7 @@ export function PayStep({
               ) : null}
             </p>
           ) : null}
-          {skins.length === 0 ? <p className="text-xs text-rose-300">ยังไม่ได้เลือกสกิน — กลับไปขั้นที่ 1</p> : null}
+          {pieceCount === 0 ? <p className="text-xs text-rose-300">ยังไม่ได้เลือกสกิน — กลับไปขั้นที่ 1</p> : null}
         </div>
       )}
       {notice ? <p className="text-sm text-emerald-300">{notice}</p> : null}

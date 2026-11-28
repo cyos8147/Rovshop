@@ -90,7 +90,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <p className="text-sm text-ink-muted">
               {planActive
                 ? `ใช้งานอยู่ ถึง ${planUntilText} · ต่ออายุล่วงหน้าได้ วันจะบวกต่อให้`
-                : "ทุกป้ายฟรี รวมแบบไม่มีลายน้ำ เหมาะกับร้านที่ทำป้ายทุกวัน"}
+                : "ดาวน์โหลดได้ไม่จำกัด รวมแบบไม่มีลายน้ำ เหมาะกับร้านที่ทำป้ายทุกวัน"}
             </p>
           </div>
           <div className="w-full sm:w-56">

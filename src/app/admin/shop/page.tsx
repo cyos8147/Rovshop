@@ -14,7 +14,7 @@ export default async function AdminShopPage() {
       <div>
         <h1 className="text-2xl font-bold text-ink">ร้านพื้นหลัง รูปฮีโร่ และกรอบรูป</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          ของที่ลูกค้าเลือกใส่ป้ายได้ในขั้นพื้นหลัง ราคาจะบวกเข้าไปในค่าดาวน์โหลดป้ายแต่ละครั้ง (0 = ฟรี)
+          ของที่ลูกค้าเลือกใส่ป้ายได้ในขั้นพื้นหลัง ราคาจะบวกเข้าไปในค่าดาวน์โหลดป้ายแต่ละครั้ง (0 = ไม่คิดเงิน)
         </p>
       </div>
       <ShopAdmin

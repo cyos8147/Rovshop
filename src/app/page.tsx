@@ -69,7 +69,7 @@ export default async function HomePage() {
             </span>
             <span className="mt-3 block text-xl font-medium tracking-[0.34em] text-ink/80 sm:text-3xl">Gaming Images</span>
           </h1>
-          <p className="mt-8 text-xl font-bold text-ink sm:text-2xl">ทำป้ายสกิน RoV เสร็จในไม่กี่นาที</p>
+          <p className="mt-8 text-xl font-bold text-ink sm:text-2xl">ทำป้ายสกิน Rov เสร็จในไม่กี่นาที</p>
           <p className="mt-1 max-w-md text-ink-muted">
             เลือกสกิน เลือกพื้นหลัง ใส่ข้อมูลไอดี แล้วได้ภาพเดียวพร้อมโพสต์ ค้นหาง่าย ภาพคมชัด ใช้ได้ทั้งมือถือและคอม
           </p>
@@ -82,7 +82,7 @@ export default async function HomePage() {
             </Link>
           </div>
           <p className="mt-7 max-w-md text-sm leading-relaxed text-ink-muted">
-            มี {skinCount.toLocaleString("th-TH")} สกินให้เลือก ตกแต่งและดูตัวอย่างฟรี คิด {c(settings.skinPriceCents)} คอยน์ต่อสกินตอนดาวน์โหลด
+            มี {skinCount.toLocaleString("th-TH")} สกินให้เลือก ตกแต่งและดูตัวอย่างก่อนจ่าย คิด {c(settings.skinPriceCents)} คอยน์ต่อสกินตอนดาวน์โหลด
           </p>
         </div>
       </section>
@@ -109,19 +109,18 @@ export default async function HomePage() {
         </p>
         <dl className="mt-8 max-w-3xl divide-y divide-border border-y border-border">
           {[
-            { price: "ฟรี", label: "เลือกสกิน จัดเรียง และดูตัวอย่าง" },
             { price: `${c(settings.skinPriceCents)} คอยน์`, label: "ดาวน์โหลดป้าย คิดต่อสกินในภาพ", gold: true },
-            { price: "ฟรี", label: "ตกแต่งป้าย (พื้นหลัง ข้อมูลไอดี ราคา ช่องทางติดต่อ)" },
+            { price: "ตามราคาในร้าน", label: "พื้นหลัง ตัวละคร และกรอบจากร้าน (ใส่หรือไม่ใส่ก็ได้)" },
             {
               price: `+${c(settings.noWatermarkCents)} คอยน์`,
               label: "ไม่มีลายน้ำ OSCAR (แสดงราคาก่อนชำระทุกครั้ง)",
             },
-            { price: "ฟรี", label: "ดาวน์โหลดซ้ำป้ายเดิม" },
+            { price: "ไม่คิดซ้ำ", label: "ดาวน์โหลดซ้ำป้ายเดิม" },
             ...(settings.planPrice > 0
               ? [{ price: `${settings.planPrice} คอยน์`, label: `รายเดือน ${settings.planDays} วัน ดาวน์โหลดไม่จำกัดและไม่มีลายน้ำ`, gold: true }]
               : []),
             settings.signupBonusCents > 0
-              ? { price: `${c(settings.signupBonusCents)} คอยน์`, label: "แจกฟรีเมื่อสมัครสมาชิก", gold: true }
+              ? { price: `${c(settings.signupBonusCents)} คอยน์`, label: "แจกเมื่อสมัครสมาชิก", gold: true }
               : { price: "ไม่หมดอายุ", label: "คอยน์ที่เติมไว้ใช้ได้ตลอด" },
             { price: "1 บาท = 1 คอยน์", label: `เติมผ่านพร้อมเพย์ ขั้นต่ำ ${settings.minTopup} บาท` },
           ].map((item, i) => (
@@ -133,7 +132,7 @@ export default async function HomePage() {
         </dl>
         <div className="mt-6 flex flex-wrap gap-3">
           <Link href="/sort" className="btn-primary px-6">
-            เริ่มจัดป้ายฟรี
+            เริ่มทำป้าย
           </Link>
           <Link href="/account" className="btn-secondary px-6">
             เติมคอยน์

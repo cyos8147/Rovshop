@@ -6,8 +6,8 @@ import { getSettings } from "@/lib/settings";
 import { isShopKind, type ShopKind } from "@/lib/shop";
 
 export const metadata: Metadata = {
-  title: "เรียงสกินทำป้าย RoV",
-  description: "เลือกสกิน RoV ที่มี จัดเรียง แล้วสร้างเป็นภาพป้ายภาพเดียว ใช้ได้ทั้งมือถือและคอม จัดฟรี จ่ายเฉพาะตอนดาวน์โหลด",
+  title: "เรียงสกินทำป้าย Rov",
+  description: "เลือกสกิน Rov ที่มี จัดเรียง แล้วสร้างเป็นภาพป้ายภาพเดียว ใช้ได้ทั้งมือถือและคอม จ่ายเฉพาะตอนดาวน์โหลด",
 };
 
 export default async function SortPage() {
@@ -35,10 +35,10 @@ export default async function SortPage() {
     <div className="mx-auto max-w-6xl px-4 pt-8">
       <div className="mb-4">
         <h1 className="text-2xl font-bold text-ink sm:text-3xl">
-          ทำป้ายสกิน RoV
+          ทำป้ายสกิน Rov
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          เลือกสกิน ตกแต่ง แล้วดาวน์โหลดเป็นภาพเดียวพร้อมโพสต์ จัดและดูตัวอย่างได้ฟรี จ่ายตอนดาวน์โหลด
+          เลือกสกิน ตกแต่ง แล้วดาวน์โหลดเป็นภาพเดียวพร้อมโพสต์ ดูตัวอย่างก่อน แล้วจ่ายตอนดาวน์โหลด
           มี {heroes.length} ฮีโร่ {skinCount.toLocaleString("th-TH")} สกินให้เลือก
         </p>
       </div>

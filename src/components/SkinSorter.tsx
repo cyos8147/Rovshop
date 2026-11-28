@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ShopPick } from "@/lib/shop";
+import { SkinOrderGrid } from "@/components/SkinOrderGrid";
 import { BACKGROUND_KEY, BackgroundStep, DetailsStep, PayStep, type SorterWallet } from "@/components/BannerBuilder";
 import { loadUserImages } from "@/lib/user-images";
 import {
@@ -159,16 +160,6 @@ export function SkinSorter({
     setSelected((prev) =>
       allOn ? prev.filter((id) => !ids.includes(id)) : [...prev, ...ids.filter((id) => !prev.includes(id))]
     );
-  };
-
-  // Moving an item freezes the current automatic order into a manual one.
-  const move = (index: number, delta: number) => {
-    const ids = ordered.map((s) => s.id);
-    const target = index + delta;
-    if (target < 0 || target >= ids.length) return;
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    setSelected(ids);
-    setSortMode("manual");
   };
 
   const applySort = (mode: SortMode) => {
@@ -388,44 +379,17 @@ export function SkinSorter({
               </button>
             ) : null}
           </div>
-          <p className="text-xs text-ink-muted">กดลูกศรเพื่อสลับตำแหน่ง (ระบบจะเปลี่ยนเป็นโหมด “กำหนดเอง” ให้อัตโนมัติ)</p>
-          <ol className="space-y-1.5">
-            {ordered.map((skin, index) => (
-              <li key={skin.id} className="card flex items-center gap-3 p-2">
-                <span className="w-7 text-center text-xs text-ink-muted">{index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-ink">{skin.name}</p>
-                  <p className="truncate text-xs text-ink-muted">{skin.heroName}</p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="เลื่อนขึ้น"
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                  className="rounded-lg px-2.5 py-1.5 text-ink-muted hover:bg-bg-soft disabled:opacity-30"
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label="เลื่อนลง"
-                  disabled={index === ordered.length - 1}
-                  onClick={() => move(index, 1)}
-                  className="rounded-lg px-2.5 py-1.5 text-ink-muted hover:bg-bg-soft disabled:opacity-30"
-                >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  aria-label="เอาออก"
-                  onClick={() => toggle(skin.id)}
-                  className="rounded-lg px-2.5 py-1.5 text-rose-300 hover:bg-rose-500/10"
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ol>
+          <p className="text-xs text-ink-muted">
+            กดค้างที่รูปแล้วลากไปวางตำแหน่งที่ต้องการ (บนคอมกดแล้วลากได้เลย) · ระบบจะเปลี่ยนเป็นโหมด “กำหนดเอง” ให้อัตโนมัติ
+          </p>
+          <SkinOrderGrid
+            skins={ordered}
+            onReorder={(ids) => {
+              setSelected(ids);
+              setSortMode("manual");
+            }}
+            onRemove={toggle}
+          />
           {ordered.length === 0 ? (
             <p className="py-12 text-center text-ink-muted">ยังไม่ได้เลือกสกิน — ไปที่แท็บ “เลือกสกิน” ก่อน</p>
           ) : null}

@@ -90,7 +90,7 @@ export function PricingForm({
     <form action={formAction} className="card space-y-4 p-5">
       <div>
         <h2 className="font-semibold text-ink">ราคาและการรับเงิน (คอยน์)</h2>
-        <p className="mt-1 text-xs text-ink-muted">1 บาท = 1 คอยน์ · เลือก/จัดเรียง/ดูตัวอย่างฟรี จ่ายเฉพาะตอนดาวน์โหลด</p>
+        <p className="mt-1 text-xs text-ink-muted">1 บาท = 1 คอยน์ · เลือก/จัดเรียง/ดูตัวอย่างได้ก่อน จ่ายเฉพาะตอนดาวน์โหลด</p>
       </div>
       <Message state={state} />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -111,7 +111,7 @@ export function PricingForm({
           <input type="number" name="noWatermark" step="0.01" min={0} required defaultValue={cents(defaults.noWatermarkCents)} className="input" />
         </div>
         <div>
-          <label className="mb-1 block text-sm text-ink-muted">คอยน์ฟรีตอนสมัคร (0 = ไม่แจก)</label>
+          <label className="mb-1 block text-sm text-ink-muted">คอยน์แจกตอนสมัคร (0 = ไม่แจก)</label>
           <input type="number" name="signupBonus" step="0.01" min={0} required defaultValue={cents(defaults.signupBonusCents)} className="input" />
         </div>
         <div>

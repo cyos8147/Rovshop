@@ -445,7 +445,7 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
               />
               <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
                 <span className="truncate text-ink">{item.name}</span>
-                <span className="shrink-0 text-gold">{item.priceCents > 0 ? `${coins(item.priceCents)} คอยน์` : "ฟรี"}</span>
+                <span className="shrink-0 text-gold">{item.priceCents > 0 ? `${coins(item.priceCents)} คอยน์` : "0 คอยน์"}</span>
               </span>
             </button>
           );
@@ -764,7 +764,7 @@ export function PayStep({
       const file = new File([blob], fileName(), { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         try {
-          await navigator.share({ files: [file], title: design.info.code || "ป้ายสกิน RoV" });
+          await navigator.share({ files: [file], title: design.info.code || "ป้ายสกิน Rov" });
         } catch (e) {
           // Safari drops the "user tapped" permission while we waited for
           // the payment — the banner is paid now, so a second tap works.
@@ -804,20 +804,20 @@ export function PayStep({
             {picked.map((item) => (
               <div key={item.id} className="flex justify-between">
                 <span className="text-ink-muted">{item.name}</span>
-                <span className="text-ink">{item.priceCents > 0 ? coins(item.priceCents) : "ฟรี"}</span>
+                <span className="text-ink">{coins(item.priceCents)}</span>
               </div>
             ))}
           </div>
 
           <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={noWatermark} onChange={(e) => setNoWatermark(e.target.checked)} />
-            ไม่มีลายน้ำ OSCAR {onPlan ? "(ฟรี รายเดือน)" : `(+${coins(wallet.noWatermarkCents)} คอยน์)`}
+            ไม่มีลายน้ำ OSCAR {onPlan ? "(รวมในรายเดือน)" : `(+${coins(wallet.noWatermarkCents)} คอยน์)`}
           </label>
 
           <div className="flex items-baseline justify-between border-t border-border pt-3">
             <span className="text-ink-muted">รวมทั้งหมด</span>
             <span className="text-2xl font-bold text-gold">
-              {isAdmin ? "ฟรี (แอดมิน)" : onPlan && itemsCents === 0 ? "ฟรี (รายเดือน)" : isPaid ? "จ่ายแล้ว" : `${coins(costCents)} คอยน์`}
+              {isAdmin ? "0 คอยน์ (แอดมิน)" : onPlan && itemsCents === 0 ? "รวมในรายเดือน" : isPaid ? "จ่ายแล้ว" : `${coins(costCents)} คอยน์`}
             </span>
           </div>
 
@@ -885,7 +885,7 @@ function GuestPanel({ wallet, costCents }: { wallet: SorterWallet; costCents: nu
       </p>
       <p className="text-sm text-ink-muted">
         สมัครด้วยอีเมลเพื่อดาวน์โหลด
-        {wallet.signupBonusCents > 0 ? ` · รับฟรี ${coins(wallet.signupBonusCents)} คอยน์` : ""} · ป้ายที่ทำไว้ไม่หาย
+        {wallet.signupBonusCents > 0 ? ` · สมัครรับ ${coins(wallet.signupBonusCents)} คอยน์` : ""} · ป้ายที่ทำไว้ไม่หาย
       </p>
       <a href="/register?callbackUrl=%2Fsort" className="btn-primary block">
         สมัครสมาชิก

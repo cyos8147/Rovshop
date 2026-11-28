@@ -125,7 +125,8 @@ export const LAYOUT_LABELS = {
 } as const;
 export type LayoutKey = keyof typeof LAYOUT_LABELS;
 export type Placement = { dx: number; dy: number; scale: number };
-export type BannerBox = { key: LayoutKey; x: number; y: number; w: number; h: number };
+// x/y/w/h: where the part is now; ax/ay: the point it is moved and scaled from.
+export type BannerBox = { key: LayoutKey; x: number; y: number; w: number; h: number; ax: number; ay: number };
 export const NO_PLACEMENT: Placement = { dx: 0, dy: 0, scale: 1 };
 
 export const NO_ITEMS = { background: null, hero: null, frame: null };
@@ -423,7 +424,9 @@ function drawHeader(
     ctx.translate(-ax, -ay);
     const b = draw();
     ctx.restore();
-    if (b) boxes.push({ key, x: ax + p.dx + (b.x - ax) * p.scale, y: ay + p.dy + (b.y - ay) * p.scale, w: b.w * p.scale, h: b.h * p.scale });
+    if (b) {
+      boxes.push({ key, ax, ay, x: ax + p.dx + (b.x - ax) * p.scale, y: ay + p.dy + (b.y - ay) * p.scale, w: b.w * p.scale, h: b.h * p.scale });
+    }
   };
   const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number): Rect => {
     const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight);

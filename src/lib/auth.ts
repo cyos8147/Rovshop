@@ -32,6 +32,7 @@ export const authOptions: NextAuthOptions = {
 
         const valid = await bcrypt.compare(password, user.passwordHash);
         if (!valid) return null;
+        if (user.suspended) throw new Error("บัญชีนี้ถูกระงับ กรุณาติดต่อแอดมิน");
 
         return {
           id: user.id,

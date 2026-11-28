@@ -268,6 +268,7 @@ export function BackgroundStep({
   const chooserRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const shopBackground = design.items?.background ?? null;
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
@@ -281,7 +282,13 @@ export function BackgroundStep({
           </p>
         </div>
 
-        {design.background ? (
+        {shopBackground ? (
+          <div className="space-y-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={shopBackground.imageUrl} alt="พื้นหลังที่เลือก" className="aspect-[1080/600] w-full rounded-xl border border-border object-cover" />
+            <p className="text-xs text-ink-muted">ใช้พื้นหลังจากร้าน: {shopBackground.name}</p>
+          </div>
+        ) : design.background ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={design.background} alt="พื้นหลังที่เลือก" className="w-full rounded-xl border border-border" />
         ) : (
@@ -292,13 +299,13 @@ export function BackgroundStep({
 
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => chooserRef.current?.click()} className="btn-primary">
-            {design.background ? "เปลี่ยนรูป" : "อัปโหลดรูปพื้นหลัง"}
+            {shopBackground ? "ใช้รูปของฉันแทน" : design.background ? "เปลี่ยนรูป" : "อัปโหลดรูปพื้นหลัง"}
           </button>
           <button
             type="button"
-            disabled={!design.background}
+            disabled={!design.background && !shopBackground}
             onClick={() => {
-              setDesign((d) => ({ ...d, background: null }));
+              setDesign((d) => ({ ...d, background: null, items: { ...(d.items ?? NO_ITEMS), background: null } }));
               void removeUserImage(BACKGROUND_KEY);
               setNotice(null);
             }}
@@ -382,12 +389,20 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
   const categories = [...new Set(ofKind.map((i) => i.category).filter(Boolean))].sort();
   const shown = category ? ofKind.filter((i) => i.category === category) : ofKind;
   const items = design.items ?? NO_ITEMS;
-  const toggle = (item: ShopPick) =>
+  const toggle = (item: ShopPick) => {
+    const slot = SLOT[item.kind];
+    const turningOn = (design.items ?? NO_ITEMS)[slot]?.id !== item.id;
+    // Only one background at a time: a background from the shop replaces the visitor's own picture.
+    if (slot === "background" && turningOn) void removeUserImage(BACKGROUND_KEY);
     setDesign((d) => {
       const current = d.items ?? NO_ITEMS;
-      const slot = SLOT[item.kind];
-      return { ...d, items: { ...current, [slot]: current[slot]?.id === item.id ? null : item } };
+      return {
+        ...d,
+        ...(slot === "background" && turningOn ? { background: null } : {}),
+        items: { ...current, [slot]: turningOn ? item : null },
+      };
     });
+  };
 
   return (
     <div className="card space-y-3 p-4">

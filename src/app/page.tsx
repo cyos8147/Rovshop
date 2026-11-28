@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/settings";
 import { formatCoins } from "@/lib/coins";
 import { LogoMark } from "@/components/Logo";
 import { BrandBackdrop } from "@/components/BrandBackdrop";
+import { BANNER_KEEP_DAYS } from "@/lib/retention";
 
 const STEPS = [
   {
@@ -225,7 +226,7 @@ export default async function HomePage() {
               was: settings.noWatermarkFullCents > settings.noWatermarkCents ? c(settings.noWatermarkFullCents) : null,
               label: "ไม่มีลายน้ำ OSCAR (แสดงราคาก่อนชำระทุกครั้ง)",
             },
-            { price: "ไม่คิดซ้ำ", label: "ดาวน์โหลดซ้ำป้ายเดิม" },
+            { price: "ไม่คิดซ้ำ", label: `ดาวน์โหลดซ้ำป้ายเดิมที่ประวัติการซื้อ (เก็บไว้ ${BANNER_KEEP_DAYS} วัน)` },
             ...(settings.planPrice > 0
               ? [
                   {

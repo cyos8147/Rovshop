@@ -151,3 +151,10 @@ export async function signedPrivateUrl(path: string, downloadName?: string): Pro
     return null;
   }
 }
+
+// Deletes objects from the private bucket. Missing files are not an error.
+export async function removePrivateFiles(paths: string[]) {
+  if (paths.length === 0) return;
+  const { error } = await getSupabaseAdminClient().storage.from(slipBucket()).remove(paths);
+  if (error) throw new Error(`ลบไฟล์ไม่สำเร็จ (${error.message})`);
+}

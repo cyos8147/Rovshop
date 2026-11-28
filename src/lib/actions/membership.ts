@@ -13,6 +13,7 @@ import { verifySlip } from "@/lib/slip";
 import { savePrivateSlip, saveUploadedImage, validateImageFile, savePrivateBanner } from "@/lib/uploads";
 import { parsePromptPayId } from "@/lib/promptpay";
 import { after } from "next/server";
+import { purgeExpiredBannersQuietly } from "@/lib/banner-cleanup";
 import { downloadCostCents, formatCoins } from "@/lib/coins";
 import { maskEmail, notifyAdmins } from "@/lib/notify";
 
@@ -192,6 +193,7 @@ export async function saveBannerImageAction(downloadId: string, formData: FormDa
     const path = await savePrivateBanner(session.user.id, downloadId, Buffer.from(await file.arrayBuffer()), file.type);
     await prisma.download.update({ where: { id: downloadId }, data: { imagePath: path } });
     revalidatePath("/account/history");
+    after(purgeExpiredBannersQuietly);
     return { ok: true };
   } catch {
     return { ok: false };

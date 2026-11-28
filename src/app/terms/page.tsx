@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
 import { getSettings } from "@/lib/settings";
 import { formatCoins } from "@/lib/coins";
+import { BANNER_KEEP_DAYS } from "@/lib/retention";
 
 export const metadata: Metadata = { title: "เงื่อนไขการใช้บริการ" };
 
@@ -20,7 +21,7 @@ export default async function TermsPage() {
   return (
     <LegalPage
       title="เงื่อนไขการใช้บริการ"
-      updated="29 พฤศจิกายน 2569"
+      updated="28 พฤศจิกายน 2569"
       intro={
         <p>
           การสมัครสมาชิก เติมโทเคน หรือใช้บริการทำป้ายสกินของ OSCAR Gaming images ถือว่าคุณยอมรับเงื่อนไขนี้และนโยบายความเป็นส่วนตัว
@@ -31,6 +32,7 @@ export default async function TermsPage() {
           title: "บริการและราคา",
           items: [
             `ดูตัวอย่างป้ายได้ก่อนชำระเงิน ดาวน์โหลดคิด ${formatCoins(s.skinPriceCents)} โทเคนต่อสกิน ไม่มีลายน้ำเพิ่ม ${formatCoins(s.noWatermarkCents)} โทเคน และของจากร้านตามราคาที่แสดง ระบบแสดงยอดก่อนชำระทุกครั้ง`,
+            `ป้ายที่ซื้อแล้วดาวน์โหลดซ้ำได้ที่หน้าประวัติการซื้อภายใน ${BANNER_KEEP_DAYS} วันนับจากวันซื้อ จากนั้นระบบลบรูปอัตโนมัติ กรุณาบันทึกรูปเก็บไว้ในเครื่องของคุณเอง`,
             ...(s.planPrice > 0 ? [`รายเดือน ${s.planPrice} โทเคน ต่อ ${s.planDays} วัน ไม่ต่ออายุอัตโนมัติ`] : []),
             "เราปรับราคา บริการ หรือเนื้อหาบนเว็บไซต์ได้ทุกเมื่อ",
           ],

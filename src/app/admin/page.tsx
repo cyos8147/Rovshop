@@ -7,6 +7,8 @@ import { IncomeChart, type ChartRow } from "@/components/IncomeChart";
 import { ExpenseForm } from "@/components/ExpenseForm";
 import { ConfirmButton } from "@/components/MemberAdmin";
 import { deleteExpenseAction } from "@/lib/actions/expenses";
+import { after } from "next/server";
+import { purgeExpiredBannersQuietly } from "@/lib/banner-cleanup";
 
 export const metadata: Metadata = { title: "แดชบอร์ดแอดมิน" };
 
@@ -32,6 +34,7 @@ function Kpi({ label, value, children }: { label: string; value: string; childre
 }
 
 export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+  after(purgeExpiredBannersQuietly);
   const { range } = await searchParams;
   const [firstPay, firstExp] = await Promise.all([
     prisma.payment.findFirst({ where: { status: "APPROVED", reviewedAt: { not: null } }, orderBy: { reviewedAt: "asc" }, select: { reviewedAt: true } }),

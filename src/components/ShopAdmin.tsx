@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { addOscarFramesAction, addShopItemsAction, deleteShopItemAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
 import { SHOP_KINDS } from "@/lib/shop";
 
@@ -12,7 +12,7 @@ const FORM_KINDS = [{ key: "SET", label: "ชุด: พื้นหลัง + 
 const HINTS: Record<string, string> = {
   SET: "จากภาพสกินภาพเดียว: รูปฉากที่เอาตัวละครออกแล้ว + รูปตัวละครพื้นใส (PNG) ลูกค้าเลือกใส่แยกกันได้ ขอบใสรอบตัวละครจะถูกตัดออกให้เอง",
   BACKGROUND: "ภาพแนวนอน จะถูกครอปให้พอดีส่วนหัวป้าย (1080×600)",
-  HERO: "ไฟล์ PNG พื้นใส จะวางด้านขวาของส่วนหัวป้าย (ลูกค้าลากย้าย ย่อ ขยายได้) · ตัดตัวละครออกจากฉากบน iPad: เปิดรูปในแอปรูปภาพ แตะค้างที่ตัวละคร > แชร์ > บันทึกเป็นรูป แล้วเลือกรูปนั้นมาใส่",
+  HERO: "ไฟล์ PNG พื้นใส จะวางด้านขวาของส่วนหัวป้าย (ลูกค้าลากย้าย ย่อ ขยายได้) · ตัดตัวละครบน iPad: เปิดรูปในแอปรูปภาพ แตะค้างที่ตัวละคร > คัดลอก แล้วกด \"วางรูป\" ที่นี่",
   FRAME: "ไฟล์ PNG ขนาด 1080×600 ตรงกลางใส จะวางทับส่วนหัวป้าย",
 };
 
@@ -20,10 +20,27 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
   const [state, formAction, pending] = useActionState<ShopFormState, FormData>(addShopItemsAction, null);
   const [kind, setKind] = useState<string>("SET");
   const [preparing, setPreparing] = useState(false);
+  // Chosen or pasted pictures (kept here so a pasted picture can be sent too).
+  const [bgFiles, setBgFiles] = useState<File[]>([]);
+  const [heroFiles, setHeroFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  useEffect(() => {
+    if (state?.ok) {
+      setBgFiles([]);
+      setHeroFiles([]);
+      setFiles([]);
+    }
+  }, [state]);
   // Pictures are made smaller (and the character's empty edges cut off) before upload.
   const submit = async (formData: FormData) => {
     setPreparing(true);
     try {
+      if (kind === "SET") {
+        if (bgFiles[0]) formData.set("bgImage", bgFiles[0]);
+        if (heroFiles[0]) formData.set("heroImage", heroFiles[0]);
+      } else {
+        for (const file of files) formData.append("images", file);
+      }
       const prepared = await prepareForm(formData);
       startTransition(() => formAction(prepared));
     } finally {
@@ -74,17 +91,17 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         </datalist>
         {kind === "SET" ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm text-ink-muted">
-              รูปพื้นหลัง (ฉากที่ไม่มีตัวละคร)
-              <input name="bgImage" type="file" accept="image/png,image/jpeg,image/webp" className="mt-1 block text-sm" />
-            </label>
-            <label className="text-sm text-ink-muted">
-              รูปตัวละคร (PNG พื้นใส)
-              <input name="heroImage" type="file" accept="image/png,image/webp" className="mt-1 block text-sm" />
-            </label>
+            <PictureField label="รูปพื้นหลัง (ฉากที่ไม่มีตัวละคร)" files={bgFiles} setFiles={setBgFiles} pastedName="พื้นหลัง" />
+            <PictureField label="รูปตัวละคร (PNG พื้นใส)" files={heroFiles} setFiles={setHeroFiles} pastedName="ตัวละคร" />
           </div>
         ) : (
-          <input name="images" type="file" accept="image/png,image/jpeg,image/webp" multiple className="block text-sm text-ink-muted" />
+          <PictureField
+            label="รูป (หลายรูปได้)"
+            files={files}
+            setFiles={setFiles}
+            multiple
+            pastedName={SHOP_KINDS.find((k) => k.key === kind)?.label ?? "รูป"}
+          />
         )}
         {state ? <p className={`text-sm ${state.ok ? "text-emerald-300" : "text-rose-300"}`}>{state.message}</p> : null}
         <button type="submit" disabled={pending || preparing} className="btn-primary">
@@ -206,6 +223,117 @@ function ItemCard({ item }: { item: Item }) {
         </button>
         <span className="text-xs text-ink-muted">{note}</span>
       </div>
+    </div>
+  );
+}
+
+// --- Picture input: choose a file, or paste one (a character copied on the iPad) ---------
+
+function PictureField({
+  label,
+  files,
+  setFiles,
+  multiple = false,
+  pastedName,
+}: {
+  label: string;
+  files: File[];
+  setFiles: (files: File[]) => void;
+  multiple?: boolean;
+  pastedName: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState("");
+  const [previews, setPreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(f));
+    setPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
+  const add = (added: File[]) => {
+    if (added.length === 0) return;
+    setNote("");
+    setFiles(multiple ? [...files, ...added].slice(0, 10) : [added[0]]);
+  };
+  const named = (blob: Blob, n: number) => {
+    const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+    return new File([blob], `${pastedName} ${n}.${ext}`, { type: blob.type });
+  };
+  // The paste button: the browser asks to allow reading the clipboard (on the iPad a "Paste" bubble).
+  const pasteFromClipboard = async () => {
+    try {
+      if (!navigator.clipboard?.read) {
+        setNote("เบราว์เซอร์นี้วางรูปด้วยปุ่มไม่ได้ ให้แตะช่องนี้แล้วกดวาง (Ctrl+V)");
+        return;
+      }
+      const found: File[] = [];
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t === "image/png") ?? item.types.find((t) => t.startsWith("image/"));
+        if (type) found.push(named(await item.getType(type), files.length + found.length + 1));
+      }
+      if (found.length === 0) setNote("ในคลิปบอร์ดไม่มีรูป ให้คัดลอกรูปก่อน");
+      add(found);
+    } catch {
+      setNote("วางรูปไม่สำเร็จ ลองกดวางอีกครั้ง หรือเลือกไฟล์แทน");
+    }
+  };
+
+  return (
+    <div
+      tabIndex={0}
+      onPaste={(event) => {
+        const pasted = Array.from(event.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+        if (pasted.length === 0) return;
+        event.preventDefault();
+        add(pasted.map((f, i) => named(f, files.length + i + 1)));
+      }}
+      className="space-y-2 rounded-xl border border-dashed border-border p-3 text-sm text-ink-muted outline-none focus:border-gold"
+    >
+      <p>{label}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={pasteFromClipboard} className="btn-primary px-3 py-1.5 text-sm">
+          วางรูป
+        </button>
+        <button type="button" onClick={() => inputRef.current?.click()} className="btn-secondary px-3 py-1.5 text-sm">
+          เลือกไฟล์
+        </button>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        multiple={multiple}
+        className="hidden"
+        onChange={(event) => {
+          add(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
+      />
+      {previews.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {previews.map((url, i) => (
+            <div key={url} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={url}
+                alt=""
+                className="h-20 w-32 rounded-lg bg-[repeating-conic-gradient(#333_0_25%,#222_0_50%)] bg-[length:12px_12px] object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => setFiles(files.filter((_, k) => k !== i))}
+                className="absolute -right-1 -top-1 h-6 w-6 rounded-full bg-bg text-xs text-ink shadow"
+                aria-label="เอารูปออก"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs">คัดลอกรูปแล้วกด &quot;วางรูป&quot; (หรือแตะช่องนี้แล้วกด Ctrl+V) หรือเลือกไฟล์</p>
+      )}
+      {note ? <p className="text-xs text-rose-300">{note}</p> : null}
     </div>
   );
 }

@@ -164,45 +164,65 @@ export const BANNER_THEMES = {
     muted: "#aab3c2",
     tile: "#181b22",
   },
-  ink: {
-    label: "Ink",
-    bgTop: "#ffffff",
-    bgBottom: "#ececec",
-    accent: "#111111",
-    accent2: "#9a9a9a",
-    text: "#111111",
-    muted: "#555555",
-    tile: "#ffffff",
+  blackGold: {
+    label: "Black Gold",
+    bgTop: "#141414",
+    bgBottom: "#030303",
+    accent: "#e8b64a",
+    accent2: "#8a6d2b",
+    text: "#ffffff",
+    muted: "#a3a3a3",
+    tile: "#0d0d0d",
   },
-  ivory: {
-    label: "Ivory",
-    bgTop: "#fffdf6",
-    bgBottom: "#f1ead8",
-    accent: "#a8740a",
-    accent2: "#d4a73c",
-    text: "#16120a",
-    muted: "#6b6252",
-    tile: "#ffffff",
+  blackRed: {
+    label: "Black Red",
+    bgTop: "#141414",
+    bgBottom: "#030303",
+    accent: "#ff3b3b",
+    accent2: "#7a1010",
+    text: "#ffffff",
+    muted: "#a3a3a3",
+    tile: "#0d0d0d",
   },
-  sky: {
-    label: "Sky",
-    bgTop: "#f4f9ff",
-    bgBottom: "#dce9f8",
-    accent: "#1d4ed8",
-    accent2: "#38bdf8",
-    text: "#0b1220",
-    muted: "#4b5563",
-    tile: "#ffffff",
+  blackBlue: {
+    label: "Black Blue",
+    bgTop: "#141414",
+    bgBottom: "#030303",
+    accent: "#38bdf8",
+    accent2: "#1e40af",
+    text: "#ffffff",
+    muted: "#a3a3a3",
+    tile: "#0d0d0d",
   },
-  blush: {
-    label: "Blush",
-    bgTop: "#fff6f9",
-    bgBottom: "#f9e1ea",
-    accent: "#c2185b",
-    accent2: "#f472b6",
-    text: "#1a0f14",
-    muted: "#6b5560",
-    tile: "#ffffff",
+  blackPurple: {
+    label: "Black Purple",
+    bgTop: "#141414",
+    bgBottom: "#030303",
+    accent: "#b69bff",
+    accent2: "#5b21b6",
+    text: "#ffffff",
+    muted: "#a3a3a3",
+    tile: "#0d0d0d",
+  },
+  blackGreen: {
+    label: "Black Green",
+    bgTop: "#141414",
+    bgBottom: "#030303",
+    accent: "#4ade80",
+    accent2: "#166534",
+    text: "#ffffff",
+    muted: "#a3a3a3",
+    tile: "#0d0d0d",
+  },
+  blackPink: {
+    label: "Black Pink",
+    bgTop: "#141414",
+    bgBottom: "#030303",
+    accent: "#ff7ac8",
+    accent2: "#9d174d",
+    text: "#ffffff",
+    muted: "#a3a3a3",
+    tile: "#0d0d0d",
   },
   mono: {
     label: "Mono",
@@ -218,7 +238,12 @@ export const BANNER_THEMES = {
 
 export type BannerThemeKey = keyof typeof BANNER_THEMES;
 
-// A theme with dark text on a bright header (Ink, Ivory, Sky, Blush).
+// A theme with dark text on a bright header (none at the moment; kept for later).
+// Black-background themes (Black Gold ... Black Pink, and Mono).
+export function isBlackTheme(key: BannerThemeKey) {
+  return key.startsWith("black") || key === "mono";
+}
+
 export function isLightTheme(key: BannerThemeKey) {
   const hex = (BANNER_THEMES[key] ?? BANNER_THEMES.royal).bgBottom.slice(1);
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -471,7 +496,8 @@ function drawRuns(
   size: number,
   maxW: number,
   font: string,
-  weight = 700
+  weight = 700,
+  outline: string | null = null
 ) {
   let s = size;
   const measure = () => {
@@ -492,6 +518,12 @@ function drawRuns(
   let cx = x;
   for (const r of runs) {
     ctx.font = `${weight} ${Math.round(s * (r.scale ?? 1))}px ${font}`;
+    if (outline) {
+      ctx.lineWidth = Math.max(3, s * 0.07);
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = outline;
+      ctx.strokeText(r.text, cx, y);
+    }
     ctx.fillStyle = r.color;
     ctx.fillText(r.text, cx, y);
     cx += ctx.measureText(r.text).width;
@@ -697,7 +729,42 @@ function drawHeader(
           { text: num, color: theme.accent },
           { text: " บาท", color: theme.text, scale: 0.6 },
         ];
-    place("price", PAD, H - 171, () => runsBox(runs, PAD, H - 62, 104, 800));
+    place("price", PAD, H - 196, () => {
+      const size = 118;
+      const baseline = H - 58;
+      // Fit like drawRuns does, then measure the plate around the text.
+      let s = size;
+      const width = () =>
+        runs.reduce((w, r) => {
+          ctx.font = `800 ${Math.round(s * (r.scale ?? 1))}px ${font}`;
+          return w + ctx.measureText(r.text).width;
+        }, 0);
+      while (s > 22 && width() > innerW - 44) s -= 2;
+      const plate = { x: PAD - 22, y: baseline - s * 0.98 - 10, w: width() + 44, h: s * 1.2 + 20 };
+      ctx.save();
+      roundRect(ctx, plate.x, plate.y, plate.w, plate.h, 24);
+      const fill = ctx.createLinearGradient(0, plate.y, 0, plate.y + plate.h);
+      fill.addColorStop(0, "rgba(0,0,0,0.72)");
+      fill.addColorStop(1, "rgba(0,0,0,0.45)");
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.shadowColor = theme.accent;
+      ctx.shadowBlur = 26;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = theme.accent;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 0.18;
+      ctx.beginPath();
+      ctx.moveTo(plate.x + 24, plate.y + 6);
+      ctx.lineTo(plate.x + plate.w - 24, plate.y + 6);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+      drawRuns(ctx, runs, PAD, baseline, s, innerW, font, 800, "rgba(0,0,0,0.55)");
+      return plate;
+    });
   }
   if (info.detail.trim()) {
     place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));

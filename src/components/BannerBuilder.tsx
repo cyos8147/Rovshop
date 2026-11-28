@@ -350,10 +350,11 @@ export function BackgroundStep({
         </div>
 
         {shopBackground ? (
-          <div className="space-y-1">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={shopBackground.imageUrl} alt="พื้นหลังที่เลือก" className="aspect-[1080/600] w-full rounded-xl border border-border object-cover" />
-            <p className="text-xs text-ink-muted">ใช้พื้นหลังจากร้าน: {shopBackground.name}</p>
+          <div className="rounded-xl border border-gold/40 bg-gold/5 px-3 py-3 text-sm">
+            <p className="text-ink">
+              ใช้พื้นหลังจากร้าน: <span className="font-semibold">{shopBackground.name}</span>
+            </p>
+            <p className="mt-0.5 text-xs text-ink-muted">ดูได้ในภาพตัวอย่างป้าย</p>
           </div>
         ) : design.background ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -518,13 +519,26 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
               aria-pressed={on}
               className={`overflow-hidden rounded-xl border-2 text-left transition ${on ? "border-gold" : "border-transparent hover:border-border"}`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={item.imageUrl}
-                alt={item.name}
-                loading="lazy"
-                className={`aspect-[1080/600] w-full bg-bg-soft ${item.kind === "BACKGROUND" ? "object-cover" : "object-contain"}`}
-              />
+              <span className="relative block" onContextMenu={(event) => event.preventDefault()}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.imageUrl}
+                  alt={item.name}
+                  loading="lazy"
+                  draggable={false}
+                  style={{ WebkitTouchCallout: "none" }}
+                  className={`pointer-events-none aspect-[1080/600] w-full select-none bg-bg-soft ${item.kind === "BACKGROUND" ? "object-cover" : "object-contain"}`}
+                />
+                {/* Watermark: the clean picture is only on the paid banner. */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden"
+                >
+                  <span className="-rotate-[18deg] whitespace-nowrap text-[13px] font-bold tracking-[0.2em] text-white/45 [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">
+                    ตัวอย่าง · OSCAR · ตัวอย่าง
+                  </span>
+                </span>
+              </span>
               <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
                 <span className="truncate text-ink">{item.name}</span>
                 <span className="shrink-0 text-gold">{item.priceCents > 0 ? `${coins(item.priceCents)} คอยน์` : "0 คอยน์"}</span>

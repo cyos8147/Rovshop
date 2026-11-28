@@ -61,7 +61,7 @@ function nameForSavedSkin(saved: string, read: string, readUnsure: boolean, card
 
 // "… EVO IV", "… EVO", "… (2)": one level of a skin, never a fuller form of a reading.
 const VERSIONED = /\s+(EVO(\s+(I|II|III|IV|V))?|\(\d+\))(\s+\(\d+\))?$/i;
-const MAX_FILES = 12;
+const MAX_FILES = 30;
 
 type Row = {
   imageIndex: number;

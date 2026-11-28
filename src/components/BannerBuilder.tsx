@@ -73,13 +73,16 @@ export function BannerPreview({
   const [height, setHeight] = useState(0);
   const renderId = useRef(0);
   const drag = useRef<{ key: LayoutKey; x: number; y: number; base: Placement; box: BannerBox; frame: number } | null>(null);
+  // Fingers on the header, and a two-finger pinch that resizes one part.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ key: LayoutKey; dist: number; base: Placement; box: BannerBox; frame: number } | null>(null);
 
   // Re-render (debounced) whenever anything on the banner changes. A newer
   // render supersedes older ones still waiting on images. While dragging it
   // renders at once so the part follows the finger.
   useEffect(() => {
     const id = ++renderId.current;
-    const live = Boolean(drag.current);
+    const live = Boolean(drag.current || pinch.current);
     if (!live) setRendering(true);
     const timer = window.setTimeout(async () => {
       const canvas = canvasRef.current;
@@ -138,6 +141,40 @@ export function BannerPreview({
     const p = placementOf(key);
     setPlacement(key, { ...p, scale: Math.min(2.5, Math.max(0.4, Math.round(p.scale * factor * 100) / 100)) });
   };
+  // The placement that shows a part at `scale` with its centre where it was in `box`.
+  const scaledAround = (box: BannerBox, base: Placement, scale: number): Placement => {
+    const s = Math.min(2.5, Math.max(0.4, scale));
+    const cx = box.x + box.w / 2;
+    const cy = box.y + box.h / 2;
+    return {
+      scale: s,
+      dx: cx - box.ax - ((cx - box.ax - base.dx) / base.scale) * s,
+      dy: cy - box.ay - ((cy - box.ay - base.dy) / base.scale) * s,
+    };
+  };
+  const distance = () => {
+    const [a, b] = [...pointers.current.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  // Trackpad pinch on a computer (sent as ctrl + wheel): resizes the part under the pointer.
+  useEffect(() => {
+    const el = overlayRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * BANNER_WIDTH;
+      const y = ((event.clientY - rect.top) / rect.height) * BANNER_HEADER_HEIGHT;
+      const box = (selected && boxes.find((b) => b.key === selected)) || hit(x, y);
+      if (!box) return;
+      setSelected(box.key);
+      const base = placementOf(box.key);
+      setPlacement(box.key, scaledAround(box, base, base.scale * Math.exp(-event.deltaY * 0.01)));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  });
 
   const editable = Boolean(setDesign) && height > 0;
   const moved = Object.keys(design.layout ?? {}).length > 0;
@@ -160,7 +197,7 @@ export function BannerPreview({
               </button>
             </>
           ) : (
-            <span className="text-ink-muted">ลากตัวหนังสือหรือตัวละครบนป้ายเพื่อย้าย แตะแล้วกดย่อ/ขยายได้</span>
+            <span className="text-ink-muted">ลากตัวหนังสือหรือตัวละครบนป้ายเพื่อย้าย ใช้สองนิ้วถ่าง/หุบเพื่อขยาย/ย่อ</span>
           )}
           {moved ? (
             <button
@@ -186,13 +223,35 @@ export function BannerPreview({
             style={{ height: `${(BANNER_HEADER_HEIGHT / height) * 100}%` }}
             onPointerDown={(event) => {
               const { x, y } = pointAt(event);
+              pointers.current.set(event.pointerId, { x, y });
+              event.currentTarget.setPointerCapture(event.pointerId);
+              if (pointers.current.size === 2) {
+                // Second finger: pinch the part being dragged (or the selected one, or the one between the fingers).
+                const [a, b] = [...pointers.current.values()];
+                const key = drag.current?.key ?? selected ?? hit((a.x + b.x) / 2, (a.y + b.y) / 2)?.key;
+                const box = key ? boxes.find((bx) => bx.key === key) : undefined;
+                drag.current = null;
+                if (key && box) {
+                  setSelected(key);
+                  pinch.current = { key, dist: Math.max(1, distance()), base: placementOf(key), box, frame: 0 };
+                }
+                return;
+              }
+              if (pointers.current.size > 2) return;
               const box = hit(x, y);
               setSelected(box?.key ?? null);
               if (!box) return;
-              event.currentTarget.setPointerCapture(event.pointerId);
               drag.current = { key: box.key, x, y, base: placementOf(box.key), box, frame: 0 };
             }}
             onPointerMove={(event) => {
+              if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, pointAt(event));
+              const pz = pinch.current;
+              if (pz && pointers.current.size >= 2) {
+                const next = scaledAround(pz.box, pz.base, pz.base.scale * (distance() / pz.dist));
+                window.cancelAnimationFrame(pz.frame);
+                pz.frame = window.requestAnimationFrame(() => setPlacement(pz.key, next));
+                return;
+              }
               const d = drag.current;
               if (!d) return;
               const { x, y } = pointAt(event);
@@ -203,11 +262,15 @@ export function BannerPreview({
               window.cancelAnimationFrame(d.frame);
               d.frame = window.requestAnimationFrame(() => setPlacement(d.key, next));
             }}
-            onPointerUp={() => {
+            onPointerUp={(event) => {
+              pointers.current.delete(event.pointerId);
               drag.current = null;
+              if (pointers.current.size < 2) pinch.current = null;
             }}
-            onPointerCancel={() => {
+            onPointerCancel={(event) => {
+              pointers.current.delete(event.pointerId);
               drag.current = null;
+              pinch.current = null;
             }}
           >
             {boxes.map((b) => (

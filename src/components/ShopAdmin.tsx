@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { addOscarFramesAction, addShopItemsAction, deleteShopItemAction, updateShopItemsAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
-import { OSCAR_FRAMES, SHOP_KINDS } from "@/lib/shop";
+import { addOscarItemsAction, addShopItemsAction, deleteShopItemAction, updateShopItemsAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
+import { OSCAR_SETS, SHOP_KINDS } from "@/lib/shop";
 
 type Item = { id: string; kind: string; category: string; name: string; imageUrl: string; priceCents: number };
 // What the admin typed for an item, kept until it is saved.
@@ -148,7 +148,8 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         </button>
       </form>
 
-      <OscarFrames />
+      <OscarCollection kind="BACKGROUND" />
+      <OscarCollection kind="FRAME" />
 
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
@@ -215,26 +216,29 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
   );
 }
 
-// One tap adds OSCAR's own frame designs to the shop.
-function OscarFrames() {
+// One tap adds OSCAR's own designs (backgrounds made by code, frames) to the shop.
+function OscarCollection({ kind }: { kind: "FRAME" | "BACKGROUND" }) {
+  const set = OSCAR_SETS[kind];
   const [note, setNote] = useState("");
   const [busy, start] = useTransition();
   return (
     <div className="card space-y-3 p-5">
       <div>
-        <h2 className="font-semibold text-ink">กรอบ OSCAR สำเร็จรูป</h2>
+        <h2 className="font-semibold text-ink">{set.label} OSCAR สำเร็จรูป</h2>
         <p className="mt-1 text-xs text-ink-muted">
-          กรอบที่ออกแบบไว้ให้ร้านเรา {OSCAR_FRAMES.length} แบบ กดเพิ่มเข้าร้าน (เพิ่มเฉพาะแบบที่ยังไม่มี) แล้วไปตั้งราคาในแท็บกรอบรูป
+          {set.label}ที่ทำขึ้นใหม่ให้ร้านเรา {set.items.length} แบบ (ไม่ได้ใช้รูปของใคร) กดเพิ่มเข้าร้าน (เพิ่มเฉพาะแบบที่ยังไม่มี) แล้วไปตั้งราคาในแท็บ
+          {kind === "FRAME" ? "กรอบรูป" : "พื้นหลัง"}
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {OSCAR_FRAMES.map((f) => (
+        {set.items.map((f) => (
           <figure key={f.file} className="space-y-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`/frames/oscar-${f.file}.png`}
+              src={set.url(f.file)}
               alt=""
-              className="aspect-[1080/600] w-full rounded-lg bg-gradient-to-br from-[#2a1d4a] to-[#0c0a14] object-contain"
+              loading="lazy"
+              className={`aspect-[1080/600] w-full rounded-lg ${kind === "FRAME" ? "bg-gradient-to-br from-[#2a1d4a] to-[#0c0a14] object-contain" : "object-cover"}`}
             />
             <figcaption className="truncate text-[11px] text-ink-muted">{f.name.replace("OSCAR ", "")}</figcaption>
           </figure>
@@ -247,7 +251,7 @@ function OscarFrames() {
           className="btn-primary"
           onClick={() =>
             start(async () => {
-              const r = await addOscarFramesAction();
+              const r = await addOscarItemsAction(kind);
               setNote(r?.message ?? "");
             })
           }

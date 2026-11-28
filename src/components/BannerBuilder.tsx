@@ -15,6 +15,11 @@ import {
   type BannerWatermark,
   itemsOf,
   NO_ITEMS,
+  NO_PLACEMENT,
+  LAYOUT_LABELS,
+  type BannerBox,
+  type LayoutKey,
+  type Placement,
 } from "@/lib/banner";
 import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
@@ -50,22 +55,32 @@ export function BannerPreview({
   skins,
   watermark,
   preview,
+  setDesign,
 }: {
   design: BannerDesign;
   skins: BannerSkin[];
   watermark: BannerWatermark | null;
   preview: boolean;
+  // Given: the header's text and hero picture can be dragged and resized.
+  setDesign?: SetDesign;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const [rendering, setRendering] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [boxes, setBoxes] = useState<BannerBox[]>([]);
+  const [selected, setSelected] = useState<LayoutKey | null>(null);
+  const [height, setHeight] = useState(0);
   const renderId = useRef(0);
+  const drag = useRef<{ key: LayoutKey; x: number; y: number; base: Placement; box: BannerBox; frame: number } | null>(null);
 
   // Re-render (debounced) whenever anything on the banner changes. A newer
-  // render supersedes older ones still waiting on images.
+  // render supersedes older ones still waiting on images. While dragging it
+  // renders at once so the part follows the finger.
   useEffect(() => {
     const id = ++renderId.current;
-    setRendering(true);
+    const live = Boolean(drag.current);
+    if (!live) setRendering(true);
     const timer = window.setTimeout(async () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -73,7 +88,7 @@ export function BannerPreview({
         await document.fonts.ready;
         if (id !== renderId.current) return;
         const offscreen = document.createElement("canvas");
-        await renderBanner(offscreen, {
+        const found = await renderBanner(offscreen, {
           design,
           skins,
           // next/font registers Kanit under a generated family name; read it
@@ -86,19 +101,132 @@ export function BannerPreview({
         canvas.width = offscreen.width;
         canvas.height = offscreen.height;
         canvas.getContext("2d")?.drawImage(offscreen, 0, 0);
+        setBoxes(found);
+        setHeight(offscreen.height);
         setError(null);
       } catch {
         setError("สร้างภาพไม่สำเร็จ ลองใหม่อีกครั้ง");
       } finally {
         if (id === renderId.current) setRendering(false);
       }
-    }, 250);
+    }, live ? 0 : 250);
     return () => window.clearTimeout(timer);
   }, [design, skins, watermark, preview]);
 
+  const placementOf = (key: LayoutKey) => design.layout?.[key] ?? NO_PLACEMENT;
+  const setPlacement = (key: LayoutKey, next: Placement | null) =>
+    setDesign?.((d) => {
+      const layout = { ...(d.layout ?? {}) };
+      if (next) layout[key] = next;
+      else delete layout[key];
+      return { ...d, layout };
+    });
+  // Pointer position in banner pixels.
+  const pointAt = (event: React.PointerEvent) => {
+    const rect = overlayRef.current!.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * BANNER_WIDTH,
+      y: ((event.clientY - rect.top) / rect.height) * BANNER_HEADER_HEIGHT,
+    };
+  };
+  // Text is drawn over the hero picture, so it is picked first.
+  const hit = (x: number, y: number) =>
+    [...boxes]
+      .sort((a, b) => Number(a.key === "hero") - Number(b.key === "hero"))
+      .find((b) => x >= b.x - 10 && x <= b.x + b.w + 10 && y >= b.y - 10 && y <= b.y + b.h + 10);
+  const resize = (key: LayoutKey, factor: number) => {
+    const p = placementOf(key);
+    setPlacement(key, { ...p, scale: Math.min(2.5, Math.max(0.4, Math.round(p.scale * factor * 100) / 100)) });
+  };
+
+  const editable = Boolean(setDesign) && height > 0;
+  const moved = Object.keys(design.layout ?? {}).length > 0;
+
   return (
     <div className="card relative overflow-hidden p-2">
-      <canvas ref={canvasRef} className="block h-auto w-full rounded-lg" />
+      {editable ? (
+        <div className="flex min-h-9 flex-wrap items-center gap-2 px-1 pb-2 text-xs">
+          {selected ? (
+            <>
+              <span className="font-semibold text-ink">{LAYOUT_LABELS[selected]}</span>
+              <button type="button" onClick={() => resize(selected, 1 / 1.1)} className="btn-secondary px-3 py-1 text-xs">
+                ย่อ −
+              </button>
+              <button type="button" onClick={() => resize(selected, 1.1)} className="btn-secondary px-3 py-1 text-xs">
+                ขยาย +
+              </button>
+              <button type="button" onClick={() => setPlacement(selected, null)} className="btn-secondary px-3 py-1 text-xs">
+                ที่เดิม
+              </button>
+            </>
+          ) : (
+            <span className="text-ink-muted">ลากตัวหนังสือหรือรูปฮีโร่บนป้ายเพื่อย้าย แตะแล้วกดย่อ/ขยายได้</span>
+          )}
+          {moved ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDesign?.((d) => ({ ...d, layout: {} }));
+                setSelected(null);
+              }}
+              className="ml-auto text-ink-muted underline hover:text-gold"
+            >
+              คืนตำแหน่งทั้งหมด
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="relative">
+        <canvas ref={canvasRef} className="block h-auto w-full rounded-lg" />
+        {editable ? (
+          // Covers the header only, so the rest of the preview still scrolls on a phone.
+          <div
+            ref={overlayRef}
+            className="absolute left-0 right-0 top-0 touch-none overflow-hidden"
+            style={{ height: `${(BANNER_HEADER_HEIGHT / height) * 100}%` }}
+            onPointerDown={(event) => {
+              const { x, y } = pointAt(event);
+              const box = hit(x, y);
+              setSelected(box?.key ?? null);
+              if (!box) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { key: box.key, x, y, base: placementOf(box.key), box, frame: 0 };
+            }}
+            onPointerMove={(event) => {
+              const d = drag.current;
+              if (!d) return;
+              const { x, y } = pointAt(event);
+              // Keep at least part of it inside the header.
+              const left = Math.min(BANNER_WIDTH - 60, Math.max(60 - d.box.w, d.box.x + x - d.x));
+              const top = Math.min(BANNER_HEADER_HEIGHT - 40, Math.max(40 - d.box.h, d.box.y + y - d.y));
+              const next = { ...d.base, dx: d.base.dx + left - d.box.x, dy: d.base.dy + top - d.box.y };
+              window.cancelAnimationFrame(d.frame);
+              d.frame = window.requestAnimationFrame(() => setPlacement(d.key, next));
+            }}
+            onPointerUp={() => {
+              drag.current = null;
+            }}
+            onPointerCancel={() => {
+              drag.current = null;
+            }}
+          >
+            {boxes.map((b) => (
+              <span
+                key={b.key}
+                className={`pointer-events-none absolute rounded border ${
+                  selected === b.key ? "border-2 border-gold" : "border-dashed border-white/30"
+                }`}
+                style={{
+                  left: `${(b.x / BANNER_WIDTH) * 100}%`,
+                  top: `${(b.y / BANNER_HEADER_HEIGHT) * 100}%`,
+                  width: `${(b.w / BANNER_WIDTH) * 100}%`,
+                  height: `${(b.h / BANNER_HEADER_HEIGHT) * 100}%`,
+                }}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
       {rendering ? (
         <span className="absolute right-4 top-4 rounded-full bg-bg/80 px-3 py-1 text-xs text-ink-muted">
           กำลังสร้างภาพ...
@@ -142,7 +270,7 @@ export function BackgroundStep({
   const [notice, setNotice] = useState<string | null>(null);
 
   return (
-    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview />}>
+    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
       {shop.length > 0 ? <ShopPicker shop={shop} design={design} setDesign={setDesign} /> : null}
       <div className="card space-y-3 p-4">
         <div>
@@ -422,7 +550,7 @@ export function DetailsStep({
   const set = (patch: Partial<BannerInfo>) => setDesign((d) => ({ ...d, info: { ...d.info, ...patch } }));
 
   return (
-    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview />}>
+    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
       <p className="text-xs text-ink-muted">ข้ามช่องที่ไม่อยากแสดงได้ทุกช่อง ช่องที่ว่างจะไม่แสดงบนป้าย</p>
 
       <Section

@@ -20,6 +20,7 @@ export async function addShopItemsAction(_prev: ShopFormState, formData: FormDat
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   const price = priceCents(formData.get("price"));
   const files = formData.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
+  if (kind === "SET") return addSetAction(formData, category, name, price);
   if (!isShopKind(kind)) return { ok: false, message: "เลือกประเภทก่อน" };
   if (price === null) return { ok: false, message: "ราคาไม่ถูกต้อง" };
   if (files.length === 0) return { ok: false, message: "เลือกรูปก่อน" };
@@ -40,6 +41,33 @@ export async function addShopItemsAction(_prev: ShopFormState, formData: FormDat
   revalidatePath("/admin/shop");
   revalidatePath("/sort");
   return { ok: true, message: `เพิ่มแล้ว ${added} รูป` };
+}
+
+// One splash art split in two: the background (character removed) and the
+// character on a transparent background, sold separately under one category.
+async function addSetAction(formData: FormData, category: string, name: string, bgPrice: number | null): Promise<ShopFormState> {
+  const heroPrice = priceCents(formData.get("heroPrice"));
+  const bg = formData.get("bgImage");
+  const hero = formData.get("heroImage");
+  if (bgPrice === null || heroPrice === null) return { ok: false, message: "ราคาไม่ถูกต้อง" };
+  if (!(bg instanceof File) || bg.size === 0 || !(hero instanceof File) || hero.size === 0) {
+    return { ok: false, message: "เลือกทั้งรูปพื้นหลังและรูปตัวละคร" };
+  }
+  const title = name || category || "ชุด";
+  try {
+    const [bgUrl, heroUrl] = [await saveUploadedImage(bg), await saveUploadedImage(hero)];
+    await prisma.shopItem.createMany({
+      data: [
+        { kind: "BACKGROUND", category, name: title, imageUrl: bgUrl, priceCents: bgPrice },
+        { kind: "HERO", category, name: title, imageUrl: heroUrl, priceCents: heroPrice },
+      ],
+    });
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "อัปโหลดไม่สำเร็จ" };
+  }
+  revalidatePath("/admin/shop");
+  revalidatePath("/sort");
+  return { ok: true, message: "เพิ่มพื้นหลังและตัวละครแล้ว" };
 }
 
 export async function updateShopItemAction(id: string, data: { name: string; category: string; price: string }) {

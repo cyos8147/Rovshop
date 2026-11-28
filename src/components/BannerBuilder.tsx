@@ -160,7 +160,7 @@ export function BannerPreview({
               </button>
             </>
           ) : (
-            <span className="text-ink-muted">ลากตัวหนังสือหรือรูปฮีโร่บนป้ายเพื่อย้าย แตะแล้วกดย่อ/ขยายได้</span>
+            <span className="text-ink-muted">ลากตัวหนังสือหรือตัวละครบนป้ายเพื่อย้าย แตะแล้วกดย่อ/ขยายได้</span>
           )}
           {moved ? (
             <button
@@ -392,7 +392,7 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
   return (
     <div className="card space-y-3 p-4">
       <div>
-        <h2 className="font-semibold text-ink">ร้านพื้นหลัง รูปฮีโร่ และกรอบรูป</h2>
+        <h2 className="font-semibold text-ink">ร้านพื้นหลัง ตัวละคร และกรอบรูป</h2>
         <p className="mt-1 text-xs text-ink-muted">แตะเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ราคาจะรวมตอนดาวน์โหลด</p>
       </div>
       <div className="flex flex-wrap gap-2">

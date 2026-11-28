@@ -121,7 +121,7 @@ export const LAYOUT_LABELS = {
   stats: "อัตราชนะ/จำนวนเล่น",
   chips: "แรงค์และไอเทม",
   price: "ราคา",
-  hero: "รูปฮีโร่",
+  hero: "ตัวละคร",
 } as const;
 export type LayoutKey = keyof typeof LAYOUT_LABELS;
 export type Placement = { dx: number; dy: number; scale: number };

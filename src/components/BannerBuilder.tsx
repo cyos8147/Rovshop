@@ -14,7 +14,7 @@ import {
   type BannerThemeKey,
   type BannerWatermark,
   itemsOf,
-  isLightTheme,
+  isBlackTheme,
   DEFAULT_BG_DIM,
   NO_ITEMS,
   NO_PLACEMENT,
@@ -436,13 +436,13 @@ export function BackgroundStep({
         <h2 className="font-semibold text-ink">ธีมสี</h2>
         <p className="text-xs text-ink-muted">ใช้กับสีตัวหนังสือ ขอบ และพื้นหลังเมื่อไม่ได้ใส่รูป</p>
         {[
-          { label: "ตัวหนังสือสีขาว (พื้นเข้ม)", light: false },
-          { label: "ตัวหนังสือสีดำ (พื้นสว่าง)", light: true },
+          { label: "พื้นสีเข้ม", black: false },
+          { label: "พื้นดำ", black: true },
         ].map((group) => (
           <div key={group.label} className="space-y-1.5">
             <p className="text-xs text-ink-muted">{group.label}</p>
             <div className="grid grid-cols-4 gap-2">
-              {(Object.keys(BANNER_THEMES) as BannerThemeKey[]).filter((key) => isLightTheme(key) === group.light).map((key) => {
+              {(Object.keys(BANNER_THEMES) as BannerThemeKey[]).filter((key) => isBlackTheme(key) === group.black).map((key) => {
                 const t = BANNER_THEMES[key];
                 return (
                   <button

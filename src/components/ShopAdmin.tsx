@@ -226,7 +226,7 @@ function OscarCollection({ kind }: { kind: "FRAME" | "BACKGROUND" }) {
       <div>
         <h2 className="font-semibold text-ink">{set.label} OSCAR สำเร็จรูป</h2>
         <p className="mt-1 text-xs text-ink-muted">
-          {set.label}ที่ทำขึ้นใหม่ให้ร้านเรา {set.items.length} แบบ (ไม่ได้ใช้รูปของใคร) กดเพิ่มเข้าร้าน (เพิ่มเฉพาะแบบที่ยังไม่มี) แล้วไปตั้งราคาในแท็บ
+          {set.label}ที่ทำขึ้นใหม่ให้ร้านเรา {set.items.length} แบบ{kind === "BACKGROUND" ? " ธีมสนามรบเกม" : ""} (ไม่ได้ใช้รูปของใคร) กดเพิ่มเข้าร้าน (เพิ่มเฉพาะแบบที่ยังไม่มี) แล้วไปตั้งราคาในแท็บ
           {kind === "FRAME" ? "กรอบรูป" : "พื้นหลัง"}
         </p>
       </div>

@@ -1,5 +1,5 @@
 import type { ShopPick } from "@/lib/shop";
-import { DECORATION_KINDS, type DecorationPick } from "@/lib/decorations";
+import type { DecorationPick } from "@/lib/decorations";
 // Client-side banner renderer for the skin sorter. Everything is drawn on a
 // <canvas> in the visitor's browser, so generating a banner costs the server
 // nothing beyond serving the skin images.
@@ -292,7 +292,7 @@ export type BannerDesign = {
   bgDim?: number;
   // Glowing "aura" and metallic shine on the big text (default on).
   textAura?: boolean;
-  // In-game decorations (kill banners, buttons, ...) drawn under the skins, grouped by kind.
+  // Accessories (kill banners, buttons, ...) drawn on the header, each movable.
   decorations?: DecorationPick[];
 };
 
@@ -309,11 +309,14 @@ export const LAYOUT_LABELS = {
   detail: "รายละเอียดเพิ่มเติม",
 } as const;
 // Fixed parts, one "pic-<id>" per pasted picture and one "chr-<id>" per shop character.
-export type LayoutKey = keyof typeof LAYOUT_LABELS | `pic-${string}` | `chr-${string}`;
+export type LayoutKey = keyof typeof LAYOUT_LABELS | `pic-${string}` | `chr-${string}` | `deco-${string}`;
 
 export const MAX_SHOP_HEROES = 4;
 
 export function layoutLabel(key: LayoutKey, design?: BannerDesign) {
+  if (key.startsWith("deco-")) {
+    return design?.decorations?.find((d) => `deco-${d.id}` === key)?.name ?? "อุปกรณ์เสริม";
+  }
   if (key.startsWith("chr-")) {
     const heroes = design?.items?.heroes ?? [];
     const n = heroes.findIndex((h) => `chr-${h.id}` === key);
@@ -600,7 +603,8 @@ function drawHeader(
   bg: HTMLImageElement | null,
   font: string,
   heroImgs: { id: string; img: HTMLImageElement }[] = [],
-  stickers: { id: string; img: HTMLImageElement }[] = []
+  stickers: { id: string; img: HTMLImageElement }[] = [],
+  extras: { d: DecorationPick; img: HTMLImageElement }[] = []
 ) {
   const { info } = design;
   const theme = BANNER_THEMES[design.theme] ?? BANNER_THEMES.royal;
@@ -721,6 +725,58 @@ function drawHeader(
       return { x, y, w, h };
     });
   });
+
+  // Accessories (อุปกรณ์เสริม), each movable like the text. To start with, round
+  // ones (buttons, ...) sit in rows at the top right and kill banners stack in
+  // a column (or two or three, as many as fit best) below them, right of the text.
+  const left = 650;
+  const right = WIDTH - 24;
+  const small = extras.filter((x) => x.d.kind !== "KILL");
+  const kills = extras.filter((x) => x.d.kind === "KILL");
+  const icon = 84;
+  const perRow = Math.max(1, Math.floor((right - left + 10) / (icon + 10)));
+  small.forEach(({ d, img }, i) => {
+    const k = Math.min(icon / img.naturalWidth, icon / img.naturalHeight);
+    const w = img.naturalWidth * k;
+    const h = img.naturalHeight * k;
+    const x = left + (i % perRow) * (icon + 10) + (icon - w) / 2;
+    const y = 24 + Math.floor(i / perRow) * (icon + 10) + (icon - h) / 2;
+    place(`deco-${d.id}`, x, y, () => {
+      ctx.drawImage(img, x, y, w, h);
+      return { x, y, w, h };
+    });
+  });
+  const killTop = small.length ? 24 + Math.ceil(small.length / perRow) * (icon + 10) + 4 : 176;
+  if (kills.length) {
+    const room = Math.max(160, H - 36 - killTop);
+    const gap = 10;
+    // Width that fits every banner: with c columns, the tallest column decides.
+    let best = { cols: 1, w: 0 };
+    for (let cols = 1; cols <= 3; cols++) {
+      const colW = Math.min(320, (right - left - (cols - 1) * 12) / cols);
+      const per = Math.ceil(kills.length / cols);
+      let worst = 0;
+      for (let c = 0; c < cols; c++) {
+        const part = kills.slice(c * per, (c + 1) * per);
+        worst = Math.max(worst, part.reduce((sum, { img }) => sum + img.naturalHeight / img.naturalWidth, 0));
+      }
+      const w = Math.min(colW, (room - (per - 1) * gap) / Math.max(0.01, worst));
+      if (w > best.w) best = { cols, w };
+    }
+    const per = Math.ceil(kills.length / best.cols);
+    kills.forEach(({ d, img }, i) => {
+      const col = Math.floor(i / per);
+      const before = kills.slice(col * per, i).reduce((sum, k) => sum + (best.w * k.img.naturalHeight) / k.img.naturalWidth + gap, 0);
+      const w = best.w;
+      const h = (w * img.naturalHeight) / img.naturalWidth;
+      const x = left + col * (best.w + 12);
+      const y = killTop + before;
+      place(`deco-${d.id}`, x, y, () => {
+        ctx.drawImage(img, x, y, w, h);
+        return { x, y, w, h };
+      });
+    });
+  }
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -877,10 +933,8 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
 
   const headerH = BANNER_HEADER_HEIGHT;
   const gridH = rows * tileH;
-  const decoGroups = layoutDecorations(decorations, await decorationImages);
-  const decoH = decoGroups.reduce((sum, g) => sum + g.height, 0) + (decoGroups.length ? DECO_GAP : 0);
   const footerH = info.contact.trim() || info.note.trim() ? 130 : watermark ? 60 : 0;
-  const height = headerH + gridH + decoH + footerH;
+  const height = headerH + gridH + footerH;
 
   canvas.width = WIDTH;
   canvas.height = height;
@@ -899,7 +953,10 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const heroes = (await heroImages)
     .map((img, i) => ({ id: shopHeroes[i].id, img }))
     .filter((h): h is { id: string; img: HTMLImageElement } => Boolean(h.img));
-  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers);
+  const extras = (await decorationImages)
+    .map((img, i) => ({ d: decorations[i], img }))
+    .filter((x): x is { d: DecorationPick; img: HTMLImageElement } => Boolean(x.img));
+  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras);
   if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
 
   // Skin grid
@@ -957,7 +1014,6 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.textAlign = "left";
   });
 
-  drawDecorations(ctx, decoGroups, headerH + gridH + DECO_GAP, theme, font);
 
   if (skins.length === 0 && decorations.length === 0) {
     ctx.fillStyle = theme.muted;
@@ -969,7 +1025,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   }
 
   // Footer
-  let fy = headerH + gridH + decoH + 50;
+  let fy = headerH + gridH + 50;
   ctx.textBaseline = "alphabetic";
   if (info.contact.trim()) {
     ctx.font = `600 32px ${font}`;
@@ -1028,98 +1084,4 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.restore();
   }
   return boxes;
-}
-
-// --- Decorations: one section per kind under the skins ---------------------------------
-
-const DECO_GAP = 16; // space between the skins and the first section
-const DECO_HEAD = 64; // section title row
-const DECO_NAME = 54; // up to two name lines under each picture
-
-type DecoGroup = {
-  label: string;
-  items: { d: DecorationPick; img: HTMLImageElement | null }[];
-  cols: number;
-  picH: number;
-  height: number;
-};
-
-// Pictures keep their own shape: wide kill banners get 2-3 per row, round
-// buttons about 6. The middle shape of each kind decides the tile size.
-function layoutDecorations(decorations: DecorationPick[], images: (HTMLImageElement | null)[]): DecoGroup[] {
-  return DECORATION_KINDS.map((kind) => {
-    const items = decorations.map((d, i) => ({ d, img: images[i] })).filter((x) => x.d.kind === kind.key);
-    const shapes = items
-      .map((x) => (x.img ? x.img.naturalWidth / x.img.naturalHeight : null))
-      .filter((v): v is number => v !== null)
-      .sort((a, b) => a - b);
-    const aspect = Math.min(5, Math.max(0.5, shapes.length ? shapes[Math.floor(shapes.length / 2)] : kind.key === "KILL" ? 3 : 1));
-    const cols = Math.min(8, Math.max(2, Math.round(WIDTH / (175 * Math.max(1, aspect)))));
-    const picH = Math.round((WIDTH / cols - 24) / aspect);
-    const rows = Math.ceil(items.length / cols);
-    return { label: kind.label, items, cols, picH, height: DECO_HEAD + rows * (picH + DECO_NAME + 16) };
-  }).filter((g) => g.items.length > 0);
-}
-
-function drawDecorations(
-  ctx: CanvasRenderingContext2D,
-  groups: DecoGroup[],
-  top: number,
-  theme: (typeof BANNER_THEMES)[BannerThemeKey],
-  font: string
-) {
-  let y = top;
-  for (const group of groups) {
-    // Title: "ปุ่ม 12" with a thin line to the right edge.
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.font = `700 34px ${font}`;
-    ctx.fillStyle = theme.accent;
-    const title = group.label;
-    ctx.fillText(title, PAD, y + DECO_HEAD / 2);
-    let tx = PAD + ctx.measureText(title).width + 12;
-    ctx.font = `600 26px ${font}`;
-    ctx.fillStyle = theme.muted;
-    ctx.fillText(String(group.items.length), tx, y + DECO_HEAD / 2 + 2);
-    tx += ctx.measureText(String(group.items.length)).width + 18;
-    ctx.fillStyle = theme.accent;
-    ctx.globalAlpha = 0.35;
-    ctx.fillRect(tx, y + DECO_HEAD / 2, WIDTH - PAD - tx, 2);
-    ctx.globalAlpha = 1;
-    y += DECO_HEAD;
-
-    const tileH = group.picH + DECO_NAME + 16;
-    const nameSize = Math.max(15, Math.min(22, Math.round(WIDTH / group.cols / 8.5)));
-    group.items.forEach(({ d, img }, i) => {
-      const col = i % group.cols;
-      const row = Math.floor(i / group.cols);
-      const x = Math.round((col * WIDTH) / group.cols);
-      const w = Math.round(((col + 1) * WIDTH) / group.cols) - x;
-      const ty = y + row * tileH;
-      // Soft panel behind each picture.
-      ctx.fillStyle = "rgba(255,255,255,0.05)";
-      ctx.beginPath();
-      ctx.roundRect(x + 6, ty + 4, w - 12, tileH - 8, 14);
-      ctx.fill();
-      if (img) {
-        const boxW = w - 24;
-        const boxH = group.picH - 8;
-        const k = Math.min(boxW / img.naturalWidth, boxH / img.naturalHeight);
-        const dw = img.naturalWidth * k;
-        const dh = img.naturalHeight * k;
-        ctx.drawImage(img, x + (w - dw) / 2, ty + 10 + (boxH - dh) / 2, dw, dh);
-      }
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = `600 ${nameSize}px ${font}`;
-      ctx.fillStyle = theme.text;
-      const lines = wrapTwoLines(ctx, d.name, w - 18);
-      const lineH = Math.round(nameSize * 1.15);
-      const nameTop = ty + group.picH + 6 + (DECO_NAME - lines.length * lineH) / 2 + lineH / 2;
-      lines.forEach((line, li) => ctx.fillText(line, x + w / 2, nameTop + li * lineH));
-    });
-    y += Math.ceil(group.items.length / group.cols) * tileH;
-  }
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
 }

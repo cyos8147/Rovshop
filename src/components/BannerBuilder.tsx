@@ -132,11 +132,15 @@ export function BannerPreview({
       y: ((event.clientY - rect.top) / rect.height) * BANNER_HEADER_HEIGHT,
     };
   };
-  // Text is drawn over the hero picture, so it is picked first.
-  const hit = (x: number, y: number) =>
-    [...boxes]
-      .sort((a, b) => Number(a.key === "hero") - Number(b.key === "hero"))
-      .find((b) => x >= b.x - 10 && x <= b.x + b.w + 10 && y >= b.y - 10 && y <= b.y + b.h + 10);
+  // The part under the finger: one it is really inside beats one it is only near;
+  // text (drawn over the character) beats the character; then the smallest part.
+  const hit = (x: number, y: number) => {
+    const inside = (b: BannerBox, m: number) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
+    return boxes
+      .filter((b) => inside(b, 10))
+      .map((b) => ({ b, rank: [inside(b, 0) ? 0 : 1, b.key === "hero" ? 1 : 0, b.w * b.h] }))
+      .sort((p, q) => p.rank[0] - q.rank[0] || p.rank[1] - q.rank[1] || p.rank[2] - q.rank[2])[0]?.b;
+  };
   const resize = (key: LayoutKey, factor: number) => {
     const p = placementOf(key);
     setPlacement(key, { ...p, scale: Math.min(2.5, Math.max(0.4, Math.round(p.scale * factor * 100) / 100)) });
@@ -659,6 +663,9 @@ export function DetailsStep({
         <Check checked={info.priceOnly} onChange={(v) => set({ priceOnly: v })}>
           แสดงเฉพาะตัวเลข (ไม่มีคำว่า ราคา / บาท)
         </Check>
+      </Section>
+
+      <Section title="รายละเอียด" hint={info.installment || info.detail || "ยังไม่ใส่"}>
         <Field
           label="รายละเอียดการผ่อน"
           value={info.installment}

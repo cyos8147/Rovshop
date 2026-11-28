@@ -81,6 +81,8 @@ export function PricingForm({
     noWatermarkCents: number;
     signupBonusCents: number;
     minTopup: number;
+    maxTopup: number;
+    topupPresets: string;
     planPrice: number;
     planDays: number;
   };
@@ -90,7 +92,7 @@ export function PricingForm({
   return (
     <form action={formAction} className="card space-y-4 p-5">
       <div>
-        <h2 className="font-semibold text-ink">ราคาและการรับเงิน (โทเคน)</h2>
+        <h2 className="font-semibold text-ink">ราคาทั้งหมดและการรับเงิน</h2>
         <p className="mt-1 text-xs text-ink-muted">1 บาท = 1 โทเคน · เลือก/จัดเรียง/ดูตัวอย่างได้ก่อน จ่ายเฉพาะตอนดาวน์โหลด</p>
       </div>
       <Message state={state} />
@@ -120,6 +122,14 @@ export function PricingForm({
           <input type="number" name="minTopup" min={1} required defaultValue={defaults.minTopup} className="input" />
         </div>
         <div>
+          <label className="mb-1 block text-sm text-ink-muted">เติมสูงสุดต่อครั้ง (บาท)</label>
+          <input type="number" name="maxTopup" min={1} required defaultValue={defaults.maxTopup} className="input" />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm text-ink-muted">ปุ่มจำนวนเติมด่วน (บาท คั่นด้วย ,)</label>
+          <input name="topupPresets" defaultValue={defaults.topupPresets} placeholder="20,50,100,300" className="input" />
+        </div>
+        <div>
           <label className="mb-1 block text-sm text-ink-muted">ราคารายเดือน (โทเคน, 0 = ปิด)</label>
           <input type="number" name="planPrice" min={0} required defaultValue={defaults.planPrice} className="input" />
         </div>
@@ -128,6 +138,13 @@ export function PricingForm({
           <input type="number" name="planDays" min={1} required defaultValue={defaults.planDays} className="input" />
         </div>
       </div>
+      <p className="text-xs text-ink-muted">
+        ราคาพื้นหลัง ตัวละคร และกรอบ ตั้งที่{" "}
+        <a href="/admin/shop" className="text-gold hover:underline">
+          ร้านพื้นหลัง/กรอบ
+        </a>{" "}
+        (ตั้งทีละชิ้น หรือทั้งแท็บพร้อมกัน)
+      </p>
       <p className="text-xs text-ink-muted">
         ตรวจสลิปอัตโนมัติ (SlipOK):{" "}
         {slipAutoVerify ? (

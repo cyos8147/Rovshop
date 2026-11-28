@@ -34,6 +34,8 @@ export default async function AdminSettingsPage() {
             noWatermarkCents: settings.noWatermarkCents,
             signupBonusCents: settings.signupBonusCents,
             minTopup: settings.minTopup,
+            maxTopup: settings.maxTopup,
+            topupPresets: settings.topupPresets,
             planPrice: settings.planPrice,
             planDays: settings.planDays,
           }}

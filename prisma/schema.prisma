@@ -129,9 +129,13 @@ model Settings {
   promptpayId      String   @default("")
   promptpayName    String   @default("")
   skinPriceCents   Int      @default(30)
-  noWatermarkCents Int      @default(500)
+  noWatermarkCents Int      @default(2000)
   signupBonusCents Int      @default(0)
   minTopup         Int      @default(20)
+  // Largest top-up per slip (baht), and the quick amounts offered on the
+  // top-up page (comma-separated baht).
+  maxTopup         Int      @default(5000)
+  topupPresets     String   @default("20,50,100,300")
   // Monthly unlimited plan, paid with coins. planPrice 0 = plan not offered.
   planPrice        Int      @default(199)
   planDays         Int      @default(30)

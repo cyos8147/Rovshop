@@ -122,11 +122,19 @@ export default async function HomePage() {
         <HeroBackdrop images={mosaic.map((m) => m.imageUrl)} />
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-8 sm:pt-12 md:grid-cols-[1.2fr_0.8fr] md:pb-14">
           <div className="text-center md:text-left">
-            {/* "Gaming Images" is sized and spaced to the width of OSCAR above it. */}
+            {/* Not the header logo again: OSCAR with a gold echo (like the emblem's), and
+                "Gaming Images" on a slanted violet ribbon as wide as the name. */}
             <h1 className="inline-block font-brand uppercase leading-none">
-              <span className="block text-[4.2rem] font-extrabold tracking-[-0.02em] text-ink sm:text-[5.5rem] lg:text-[7.25rem]">Oscar</span>
-              <span className="mt-2 block whitespace-nowrap pl-[0.06em] text-[1.09rem] font-semibold tracking-[0.53em] text-violet-soft [margin-right:-0.53em] sm:mt-3 sm:text-[1.43rem] lg:text-[1.885rem]">
-                Gaming Images
+              <span className="relative block text-[4.2rem] font-extrabold tracking-[-0.02em] sm:text-[5.5rem] lg:text-[7.25rem]">
+                <span aria-hidden className="absolute left-[0.05em] top-[0.05em] text-gold">
+                  Oscar
+                </span>
+                <span className="hero-name relative">Oscar</span>
+              </span>
+              <span className="mt-4 flex -skew-x-12 justify-center rounded-md bg-violet py-1.5 shadow-[0_10px_24px_-12px_rgb(var(--violet)/0.9)] sm:mt-5 sm:py-2">
+                <span className="skew-x-12 whitespace-nowrap pl-[0.4em] font-names text-[0.95rem] font-bold tracking-[0.4em] text-on-accent sm:text-[1.2rem] lg:text-[1.5rem]">
+                  Gaming Images
+                </span>
               </span>
             </h1>
             <p className="mt-8 text-2xl font-bold leading-snug text-ink sm:text-3xl">ทำป้ายสกิน Rov เสร็จในไม่กี่นาที</p>

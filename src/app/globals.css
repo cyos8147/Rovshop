@@ -4,8 +4,8 @@
 
 /*
  * Two looks, picked with the toggle in the header (saved in the browser):
- *   light (default): white and lavender with the OSCAR violet
- *   dark:            the original black and gold, no violet
+ *   light (default): violet on white and lavender
+ *   dark:            violet on black
  * Values are "R G B" so Tailwind can add opacity (bg-violet/15).
  */
 :root,
@@ -34,24 +34,25 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: 11 11 19;
-  --bg-soft: 18 18 27;
-  --card: 23 23 34;
-  --border: 42 42 56;
-  --ink: 217 213 234;
-  --ink-muted: 151 145 178;
-  --gold: 232 182 74;
-  --gold-soft: 245 215 142;
-  --violet: 232 182 74;
-  --violet-soft: 232 182 74;
-  --on-accent: 11 11 19;
+  --bg: 11 10 20;
+  --bg-soft: 18 16 30;
+  --card: 24 21 38;
+  --border: 45 40 68;
+  --ink: 226 221 245;
+  --ink-muted: 156 148 188;
+  --gold: 123 82 255;
+  --gold-soft: 149 115 255;
+  --violet: 123 82 255;
+  --violet-soft: 170 146 255;
+  --on-accent: 255 255 255;
   --coin: 232 182 74;
   --rose-200: 254 205 211;
   --rose-300: 253 164 175;
   --emerald-300: 110 231 183;
-  --shadow-card: none;
-  --scroll-thumb: 42 42 64;
-  --page-glow: linear-gradient(transparent, transparent);
+  --shadow-card: inset 0 1px 0 rgba(170, 146, 255, 0.08), 0 16px 40px -24px rgba(0, 0, 0, 0.9);
+  --scroll-thumb: 52 46 80;
+  --page-glow: radial-gradient(64rem 30rem at 88% -8%, rgba(109, 77, 242, 0.22), transparent 62%),
+    radial-gradient(50rem 30rem at -10% 22%, rgba(109, 77, 242, 0.12), transparent 60%);
 }
 
 @layer base {
@@ -119,35 +120,28 @@
   .btn-secondary {
     @apply rounded-lg border border-violet/45 bg-violet/[0.06] px-4 py-2.5 text-center font-semibold text-ink transition hover:border-violet-soft hover:bg-violet/15 disabled:cursor-not-allowed disabled:opacity-60;
   }
-  /* The original look: plain outline that turns gold on hover. */
-  :root[data-theme="dark"] .btn-secondary {
-    @apply border-border bg-transparent hover:border-gold hover:bg-transparent;
-  }
   .btn-danger {
     @apply rounded-xl border border-rose-500/40 px-4 py-2.5 text-center font-semibold text-rose-300 transition hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-60;
   }
   .card {
     @apply rounded-2xl border border-border bg-card shadow-soft;
   }
-  /* Thin rule over the footer: violet fading out (light), plain line (dark). */
+  /* Thin violet rule over the footer. */
   .brand-rule {
     @apply pointer-events-none absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-violet/50 to-transparent;
   }
-  :root[data-theme="dark"] .brand-rule {
-    @apply bg-border bg-none;
-  }
-  /* Big brand words (OSCAR): deep violet in the light theme, gold in the dark one. */
+  /* Big brand words (OSCAR): deep violet on light, glowing pale violet on dark. */
   .brand-text {
     @apply bg-gradient-to-br from-[#2a0f6b] via-[#6d3df0] to-[#3b1594] bg-clip-text text-transparent;
   }
   :root[data-theme="dark"] .brand-text {
-    @apply from-[#fff7e0] via-[#f5d78e] to-[#c8922e];
+    @apply from-[#ffffff] via-[#cbb9ff] to-[#8b5cf6];
   }
   /* Accent fill for badges and the main call to action. */
   .accent-fill {
     @apply bg-gradient-to-r from-[#7b4dff] to-[#5a2fd9] text-white shadow-[0_10px_24px_-10px_rgba(109,61,240,0.8)];
   }
   :root[data-theme="dark"] .accent-fill {
-    @apply from-[#f6d98a] to-[#e8b64a] text-[#1a1206] shadow-[0_0_18px_rgba(232,182,74,0.4)];
+    @apply from-[#8b62ff] to-[#6236f0] shadow-[0_0_20px_rgba(123,82,255,0.45)];
   }
 }

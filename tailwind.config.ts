@@ -47,6 +47,26 @@ const config: Config = {
       boxShadow: {
         soft: "var(--shadow-card)",
       },
+      // Home hero: floating emblem, light sweeping across the disc, glow and
+      // the slowly scrolling columns of skin art behind it.
+      keyframes: {
+        float: { "0%,100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-3.5%)" } },
+        shine: { "0%,55%": { transform: "translateX(-160%) skewX(-20deg)" }, "85%,100%": { transform: "translateX(260%) skewX(-20deg)" } },
+        glow: { "0%,100%": { opacity: "0.55", transform: "scale(0.96)" }, "50%": { opacity: "0.9", transform: "scale(1.04)" } },
+        "scroll-up": { from: { transform: "translateY(0)" }, to: { transform: "translateY(-50%)" } },
+        "scroll-down": { from: { transform: "translateY(-50%)" }, to: { transform: "translateY(0)" } },
+        zap: { "0%": { transform: "scale(0.6)", opacity: "0.9" }, "100%": { transform: "scale(1.35)", opacity: "0" } },
+      },
+      animation: {
+        float: "float 6s ease-in-out infinite",
+        shine: "shine 5s ease-in-out infinite",
+        glow: "glow 4.5s ease-in-out infinite",
+        "spin-slow": "spin 14s linear infinite",
+        "spin-slower": "spin 22s linear infinite reverse",
+        "scroll-up": "scroll-up 60s linear infinite",
+        "scroll-down": "scroll-down 60s linear infinite",
+        zap: "zap 0.7s ease-out forwards",
+      },
     },
   },
   plugins: [],

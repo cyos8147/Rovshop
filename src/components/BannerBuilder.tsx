@@ -18,6 +18,7 @@ import {
   isBlackTheme,
   DEFAULT_BG_DIM,
   EFFECTS,
+  drawEffectPreview,
   type EffectKey,
   NO_ITEMS,
   MAX_SHOP_HEROES,
@@ -900,19 +901,14 @@ export function BackgroundStep({
 
 // --- Effects over the header (bubbles, sparkles, ...) ------------------------------------
 
-// A small preview of each effect for its button.
-const EFFECT_SWATCH: Record<EffectKey, string> = {
-  bubbles:
-    "radial-gradient(circle at 30% 40%, rgba(255,255,255,0.6) 0 3px, transparent 4px), radial-gradient(circle at 30% 45%, transparent 7px, rgba(160,220,255,0.8) 8px, transparent 9px), radial-gradient(circle at 72% 60%, transparent 10px, rgba(255,170,230,0.8) 11px, transparent 12px), #1d1640",
-  sparkles:
-    "radial-gradient(circle at 25% 35%, #fff 0 2px, transparent 3px), radial-gradient(circle at 70% 55%, #ffe9a8 0 3px, transparent 6px), radial-gradient(circle at 50% 80%, #fff 0 1.5px, transparent 2.5px), #1d1640",
-  bokeh:
-    "radial-gradient(circle at 30% 40%, rgba(232,182,74,0.55), transparent 30%), radial-gradient(circle at 70% 60%, rgba(124,92,255,0.6), transparent 35%), #1d1640",
-  sakura:
-    "radial-gradient(ellipse 5px 3px at 30% 40%, #ffc0d6 98%, transparent), radial-gradient(ellipse 5px 3px at 65% 65%, #ff9cc2 98%, transparent), radial-gradient(ellipse 4px 2px at 75% 30%, #ffd6e5 98%, transparent), #1d1640",
-  snow: "radial-gradient(circle at 20% 30%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 60% 50%, #fff 0 2px, transparent 3px), radial-gradient(circle at 80% 80%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 40% 75%, #fff 0 1px, transparent 2px), #1d1640",
-  rays: "linear-gradient(225deg, rgba(255,245,220,0.55), transparent 45%), linear-gradient(240deg, rgba(255,245,220,0.35), transparent 60%), #1d1640",
-};
+// The real effect drawn small over the banner's theme colours, for its button.
+function EffectPreview({ effect, theme }: { effect: EffectKey; theme: BannerDesign["theme"] }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (ref.current) drawEffectPreview(ref.current, effect, theme);
+  }, [effect, theme]);
+  return <canvas ref={ref} width={216} height={120} className="block h-12 w-full rounded-lg" aria-hidden />;
+}
 
 function EffectsCard({ design, setDesign }: { design: BannerDesign; setDesign: SetDesign }) {
   const on = new Set(design.effects ?? []);
@@ -937,7 +933,8 @@ function EffectsCard({ design, setDesign }: { design: BannerDesign; setDesign: S
             aria-pressed={on.has(key)}
             className={`rounded-xl border-2 p-1 text-xs transition ${on.has(key) ? "border-violet" : "border-transparent hover:border-border"}`}
           >
-            <span className="relative block h-10 rounded-lg" style={{ background: EFFECT_SWATCH[key] }}>
+            <span className="relative block">
+              <EffectPreview effect={key} theme={design.theme} />
               {on.has(key) ? (
                 <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-violet text-on-accent">
                   <CheckIcon className="h-3 w-3" strokeWidth={3} aria-hidden />

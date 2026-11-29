@@ -10,11 +10,14 @@ import {
   BANNER_THEMES,
   DEFAULT_DESIGN,
   EMPTY_INFO,
+  FEATURED_FRAMES,
+  MAX_FEATURED,
   type BannerDesign,
   type BannerSkin,
   type BannerWatermark,
+  type FeaturedFrame,
 } from "@/lib/banner";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Star, X } from "lucide-react";
 
 
 export type SorterHero = {
@@ -48,6 +51,8 @@ type Saved = {
   bgDim?: number;
   auraLevel?: number;
   decorations?: string[];
+  featured?: string[];
+  featuredFrame?: string;
 };
 
 function readSaved(): Partial<Saved> | null {
@@ -103,6 +108,8 @@ export function SkinSorter({
   const [selected, setSelected] = useState<string[]>([]);
   // Decorations picked, in the order they were tapped.
   const [decoSelected, setDecoSelected] = useState<string[]>([]);
+  // Skins shown big in the showcase row (ids, in the order picked).
+  const [featured, setFeatured] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>("hero");
   const [pickView, setPickView] = useState<PickView>("pick");
   const [design, setDesign] = useState<BannerDesign>(DEFAULT_DESIGN);
@@ -118,6 +125,7 @@ export function SkinSorter({
     if (saved) {
       if (Array.isArray(saved.selected)) setSelected(saved.selected.filter((id) => typeof id === "string"));
       if (Array.isArray(saved.decorations)) setDecoSelected(saved.decorations.filter((id) => typeof id === "string"));
+      if (Array.isArray(saved.featured)) setFeatured(saved.featured.filter((id) => typeof id === "string").slice(0, MAX_FEATURED));
       // (an older "by rarity" choice becomes "by hero name")
       if (saved.sortMode === "manual") setSortMode("manual");
       setDesign((d) => ({
@@ -127,6 +135,8 @@ export function SkinSorter({
         skinsPerRow: typeof saved.skinsPerRow === "number" ? saved.skinsPerRow : d.skinsPerRow,
         bgDim: typeof saved.bgDim === "number" ? saved.bgDim : d.bgDim,
         auraLevel: typeof saved.auraLevel === "number" ? saved.auraLevel : d.auraLevel,
+        featuredFrame:
+          saved.featuredFrame && saved.featuredFrame in FEATURED_FRAMES ? (saved.featuredFrame as FeaturedFrame) : d.featuredFrame,
         // keep only fields the current form knows (older versions had others)
         info: saved.info
           ? { ...EMPTY_INFO, ...Object.fromEntries(Object.entries(saved.info).filter(([k]) => k in EMPTY_INFO)) }
@@ -150,13 +160,15 @@ export function SkinSorter({
         bgDim: design.bgDim,
         auraLevel: design.auraLevel,
         decorations: decoSelected,
+        featured,
+        featuredFrame: design.featuredFrame,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, decoSelected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel]);
+  }, [loaded, selected, decoSelected, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame]);
 
   // Picked decorations (ones an admin has since deleted are dropped) go onto
   // the design every later step draws from.
@@ -164,7 +176,10 @@ export function SkinSorter({
     const byId = new Map(decorations.map((d) => [d.id, d]));
     return decoSelected.map((id) => byId.get(id)).filter((d): d is DecorationPick => Boolean(d));
   }, [decorations, decoSelected]);
-  const bannerDesign = useMemo(() => ({ ...design, decorations: pickedDecorations }), [design, pickedDecorations]);
+  const bannerDesign = useMemo(
+    () => ({ ...design, decorations: pickedDecorations, featured: featured.filter((id) => selected.includes(id)) }),
+    [design, pickedDecorations, featured, selected]
+  );
   const toggleDecoration = useCallback((id: string) => {
     setDecoSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].slice(0, MAX_DECORATIONS)));
   }, []);
@@ -360,12 +375,26 @@ export function SkinSorter({
           watermark={watermark}
           shop={shop}
           extras={
+            <>
+            <FeaturedPicker
+              skins={ordered}
+              featured={bannerDesign.featured ?? []}
+              frame={design.featuredFrame ?? "gold"}
+              onToggle={(id) =>
+                setFeatured((prev) =>
+                  prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.filter((x) => selected.includes(x)), id].slice(0, MAX_FEATURED)
+                )
+              }
+              onClear={() => setFeatured([])}
+              onFrame={(f) => setDesign((d) => ({ ...d, featuredFrame: f }))}
+            />
             <DecorationPicker
               items={decorations}
               selected={decoSelected}
               onToggle={toggleDecoration}
               onClear={(ids) => setDecoSelected((prev) => prev.filter((id) => !ids.includes(id)))}
             />
+            </>
           }
         />
       ) : null}
@@ -559,6 +588,142 @@ function NamePicker({
 
 // "อุปกรณ์เสริม" at the top of step 2: decorations by kind (tabs), each a picture with its name;
 // tap to add or remove. The pictures scroll inside the card so the background controls stay close.
+// Showcase of the priciest skins (ไฮไลท์ตัวแพง): pick up to MAX_FEATURED of the chosen
+// skins to show big, in a framed row under the banner header, and the frame style.
+function FeaturedPicker({
+  skins,
+  featured,
+  frame,
+  onToggle,
+  onClear,
+  onFrame,
+}: {
+  skins: { id: string; name: string; heroName: string; imageUrl: string | null }[];
+  featured: string[];
+  frame: FeaturedFrame;
+  onToggle: (id: string) => void;
+  onClear: () => void;
+  onFrame: (f: FeaturedFrame) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const byId = new Map(skins.map((s) => [s.id, s]));
+  const q = query.trim().toLowerCase();
+  const matches = skins.filter((s) => !q || s.name.toLowerCase().includes(q) || s.heroName.toLowerCase().includes(q));
+  const shown = showAll || q ? matches.slice(0, 60) : matches.slice(0, 12);
+  const full = featured.length >= MAX_FEATURED;
+  if (skins.length === 0) return null;
+  return (
+    <div className="card space-y-3 p-4">
+      <div>
+        <h2 className="flex items-center gap-2 font-semibold text-ink">
+          <Star className="h-4 w-4 text-gold-ink" strokeWidth={2} aria-hidden />
+          ไฮไลท์สกินตัวแพง
+          <span className="text-sm font-normal text-ink-muted">
+            · เลือกแล้ว {featured.length}/{MAX_FEATURED}
+          </span>
+        </h2>
+        <p className="mt-1 text-xs text-ink-muted">
+          สกินที่เลือกจะขึ้นเป็นการ์ดใหญ่มีกรอบสวยๆ เรียงแถวใต้ส่วนหัวป้าย (ยังอยู่ในตารางสกินด้วย) ไม่คิดเงินเพิ่ม
+        </p>
+      </div>
+
+      {/* Frame style */}
+      <div className="grid grid-cols-3 gap-2">
+        {(Object.keys(FEATURED_FRAMES) as FeaturedFrame[]).map((key) => {
+          const f = FEATURED_FRAMES[key];
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onFrame(key)}
+              aria-pressed={frame === key}
+              className={`rounded-xl border-2 p-1 text-xs transition ${frame === key ? "border-violet" : "border-transparent hover:border-border"}`}
+            >
+              <span
+                className="block h-8 rounded-lg p-[3px]"
+                style={{ background: `linear-gradient(135deg, ${f.stops.join(", ")})`, boxShadow: `0 0 10px ${f.glow}` }}
+              >
+                <span className="block h-full rounded-md bg-[#0b0b13]" />
+              </span>
+              <span className="mt-1 block text-ink-muted">{f.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Chosen, in order */}
+      {featured.length ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {featured.map((id, i) => {
+            const s = byId.get(id);
+            if (!s) return null;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onToggle(id)}
+                title={`เอา ${s.name} ออก`}
+                className="relative h-16 w-12 overflow-hidden rounded-lg border-2 border-gold"
+              >
+                {s.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.imageUrl} alt={s.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="flex h-full items-center justify-center bg-bg-soft text-[10px] text-ink-muted">{s.name}</span>
+                )}
+                <span className="absolute left-0.5 top-0.5 rounded bg-bg/85 px-1 text-[10px] font-bold text-ink">{i + 1}</span>
+                <span className="absolute right-0.5 top-0.5 rounded-full bg-bg/85 p-0.5 text-rose-300">
+                  <X className="h-2.5 w-2.5" strokeWidth={3} aria-hidden />
+                </span>
+              </button>
+            );
+          })}
+          <button type="button" onClick={onClear} className="text-xs text-ink-muted underline hover:text-ink">
+            ล้างทั้งหมด
+          </button>
+        </div>
+      ) : null}
+
+      {/* Pick from the chosen skins */}
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`ค้นหาสกินที่เลือกไว้ (${skins.length})`} className="input" />
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-4">
+        {shown.map((s) => {
+          const on = featured.includes(s.id);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => onToggle(s.id)}
+              disabled={!on && full}
+              aria-pressed={on}
+              className={`relative overflow-hidden rounded-lg border-2 text-left transition disabled:opacity-40 ${on ? "border-gold" : "border-transparent hover:border-border"}`}
+            >
+              {s.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={s.imageUrl} alt={s.name} loading="lazy" className="aspect-[5/7] w-full object-cover" />
+              ) : (
+                <span className="flex aspect-[5/7] items-center justify-center bg-bg-soft p-1 text-center text-[10px] text-ink-muted">{s.name}</span>
+              )}
+              {on ? (
+                <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-on-gold">
+                  <Star className="h-3 w-3" strokeWidth={3} fill="currentColor" aria-hidden />
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      {!q && !showAll && matches.length > 12 ? (
+        <button type="button" onClick={() => setShowAll(true)} className="btn-secondary w-full py-2 text-sm">
+          แสดงเพิ่ม (ทั้งหมด {matches.length} สกิน ค้นหาชื่อได้)
+        </button>
+      ) : null}
+      {full ? <p className="text-xs text-ink-muted">ครบ {MAX_FEATURED} ตัวแล้ว แตะตัวที่เลือกเพื่อเอาออกก่อน</p> : null}
+    </div>
+  );
+}
+
 function DecorationPicker({
   items,
   selected,

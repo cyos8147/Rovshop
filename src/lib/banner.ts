@@ -1215,7 +1215,9 @@ function drawHeader(
   let right = WIDTH - 24;
   const small = extras.filter((x) => x.d.kind !== "KILL");
   const kills = extras.filter((x) => x.d.kind === "KILL");
-  const icon = 84;
+  // Button pictures are 320px squares with the round badge 70% wide (all the same),
+  // so a 108px box shows every badge about 76px across.
+  const icon = 108;
   const perRow = Math.max(1, Math.floor((right - left + 10) / (icon + 10)));
   small.forEach(({ d, img }, i) => {
     const k = Math.min(icon / img.naturalWidth, icon / img.naturalHeight);
@@ -1680,8 +1682,8 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
 
   // Small accessories: one row in the top-right corner.
   if (smalls.length) {
-    const size = 76;
-    const gap = 8;
+    const size = 100;
+    const gap = 4;
     const perRow = Math.max(1, Math.floor((W - 20 - colRight + gap) / (size + gap)));
     smalls.forEach((b, i) => {
       const row = Math.floor(i / perRow);
@@ -1703,8 +1705,8 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       if (left < W * 0.4) textRight = Math.max(textRight, left + b.w * p.scale);
     }
     const x0 = Math.min(W * 0.58, Math.max(W * 0.4, textRight + 28));
-    const perRow = Math.max(1, Math.floor((W - 20 - colRight + 8) / 84));
-    const y0 = smalls.length ? 20 + Math.ceil(smalls.length / perRow) * 84 + 8 : 24;
+    const perRow = Math.max(1, Math.floor((W - 20 - colRight + 4) / 104));
+    const y0 = smalls.length ? 20 + Math.ceil(smalls.length / perRow) * 104 + 4 : 24;
     const region = { x: x0, y: y0, w: W - 20 - x0, h: H - 20 - y0 };
     const s = Math.min(1, region.w / featuredBox.w, region.h / featuredBox.h);
     put(featuredBox, region.x + region.w - featuredBox.w * s, region.y + region.h - featuredBox.h * s, s);

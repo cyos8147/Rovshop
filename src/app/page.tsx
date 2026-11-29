@@ -53,15 +53,6 @@ function StepArrow() {
   );
 }
 
-// Small four-point star used around the emblem.
-function Sparkle({ className }: { className: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={`absolute text-violet-soft ${className}`} aria-hidden>
-      <path d="M12 0c.8 6.6 4.8 10.8 12 12-7.2 1.2-11.2 5.4-12 12-.8-6.6-4.8-10.8-12-12C7.2 10.8 11.2 6.6 12 0z" fill="currentColor" />
-    </svg>
-  );
-}
-
 const icon = (d: string) => (
   <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d={d} />
@@ -124,55 +115,44 @@ export default async function HomePage() {
     <div>
       {recent.length > 0 ? <RecentBanners rows={recent} /> : null}
 
-      {/* Hero: name and call to action on the left, the emblem on the right */}
+      {/* Hero: name and call to action on the left, the emblem on a violet disc on the right */}
       <section className="relative overflow-hidden">
-        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-8 sm:pt-12 md:grid-cols-[1.15fr_0.85fr] md:pb-14">
+        <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-8 sm:pt-12 md:grid-cols-[1.2fr_0.8fr] md:pb-14">
           <div className="text-center md:text-left">
-            <h1 className="font-brand uppercase leading-none">
-              <span className="brand-text block text-[3.6rem] font-black tracking-[0.04em] sm:text-7xl lg:text-[6.5rem]">Oscar</span>
-              <span className="mt-3 block pl-[0.6em] text-sm font-bold tracking-[0.6em] text-ink sm:text-lg md:pl-0 lg:text-2xl">
+            {/* "Gaming Images" is sized and spaced to the width of OSCAR above it. */}
+            <h1 className="inline-block font-brand uppercase leading-none">
+              <span className="block text-[4.2rem] font-extrabold tracking-[-0.02em] text-ink sm:text-[5.5rem] lg:text-[7.25rem]">Oscar</span>
+              <span className="mt-2 block whitespace-nowrap pl-[0.06em] text-[1.09rem] font-semibold tracking-[0.53em] text-violet-soft [margin-right:-0.53em] sm:mt-3 sm:text-[1.43rem] lg:text-[1.885rem]">
                 Gaming Images
               </span>
             </h1>
-            <p className="mt-7 text-2xl font-bold leading-snug text-ink sm:text-3xl">
-              ทำป้ายสกิน <span className="text-violet-soft">Rov</span> เสร็จในไม่กี่นาที
-            </p>
+            <p className="mt-8 text-2xl font-bold leading-snug text-ink sm:text-3xl">ทำป้ายสกิน Rov เสร็จในไม่กี่นาที</p>
             <p className="mx-auto mt-3 max-w-md text-ink-muted md:mx-0">
               เลือกสกิน เลือกพื้นหลัง ใส่ข้อมูลไอดี แล้วได้ภาพเดียวพร้อมโพสต์ ภาพคมชัด ใช้ได้ทั้งมือถือและคอม
             </p>
             {/* Equal columns keep the two buttons the same width. */}
             <div className="mx-auto mt-7 grid w-full max-w-md grid-cols-2 gap-3 md:mx-0">
-              <Link href="/sort" className="accent-fill flex items-center justify-center gap-2 rounded-full px-4 py-3 font-semibold transition hover:brightness-110">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
-                  <path d="M13.1 2.6c2.6-.9 5.5-.8 7.6-.3.5 2.1.6 5-.3 7.6-.8 2.4-2.6 4.5-4.8 6l.3 3.6-3.3 2.4-1.5-3.8-3-3 -3.8-1.5L6.7 10l3.6.3c1.5-2.2 3.6-4 6-4.8zM15.5 6.5a2 2 0 1 0 2 2 2 2 0 0 0-2-2zM5.6 15.4l3 3c-1 1.6-3 2.5-5.6 2.6.1-2.6 1-4.6 2.6-5.6z" />
-                </svg>
+              <Link href="/sort" className="accent-fill rounded-full px-4 py-3 text-center font-semibold transition hover:bg-gold-soft">
                 เริ่มทำป้าย
-                <span aria-hidden>›</span>
               </Link>
-              <a href="#how" className="flex items-center justify-center gap-2 rounded-full border border-violet/40 bg-card/70 px-4 py-3 font-semibold text-violet-soft transition hover:bg-violet/10">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none" />
-                </svg>
+              <a href="#how" className="btn-secondary rounded-full py-3">
                 ดูวิธีทำ
               </a>
             </div>
           </div>
 
-          {/* The emblem (or the artwork set in admin settings) inside a glassy ring */}
-          <div className="relative mx-auto aspect-square w-60 sm:w-72 md:order-none md:w-full md:max-w-[400px] max-md:-order-1">
-            <div aria-hidden className="absolute inset-[6%] rounded-full bg-violet/25 blur-3xl" />
-            <div className="absolute inset-[4%] rounded-full border border-violet/25 bg-gradient-to-br from-card via-card/60 to-violet/10 shadow-[inset_0_0_40px_rgb(var(--violet)/0.12),0_30px_60px_-30px_rgb(var(--violet)/0.6)]" />
-            <div aria-hidden className="absolute inset-0 rounded-full border border-violet/15" />
-            {heroArt ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={heroArt} alt="" className="absolute inset-[10%] h-[80%] w-[80%] rounded-full object-cover" />
-            ) : (
-              <LogoMark className="absolute inset-[14%] h-[72%] w-[72%] drop-shadow-[0_18px_30px_rgb(var(--violet)/0.45)]" />
-            )}
-            <Sparkle className="left-[2%] top-[8%] h-6 w-6" />
-            <Sparkle className="left-[12%] top-[1%] h-3 w-3 opacity-70" />
-            <Sparkle className="bottom-[16%] right-[1%] h-5 w-5 opacity-80" />
+          {/* The emblem in white on a deep violet disc (or the artwork set in admin settings) */}
+          <div className="relative mx-auto aspect-square w-48 sm:w-60 md:w-full md:max-w-[420px] max-md:-order-1">
+            <div aria-hidden className="absolute inset-0 rounded-full border border-border" />
+            <div aria-hidden className="absolute inset-[4.5%] rounded-full border border-border" />
+            <div className="absolute inset-[9%] overflow-hidden rounded-full bg-[radial-gradient(circle_at_32%_28%,#8b5cff,#5a24e0_55%,#2b0f80)] shadow-[0_30px_60px_-28px_rgb(var(--violet)/0.85)]">
+              {heroArt ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={heroArt} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <LogoMark white className="absolute inset-[18%] h-[64%] w-[64%] drop-shadow-[0_10px_18px_rgba(20,0,80,0.45)]" />
+              )}
+            </div>
           </div>
         </div>
 
@@ -214,7 +194,7 @@ export default async function HomePage() {
             </p>
             <h2 className="mt-5 text-3xl font-bold leading-tight text-ink sm:text-5xl">
               ป้ายสวยระดับมืออาชีพ
-              <span className="mt-1 block italic text-violet-soft">ทำเองได้ในไม่กี่นาที</span>
+              <span className="mt-1 block">ทำเองได้ในไม่กี่นาที</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-ink-muted">
               ป้ายตัวอย่างนี้ทำจากหน้าทำป้ายของเว็บเราทั้งหมด เลือกสกิน แต่งพื้นหลัง ใส่ข้อมูลไอดี แล้วดาวน์โหลดเป็นภาพเดียวพร้อมโพสต์ได้ทันที

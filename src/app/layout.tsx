@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Chakra_Petch, Kanit, Montserrat, Orbitron } from "next/font/google";
+import { Chakra_Petch, Kanit, Montserrat, Unbounded } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Header } from "@/components/Header";
@@ -29,10 +29,10 @@ const names = Chakra_Petch({
   display: "swap",
 });
 
-// The OSCAR name (home page and header logo): a wide, futuristic face.
-const brand = Orbitron({
+// The OSCAR name (home page and header logo): a heavy, wide geometric face.
+const brand = Unbounded({
   subsets: ["latin"],
-  weight: ["700", "900"],
+  weight: ["600", "800"],
   variable: "--font-brand",
   display: "swap",
 });

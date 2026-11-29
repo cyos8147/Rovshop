@@ -3,11 +3,12 @@ import { join } from "path";
 import Link from "next/link";
 import { getSettings } from "@/lib/settings";
 import { formatCoins } from "@/lib/coins";
-import { LogoMark } from "@/components/Logo";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
 import { getSession } from "@/lib/auth";
 import { memberBanners, type PurchasedBanner } from "@/lib/purchases";
 import { prisma } from "@/lib/prisma";
+import { HeroEmblem } from "@/components/HeroEmblem";
+import { HeroBackdrop } from "@/components/HeroBackdrop";
 import { ArrowRight, Check, Layers, ShieldCheck } from "lucide-react";
 
 const STEPS = [
@@ -95,7 +96,13 @@ function RecentBanners({ rows }: { rows: PurchasedBanner[] }) {
 }
 
 export default async function HomePage() {
-  const [settings, skinCount, session] = await Promise.all([getSettings(), prisma.skin.count(), getSession()]);
+  const [settings, skinCount, session, mosaic] = await Promise.all([
+    getSettings(),
+    prisma.skin.count(),
+    getSession(),
+    // A random handful of skin cards for the hero background.
+    prisma.$queryRaw<{ imageUrl: string }[]>`SELECT "imageUrl" FROM "Skin" WHERE "imageUrl" IS NOT NULL ORDER BY random() LIMIT 16`,
+  ]);
   // Signed-in members can grab their latest banners again straight from here.
   const recent =
     session?.user?.role === "MEMBER" ? await memberBanners(session.user.id, { take: 4, availableOnly: true }) : [];
@@ -111,7 +118,8 @@ export default async function HomePage() {
       {recent.length > 0 ? <RecentBanners rows={recent} /> : null}
 
       {/* Hero: name and call to action on the left, the emblem on a violet disc on the right */}
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden border-b border-border">
+        <HeroBackdrop images={mosaic.map((m) => m.imageUrl)} />
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-8 sm:pt-12 md:grid-cols-[1.2fr_0.8fr] md:pb-14">
           <div className="text-center md:text-left">
             {/* "Gaming Images" is sized and spaced to the width of OSCAR above it. */}
@@ -136,22 +144,9 @@ export default async function HomePage() {
             </div>
           </div>
 
-          {/* The emblem in white on a deep violet disc (or the artwork set in admin settings) */}
-          <div className="relative mx-auto aspect-square w-48 sm:w-60 md:w-full md:max-w-[420px] max-md:-order-1">
-            <div aria-hidden className="absolute inset-0 rounded-full border border-border" />
-            <div aria-hidden className="absolute inset-[4.5%] rounded-full border border-border" />
-            {/* A gold arc on the outer ring: the second brand colour */}
-            <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-[150deg]">
-              <circle cx="50" cy="50" r="49.6" fill="none" stroke="rgb(var(--gold))" strokeWidth="0.9" strokeLinecap="round" pathLength={100} strokeDasharray="20 100" />
-            </svg>
-            <div className="absolute inset-[9%] overflow-hidden rounded-full bg-[radial-gradient(circle_at_32%_28%,#8b5cff,#5a24e0_55%,#2b0f80)] shadow-[0_30px_60px_-28px_rgb(var(--violet)/0.85)]">
-              {heroArt ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={heroArt} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <LogoMark white className="absolute inset-[18%] h-[64%] w-[64%] drop-shadow-[0_10px_18px_rgba(20,0,80,0.45)]" />
-              )}
-            </div>
+          {/* The emblem (or the artwork set in admin settings), animated */}
+          <div className="relative mx-auto w-56 sm:w-64 md:w-full md:max-w-[440px] max-md:-order-1">
+            <HeroEmblem art={heroArt} />
           </div>
         </div>
 

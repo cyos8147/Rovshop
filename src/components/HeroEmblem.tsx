@@ -55,10 +55,9 @@ export function HeroEmblem({ art }: { art?: string | null }) {
                 <div className="absolute inset-0 bg-violet" style={SHAPE} />
               </div>
               {/* Gold echo, set back and offset */}
-              <div
-                className="absolute inset-0 bg-gradient-to-br from-[#fbe7a6] via-[#e8b64a] to-[#a8741a] [transform:translate3d(4%,4%,-20px)]"
-                style={SHAPE}
-              />
+              <div className="absolute inset-0 bg-gold [transform:translate3d(4%,4%,-20px)]" style={SHAPE}>
+                <div className="absolute inset-0 bg-gradient-to-br from-white/50 via-transparent to-black/25" />
+              </div>
               {/* The emblem, brought forward */}
               <div
                 key={flash}

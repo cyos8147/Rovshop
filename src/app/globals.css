@@ -133,6 +133,16 @@
   }
 }
 
+/* Home hero name: deep violet fill on light, pale violet on dark. */
+@layer components {
+  .hero-name {
+    @apply bg-gradient-to-br from-[#241052] via-[#4a1fc4] to-[#7448ff] bg-clip-text text-transparent;
+  }
+  :root[data-theme="dark"] .hero-name {
+    @apply from-white via-[#eee8ff] to-[#b9a0ff];
+  }
+}
+
 /* Home hero background (see HeroBackdrop). */
 @layer components {
   .hero-grid {

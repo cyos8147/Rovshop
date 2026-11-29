@@ -32,7 +32,7 @@ import type { ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Undo2, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -495,7 +495,7 @@ export function BannerPreview({
                 <MousePointerClick className="h-4 w-4 shrink-0 text-violet-soft" strokeWidth={2} aria-hidden />
                 <span>
                   แตะตัวหนังสือหรือรูปบนป้ายเพื่อแก้ไข
-                  <span className="block text-[11px] opacity-80">ลากเพื่อย้าย · ถ่าง/หุบนิ้วเพื่อย่อ/ขยาย</span>
+                  <span className="block text-[11px] opacity-80">มือถือ: แตะเลือกก่อนแล้วค่อยลาก · ถ่าง/หุบนิ้วเพื่อย่อ/ขยาย</span>
                 </span>
               </p>
             )}
@@ -510,13 +510,14 @@ export function BannerPreview({
           // Covers the header only, so the rest of the preview still scrolls on a phone.
           <div
             ref={overlayRef}
-            className="absolute left-0 right-0 top-0 touch-none overflow-hidden"
+            // Nothing chosen: a swipe over the banner scrolls the page (phones).
+            className={`absolute left-0 right-0 top-0 overflow-hidden ${selected ? "touch-none" : "touch-pan-y"}`}
             style={{ height: `${(BANNER_HEADER_HEIGHT / height) * 100}%` }}
             onPointerDown={(event) => {
               const { x, y } = pointAt(event);
               pointers.current.set(event.pointerId, { x, y });
-              event.currentTarget.setPointerCapture(event.pointerId);
               if (pointers.current.size === 2) {
+                event.currentTarget.setPointerCapture(event.pointerId);
                 // Second finger: pinch the part being dragged (or the selected one, or the one between the fingers).
                 const [a, b] = [...pointers.current.values()];
                 const key = drag.current?.key ?? selected ?? hit((a.x + b.x) / 2, (a.y + b.y) / 2)?.key;
@@ -531,8 +532,15 @@ export function BannerPreview({
               }
               if (pointers.current.size > 2) return;
               const box = hit(x, y);
+              // Touch: a tap only picks the part; it moves when dragged after that,
+              // so scrolling past the banner never shifts the text by accident.
+              if (event.pointerType === "touch" && box?.key !== selected) {
+                setSelected(box?.key ?? null);
+                return;
+              }
               setSelected(box?.key ?? null);
               if (!box) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
               drag.current = { key: box.key, x, y, base: placementOf(box.key), box, frame: 0, before: design.layout, moved: false };
             }}
             onPointerMove={(event) => {
@@ -669,6 +677,22 @@ const MENU_HIDDEN_KEY = "oscar-menu-hidden";
 // Phones: the banner on top, full width, with the menus below it (no hiding).
 export function StepLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
   const [menuHidden, setMenuHidden] = useState(false);
+  // Phones: a floating button jumps between the banner and the menus below it.
+  const previewRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [atPreview, setAtPreview] = useState(true);
+  useEffect(() => {
+    const el = previewRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setAtPreview(e.isIntersecting && e.intersectionRatio > 0.25), {
+      threshold: [0, 0.25, 0.5],
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const jump = (el: HTMLElement | null) => {
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 140, behavior: "smooth" });
+  };
   useEffect(() => {
     try {
       setMenuHidden(window.localStorage.getItem(MENU_HIDDEN_KEY) === "1");
@@ -692,6 +716,7 @@ export function StepLayout({ preview, children }: { preview: ReactNode; children
       }`}
     >
       <div
+        ref={previewRef}
         className={`min-w-0 ${
           menuHidden ? "md:mx-auto md:w-full md:max-w-[820px]" : "md:sticky md:top-[133px] md:max-h-[calc(100vh-148px)] md:overflow-y-auto"
         }`}
@@ -706,7 +731,7 @@ export function StepLayout({ preview, children }: { preview: ReactNode; children
         ) : null}
         {preview}
       </div>
-      <div className={`min-w-0 space-y-4 ${menuHidden ? "md:hidden" : ""}`}>
+      <div ref={menuRef} className={`min-w-0 space-y-4 ${menuHidden ? "md:hidden" : ""}`}>
         <div className="hidden justify-end md:flex">
           <button
             type="button"
@@ -719,6 +744,23 @@ export function StepLayout({ preview, children }: { preview: ReactNode; children
         </div>
         {children}
       </div>
+      <button
+        type="button"
+        onClick={() => jump(atPreview ? menuRef.current : previewRef.current)}
+        className="fixed bottom-24 right-4 z-40 inline-flex items-center gap-1.5 rounded-full bg-violet px-4 py-2.5 text-sm font-semibold text-on-accent shadow-[0_10px_24px_-8px_rgb(var(--violet)/0.8)] ring-1 ring-inset ring-white/20 md:hidden"
+      >
+        {atPreview ? (
+          <>
+            <ArrowDown className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+            ไปที่เมนู
+          </>
+        ) : (
+          <>
+            <ArrowUp className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+            ดูป้าย
+          </>
+        )}
+      </button>
     </div>
   );
 }
@@ -857,9 +899,12 @@ export function BackgroundStep({
 
       <EffectsCard design={design} setDesign={setDesign} />
 
-      <div className="card space-y-3 p-4">
-        <h2 className="font-semibold text-ink">ธีมสี</h2>
-        <p className="text-xs text-ink-muted">ใช้กับสีตัวหนังสือ ขอบ และพื้นหลังเมื่อไม่ได้ใส่รูป</p>
+      <FoldCard
+        id="theme"
+        title="ธีมสีและแสงตัวหนังสือ"
+        summary={BANNER_THEMES[design.theme]?.label}
+        hint="ใช้กับสีตัวหนังสือ ขอบ และพื้นหลังเมื่อไม่ได้ใส่รูป"
+      >
         {/* Text glow starts off; each step adds more glow and shine. */}
         <div className="space-y-1.5">
           <p className="text-sm text-ink">แสงตัวหนังสือ (ตัวเลขเรืองแสงและเงาวาว)</p>
@@ -911,7 +956,7 @@ export function BackgroundStep({
             </div>
           </div>
         ))}
-      </div>
+      </FoldCard>
 
       {cropFile ? (
         <ImageCropper
@@ -931,6 +976,62 @@ export function BackgroundStep({
         />
       ) : null}
     </Layout>
+  );
+}
+
+// --- Foldable menu card --------------------------------------------------------------
+
+// A menu card whose body folds away under its title (tap the title), so the
+// menu column is shorter to scroll. Each card remembers its state in this browser.
+export function FoldCard({
+  id,
+  title,
+  summary,
+  hint,
+  children,
+}: {
+  id: string;
+  title: ReactNode;
+  summary?: ReactNode;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  const key = `oscar-fold-${id}`;
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(key) === "0") setOpen(false);
+    } catch {
+      // storage blocked: cards start open
+    }
+  }, [key]);
+  const flip = () => {
+    setOpen((v) => {
+      try {
+        window.localStorage.setItem(key, v ? "0" : "1");
+      } catch {
+        // storage blocked
+      }
+      return !v;
+    });
+  };
+  return (
+    <section className="card p-4">
+      <button type="button" onClick={flip} aria-expanded={open} className="flex w-full items-start gap-3 text-left">
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 font-semibold text-ink">
+            {title}
+            {summary ? <span className="text-sm font-normal text-violet-soft">· {summary}</span> : null}
+          </span>
+          {open && hint ? <span className="mt-1 block text-xs font-normal text-ink-muted">{hint}</span> : null}
+        </span>
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-bg-soft text-ink-muted">
+          <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} strokeWidth={2.25} aria-hidden />
+        </span>
+      </button>
+      {/* Hidden rather than removed, so tabs and searches inside keep their state. */}
+      <div className={open ? "mt-3 space-y-3" : "hidden"}>{children}</div>
+    </section>
   );
 }
 
@@ -954,11 +1055,12 @@ function EffectsCard({ design, setDesign }: { design: BannerDesign; setDesign: S
       return { ...d, effects: list.includes(key) ? list.filter((e) => e !== key) : [...list, key] };
     });
   return (
-    <div className="card space-y-3 p-4">
-      <div>
-        <h2 className="font-semibold text-ink">เอฟเฟกต์ตกแต่ง</h2>
-        <p className="mt-1 text-xs text-ink-muted">เลือกได้หลายแบบพร้อมกัน ลอยอยู่บนรูปส่วนหัวป้าย ใต้ตัวหนังสือ ไม่คิดเงินเพิ่ม</p>
-      </div>
+    <FoldCard
+      id="effects"
+      title="เอฟเฟกต์ตกแต่ง"
+      summary={on.size ? `เปิด ${on.size} แบบ` : undefined}
+      hint="เลือกได้หลายแบบพร้อมกัน ลอยอยู่บนรูปส่วนหัวป้าย ใต้ตัวหนังสือ ไม่คิดเงินเพิ่ม"
+    >
       <div className="grid grid-cols-3 gap-2">
         {(Object.keys(EFFECTS) as EffectKey[]).map((key) => (
           <button
@@ -1010,7 +1112,7 @@ function EffectsCard({ design, setDesign }: { design: BannerDesign; setDesign: S
           </button>
         </div>
       ) : null}
-    </div>
+    </FoldCard>
   );
 }
 
@@ -1053,6 +1155,7 @@ function ShopPicker({
   const [note, setNote] = useState("");
   const isOn = (item: ShopPick) =>
     item.kind === "HERO" ? heroes.some((h) => h.id === item.id) : (item.kind === "BACKGROUND" ? items.background : items.frame)?.id === item.id;
+  const pickedCount = (items.background || upload?.own ? 1 : 0) + heroes.length + (items.frame ? 1 : 0);
   const countOf = (tab: Tab) => (tab === "SET" ? (items.background || upload?.own ? 1 : 0) + heroes.length : items.frame ? 1 : 0);
   const toggle = (item: ShopPick) => {
     setNote("");
@@ -1086,13 +1189,12 @@ function ShopPicker({
   };
 
   return (
-    <div className="card space-y-3 p-4">
-      <div>
-        <h2 className="font-semibold text-ink">ร้านพื้นหลัง ตัวละคร และกรอบรูป</h2>
-        <p className="mt-1 text-xs text-ink-muted">
-          แตะเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ตัวละครใส่ได้หลายตัว (สูงสุด {MAX_SHOP_HEROES}) ลากบนป้ายเพื่อจัดตำแหน่ง ราคาจะรวมตอนดาวน์โหลด
-        </p>
-      </div>
+    <FoldCard
+      id="shop"
+      title="ร้านพื้นหลัง ตัวละคร และกรอบรูป"
+      summary={pickedCount ? `เลือกแล้ว ${pickedCount}` : undefined}
+      hint={`แตะเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ตัวละครใส่ได้หลายตัว (สูงสุด ${MAX_SHOP_HEROES}) ลากบนป้ายเพื่อจัดตำแหน่ง ราคาจะรวมตอนดาวน์โหลด`}
+    >
       <div className="flex flex-wrap gap-2">
         {tabs.map((k) => (
           <button
@@ -1233,7 +1335,7 @@ function ShopPicker({
         <p className="text-xs text-ink-muted">รูปของคุณเก็บในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดขึ้นเว็บ ใช้เฉพาะรูปที่คุณมีสิทธิ์ใช้</p>
       ) : null}
       {note ? <p className="text-xs text-rose-300">{note}</p> : null}
-    </div>
+    </FoldCard>
   );
 }
 

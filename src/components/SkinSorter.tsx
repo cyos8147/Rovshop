@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ShopPick } from "@/lib/shop";
 import { DECORATION_KINDS, MAX_DECORATIONS, type DecorationKind, type DecorationPick } from "@/lib/decorations";
 import { SkinOrderGrid } from "@/components/SkinOrderGrid";
-import { BACKGROUND_KEY, STICKER_PREFIX, BackgroundStep, DetailsStep, PayStep, type SorterWallet } from "@/components/BannerBuilder";
+import { BACKGROUND_KEY, STICKER_PREFIX, BackgroundStep, DetailsStep, FoldCard, PayStep, type SorterWallet } from "@/components/BannerBuilder";
 import { loadUserImages } from "@/lib/user-images";
 import {
   BANNER_THEMES,
@@ -635,19 +635,17 @@ function FeaturedPicker({
   const full = featured.length >= MAX_FEATURED;
   if (skins.length === 0) return null;
   return (
-    <div className="card space-y-3 p-4">
-      <div>
-        <h2 className="flex items-center gap-2 font-semibold text-ink">
+    <FoldCard
+      id="featured"
+      title={
+        <span className="inline-flex items-center gap-2">
           <Star className="h-4 w-4 text-gold-ink" strokeWidth={2} aria-hidden />
           ไฮไลท์สกินตัวแพง
-          <span className="text-sm font-normal text-ink-muted">
-            · เลือกแล้ว {featured.length}/{MAX_FEATURED}
-          </span>
-        </h2>
-        <p className="mt-1 text-xs text-ink-muted">
-          สกินที่เลือกจะขึ้นเป็นการ์ดมีกรอบสวยๆ ที่มุมขวาล่างของส่วนหัวป้าย เลือกขนาดการ์ดได้ ใส่มากจะเรียงหลายแถวให้พอดี ลากย้าย ย่อ ขยายได้ (ยังอยู่ในตารางสกินด้วย) ไม่คิดเงินเพิ่ม
-        </p>
-      </div>
+        </span>
+      }
+      summary={`เลือกแล้ว ${featured.length}/${MAX_FEATURED}`}
+      hint="สกินที่เลือกจะขึ้นเป็นการ์ดมีกรอบสวยๆ ที่มุมขวาล่างของส่วนหัวป้าย เลือกขนาดการ์ดได้ ใส่มากจะเรียงหลายแถวให้พอดี ลากย้าย ย่อ ขยายได้ (ยังอยู่ในตารางสกินด้วย) ไม่คิดเงินเพิ่ม"
+    >
 
       {/* Card size */}
       <div className="flex items-center gap-2 text-sm">
@@ -760,7 +758,7 @@ function FeaturedPicker({
         </button>
       ) : null}
       {full ? <p className="text-xs text-ink-muted">ครบ {MAX_FEATURED} ตัวแล้ว แตะตัวที่เลือกเพื่อเอาออกก่อน</p> : null}
-    </div>
+    </FoldCard>
   );
 }
 
@@ -786,13 +784,12 @@ function DecorationPicker({
   const wide = kind === "KILL";
 
   return (
-    <div className="card space-y-3 p-4">
-      <div>
-        <h2 className="font-semibold text-ink">
-          อุปกรณ์เสริม {chosen.size ? <span className="text-sm font-normal text-violet-soft">· เลือกแล้ว {chosen.size}</span> : null}
-        </h2>
-        <p className="mt-1 text-xs text-ink-muted">ป้ายคิล ปุ่ม และอื่นๆ ที่ไอดีนี้มี แตะเลือกได้หลายชิ้น จะไปอยู่ส่วนบนของป้าย ลากย้าย ย่อ ขยายได้ คิดราคาเท่าสกินชิ้นละ 1 รายการ</p>
-      </div>
+    <FoldCard
+      id="accessories"
+      title="อุปกรณ์เสริม"
+      summary={chosen.size ? `เลือกแล้ว ${chosen.size}` : undefined}
+      hint="ป้ายคิล ปุ่ม และอื่นๆ ที่ไอดีนี้มี แตะเลือกได้หลายชิ้น จะไปอยู่ส่วนบนของป้าย ลากย้าย ย่อ ขยายได้ คิดราคาเท่าสกินชิ้นละ 1 รายการ"
+    >
       <div className="space-y-3">
         <div className="grid grid-cols-5 gap-1 rounded-xl border border-border p-1 text-sm" role="tablist" aria-label="หมวดอุปกรณ์เสริม">
           {DECORATION_KINDS.map((k) => {
@@ -868,6 +865,6 @@ function DecorationPicker({
         </div>
       )}
       </div>
-    </div>
+    </FoldCard>
   );
 }

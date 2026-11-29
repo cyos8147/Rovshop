@@ -28,7 +28,7 @@ import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { Check as CheckIcon, X } from "lucide-react";
+import { Check as CheckIcon, ImagePlus, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -441,11 +441,18 @@ export function BackgroundStep({
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
-      {shop.length > 0 ? <ShopPicker shop={shop} design={design} setDesign={setDesign} /> : null}
-      {extras}
+      {shop.length > 0 ? (
+        <ShopPicker
+          shop={shop}
+          design={design}
+          setDesign={setDesign}
+          upload={{ own: design.background ?? null, onPick: () => chooserRef.current?.click() }}
+        />
+      ) : null}
+      {/* The visitor's own background sits right under the shop ones, so it is easy to find. */}
       <div className="card space-y-3 p-4">
         <div>
-          <h2 className="font-semibold text-ink">รูปพื้นหลัง (อยู่เหนือแถวสกิน)</h2>
+          <h2 className="font-semibold text-ink">รูปพื้นหลังของคุณเอง</h2>
           <p className="mt-1 text-xs text-ink-muted">
             ใช้รูปของคุณเอง เช่น ภาพตัวละครหรือภาพแคปจากเกม ลากและซูมเพื่อเลือกส่วนที่ต้องการ รูปเก็บในเครื่องคุณเท่านั้น ไม่ถูกอัปโหลดขึ้นเว็บ
             ใช้เฉพาะรูปที่คุณมีสิทธิ์ใช้
@@ -520,6 +527,7 @@ export function BackgroundStep({
           }}
         />
       </div>
+      {extras}
 
       <div className="card space-y-3 p-4">
         <h2 className="font-semibold text-ink">ธีมสี</h2>
@@ -601,7 +609,18 @@ export function BackgroundStep({
 // --- Shop: backgrounds, hero pictures and frames ----------------------------------------
 
 // Characters: several at once (up to MAX_SHOP_HEROES); background and frame: one each.
-function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: BannerDesign; setDesign: SetDesign }) {
+// upload: the visitor's own background, offered as the first tile among the shop backgrounds.
+function ShopPicker({
+  shop,
+  design,
+  setDesign,
+  upload,
+}: {
+  shop: ShopPick[];
+  design: BannerDesign;
+  setDesign: SetDesign;
+  upload?: { own: string | null; onPick: () => void };
+}) {
   const kinds = SHOP_KINDS.filter((k) => shop.some((i) => i.kind === k.key));
   const [kind, setKind] = useState<ShopKind>(kinds[0]?.key ?? "BACKGROUND");
   const [category, setCategory] = useState("");
@@ -613,7 +632,8 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
   const [note, setNote] = useState("");
   const isOn = (item: ShopPick) =>
     item.kind === "HERO" ? heroes.some((h) => h.id === item.id) : (item.kind === "BACKGROUND" ? items.background : items.frame)?.id === item.id;
-  const countOf = (kind: ShopKind) => (kind === "HERO" ? heroes.length : (kind === "BACKGROUND" ? items.background : items.frame) ? 1 : 0);
+  const countOf = (kind: ShopKind) =>
+    kind === "HERO" ? heroes.length : (kind === "BACKGROUND" ? items.background || upload?.own : items.frame) ? 1 : 0;
   const toggle = (item: ShopPick) => {
     setNote("");
     const turningOn = !isOn(item);
@@ -687,6 +707,32 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
         </div>
       ) : null}
       <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-2">
+        {kind === "BACKGROUND" && upload ? (
+          <button
+            type="button"
+            onClick={upload.onPick}
+            aria-pressed={Boolean(upload.own)}
+            className={`overflow-hidden rounded-xl border-2 text-left transition ${
+              upload.own ? "border-gold" : "border-dashed border-violet/50 hover:border-violet"
+            }`}
+          >
+            <span className="relative flex aspect-[1080/600] w-full items-center justify-center bg-violet/5">
+              {upload.own ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={upload.own} alt="รูปพื้นหลังของฉัน" className="absolute inset-0 h-full w-full object-cover" />
+              ) : (
+                <span className="flex flex-col items-center gap-1 text-violet-soft">
+                  <ImagePlus className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+                  <span className="text-xs font-semibold">อัปโหลดรูปเอง</span>
+                </span>
+              )}
+            </span>
+            <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
+              <span className="truncate text-ink">{upload.own ? "รูปของฉัน · แตะเพื่อเปลี่ยน" : "รูปของคุณเอง"}</span>
+              <span className="shrink-0 text-gold-ink">ฟรี</span>
+            </span>
+          </button>
+        ) : null}
         {shown.map((item) => {
           const on = isOn(item);
           const order = item.kind === "HERO" && heroes.length > 1 ? heroes.findIndex((h) => h.id === item.id) + 1 : 0;

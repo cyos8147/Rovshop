@@ -221,7 +221,7 @@ export function SkinSorter({
   return (
     <div className="pb-28">
       {/* Steps */}
-      <div className="sticky top-[71px] z-30 -mx-4 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur">
+      <div className="sticky top-[72px] z-30 -mx-4 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur">
         <div className="grid grid-cols-4 gap-1 rounded-xl bg-bg-soft p-1 text-xs leading-tight sm:text-sm">
           {STEPS.map(({ key, label }) => (
             <button
@@ -230,7 +230,7 @@ export function SkinSorter({
               onClick={() => goTo(key)}
               aria-current={tab === key ? "step" : undefined}
               className={`rounded-lg px-1 py-2 font-medium transition ${
-                tab === key ? "bg-violet font-semibold text-white shadow-[0_0_16px_rgba(109,77,242,0.45)]" : "text-ink-muted hover:text-ink"
+                tab === key ? "bg-violet font-semibold text-on-accent shadow-[0_0_16px_rgb(var(--violet)/0.45)]" : "text-ink-muted hover:text-ink"
               }`}
             >
               {label}
@@ -277,7 +277,7 @@ export function SkinSorter({
                   type="checkbox"
                   checked={onlySelected}
                   onChange={(e) => setOnlySelected(e.target.checked)}
-                  className="accent-[#e8b64a]"
+                  className="accent-violet"
                 />
                 เฉพาะที่เลือก
               </label>
@@ -445,7 +445,7 @@ function SkinTile({
         <p className="truncate font-names text-xs font-bold leading-tight tracking-wide text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">{name}</p>
       </div>
       {active ? (
-        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
+        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-accent">
           ✓
         </span>
       ) : null}
@@ -484,7 +484,7 @@ function NamePicker({
   return (
     <div className="space-y-4">
       {letters.length > 1 ? (
-        <nav className="sticky top-[118px] z-20 -mx-1 flex flex-wrap gap-1 bg-bg/95 px-1 py-2 backdrop-blur">
+        <nav className="sticky top-[119px] z-20 -mx-1 flex flex-wrap gap-1 bg-bg/95 px-1 py-2 backdrop-blur">
           {letters.map((l) => (
             <a key={l} href={`#name-${l}`} className="rounded-md border border-border px-2 py-0.5 text-sm text-ink-muted hover:border-gold hover:text-ink">
               {l}
@@ -512,7 +512,7 @@ function NamePicker({
                     aria-expanded={isOpen}
                     className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-bg-soft"
                   >
-                    <span className="min-w-0 flex-1 truncate font-names text-lg font-bold tracking-wide text-white">{hero.name}</span>
+                    <span className="min-w-0 flex-1 truncate font-names text-lg font-bold tracking-wide text-ink">{hero.name}</span>
                     {picked > 0 ? (
                       <span className="rounded-full bg-violet/20 px-2.5 py-0.5 text-xs font-semibold text-violet-soft">
                         เลือก {picked}/{full.skins.length}
@@ -597,7 +597,7 @@ function DecorationPicker({
                 role="tab"
                 aria-selected={kind === k.key}
                 onClick={() => setKind(k.key)}
-                className={`rounded-lg px-1 py-2 transition ${kind === k.key ? "bg-violet font-semibold text-white" : "text-ink-muted hover:text-ink"}`}
+                className={`rounded-lg px-1 py-2 transition ${kind === k.key ? "bg-violet font-semibold text-on-accent" : "text-ink-muted hover:text-ink"}`}
               >
                 {k.label}
                 {n ? <span className="ml-1 text-xs">({n})</span> : null}
@@ -638,7 +638,7 @@ function DecorationPicker({
                 onClick={() => onToggle(d.id)}
                 aria-pressed={on}
                 className={`relative overflow-hidden rounded-xl border bg-bg-soft text-left transition ${
-                  on ? "border-gold shadow-[0_0_0_2px_rgba(232,182,74,0.55)]" : "border-border hover:border-gold/60"
+                  on ? "border-gold shadow-[0_0_0_2px_rgb(var(--gold)/0.55)]" : "border-border hover:border-gold/60"
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -650,7 +650,7 @@ function DecorationPicker({
                 />
                 <span className="block truncate border-t border-border px-2 py-1.5 text-center font-names text-xs font-semibold tracking-wide text-ink">{d.name}</span>
                 {on ? (
-                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
+                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-accent">
                     ✓
                   </span>
                 ) : null}

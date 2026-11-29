@@ -400,7 +400,7 @@ function linedUp(edges: number[], targets: number[]) {
 export function StepLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
   return (
     <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-      <div className="min-w-0 lg:sticky lg:top-[132px] lg:max-h-[calc(100vh-148px)] lg:overflow-y-auto">{preview}</div>
+      <div className="min-w-0 lg:sticky lg:top-[133px] lg:max-h-[calc(100vh-148px)] lg:overflow-y-auto">{preview}</div>
       <div className="min-w-0 space-y-4">{children}</div>
     </div>
   );
@@ -493,7 +493,7 @@ export function BackgroundStep({
                 const v = Number(e.target.value) / 100;
                 setDesign((d) => ({ ...d, bgDim: v }));
               }}
-              className="w-full accent-[#e8b64a]"
+              className="w-full accent-violet"
               aria-label="ความจางของพื้นหลัง"
             />
           </label>
@@ -520,7 +520,7 @@ export function BackgroundStep({
             type="checkbox"
             checked={design.textAura !== false}
             onChange={(e) => setDesign((d) => ({ ...d, textAura: e.target.checked }))}
-            className="accent-[#e8b64a]"
+            className="accent-violet"
           />
           แสงออร่าตัวหนังสือ (ตัวเลขเรืองแสงและเงาวาว)
         </label>
@@ -694,7 +694,7 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
                   </span>
                 </span>
                 {order ? (
-                  <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-bg">
+                  <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-accent">
                     {order}
                   </span>
                 ) : null}

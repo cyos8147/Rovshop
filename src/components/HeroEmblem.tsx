@@ -9,7 +9,7 @@ const SHAPE: CSSProperties = {
 };
 
 // The big OSCAR emblem on the home page, free-standing (no disc): a violet
-// emblem over a gold echo of itself, a soft glow, a band of light sweeping
+// emblem over a gold echo of itself, a faint glow, a band of light sweeping
 // across it, a gentle float, a 3D tilt toward the pointer (the layers shift
 // against each other) and a bright flash when tapped.
 // Everything stops for people who ask for reduced motion.
@@ -51,11 +51,11 @@ export function HeroEmblem({ art }: { art?: string | null }) {
           ) : (
             <>
               {/* Glow in the emblem's shape (the blur sits on the wrapper so the mask doesn't clip it) */}
-              <div className="absolute inset-[4%] animate-glow blur-2xl motion-reduce:animate-none">
+              <div className="absolute inset-[4%] opacity-40 blur-2xl">
                 <div className="absolute inset-0 bg-violet" style={SHAPE} />
               </div>
               {/* Gold echo, set back and offset */}
-              <div className="absolute inset-0 bg-gold [transform:translate3d(4%,4%,-20px)]" style={SHAPE}>
+              <div className="absolute inset-0 bg-[#E8B64A] [transform:translate3d(3%,3%,-20px)]" style={SHAPE}>
                 <div className="absolute inset-0 bg-gradient-to-br from-white/50 via-transparent to-black/25" />
               </div>
               {/* The emblem, brought forward */}

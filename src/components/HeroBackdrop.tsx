@@ -1,14 +1,11 @@
-// Background of the home hero: a soft grid, a violet and a gold glow, and
-// tilted columns of real skin cards from the shop slowly scrolling behind the
-// emblem (faded out towards the text so it stays readable).
+// Background of the home hero: tilted columns of real skin cards from the shop
+// slowly scrolling behind the emblem, toned down and faded out towards the
+// text so it stays readable.
 export function HeroBackdrop({ images }: { images: string[] }) {
   const columns = 4;
   const cols = Array.from({ length: columns }, (_, c) => images.filter((_, i) => i % columns === c));
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="hero-grid absolute inset-0" />
-      <div className="absolute -right-[10%] top-[-20%] h-[38rem] w-[38rem] rounded-full bg-violet/15 blur-3xl" />
-      <div className="absolute -left-[12%] bottom-[-30%] h-[30rem] w-[30rem] rounded-full bg-gold/10 blur-3xl" />
 
       {images.length >= columns ? (
         <div className="hero-mosaic absolute inset-x-0 top-0 h-[30rem] md:inset-y-0 md:left-auto md:h-auto md:w-[56%] lg:w-[60%]">
@@ -25,7 +22,7 @@ export function HeroBackdrop({ images }: { images: string[] }) {
                       alt=""
                       loading="lazy"
                       decoding="async"
-                      className="aspect-[5/7] w-full rounded-xl object-cover shadow-[0_10px_24px_-12px_rgba(0,0,0,0.6)]"
+                      className="aspect-[5/7] w-full rounded-xl object-cover"
                     />
                   ))}
                 </div>
@@ -33,7 +30,7 @@ export function HeroBackdrop({ images }: { images: string[] }) {
             ))}
           </div>
           {/* Tint the art toward the page colour so the emblem stands out */}
-          <div className="absolute inset-0 bg-bg/55" />
+          <div className="absolute inset-0 bg-bg/65" />
         </div>
       ) : null}
     </div>

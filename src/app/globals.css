@@ -4,58 +4,62 @@
 
 /*
  * Two looks, picked with the toggle in the header (saved in the browser):
- *   light (default): neutral white surfaces
- *   dark:            neutral near-black surfaces
- * Two accents on both: gold for main actions and money, violet for
- * navigation and selection. Values are "R G B" for Tailwind opacity.
+ *   light (default): plain white and grey
+ *   dark:            plain near-black and grey
+ * One action colour, the OSCAR violet: buttons, the current page and
+ * anything chosen. Gold is kept small: prices, tokens and a touch on the
+ * home emblem. Surfaces are neutral and flat (borders, no shadows).
+ * The "gold" token names are kept for the action colour so the classes
+ * stay the same; "gold-ink" is the price/money gold for text.
+ * Values are "R G B" so Tailwind can add opacity (bg-violet/15).
  */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: 247 246 251;
-  --bg-soft: 239 237 246;
+  --bg: 248 248 250;
+  --bg-soft: 241 241 245;
   --card: 255 255 255;
-  --border: 228 225 238;
-  --ink: 27 21 48;
-  --ink-muted: 106 100 128;
-  --gold: 236 182 64;
-  --gold-soft: 224 166 40;
-  --gold-ink: 156 100 0;
-  --on-gold: 33 22 6;
-  --violet: 106 53 240;
-  --violet-soft: 98 46 230;
+  --border: 229 229 236;
+  --ink: 22 20 31;
+  --ink-muted: 106 104 120;
+  --violet: 109 63 240;
+  --violet-soft: 92 50 214;
+  --gold: 109 63 240;
+  --gold-soft: 92 50 214;
+  --on-gold: 255 255 255;
+  --gold-ink: 166 106 0;
   --on-accent: 255 255 255;
-  --coin: 168 106 10;
+  --coin: 166 106 0;
   --rose-200: 159 18 57;
   --rose-300: 190 18 60;
   --emerald-300: 4 120 87;
-  --shadow-card: 0 1px 2px rgba(27, 21, 48, 0.04), 0 10px 28px -20px rgba(27, 21, 48, 0.25);
-  --scroll-thumb: 205 200 222;
-  --page-glow: radial-gradient(60rem 26rem at 92% -10%, rgba(106, 53, 240, 0.07), transparent 65%);
+  --shadow-card: none;
+  --scroll-thumb: 208 208 218;
+  --page-glow: linear-gradient(transparent, transparent);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: 12 10 18;
-  --bg-soft: 19 16 28;
-  --card: 23 20 31;
-  --border: 42 37 56;
-  --ink: 236 233 245;
-  --ink-muted: 164 157 184;
-  --gold: 232 182 74;
-  --gold-soft: 245 205 110;
-  --gold-ink: 240 196 96;
-  --on-gold: 26 18 6;
+  --bg: 13 13 17;
+  --bg-soft: 20 20 26;
+  --card: 24 24 31;
+  --border: 40 40 51;
+  --ink: 236 236 242;
+  --ink-muted: 152 152 168;
   --violet: 124 77 255;
-  --violet-soft: 183 156 255;
+  --violet-soft: 180 156 255;
+  --gold: 124 77 255;
+  --gold-soft: 142 101 255;
+  --on-gold: 255 255 255;
+  --gold-ink: 236 190 90;
   --on-accent: 255 255 255;
-  --coin: 232 182 74;
+  --coin: 236 190 90;
   --rose-200: 254 205 211;
   --rose-300: 253 164 175;
   --emerald-300: 110 231 183;
-  --shadow-card: 0 16px 40px -28px rgba(0, 0, 0, 0.9);
-  --scroll-thumb: 52 46 72;
-  --page-glow: radial-gradient(60rem 26rem at 92% -10%, rgba(124, 77, 255, 0.14), transparent 65%);
+  --shadow-card: none;
+  --scroll-thumb: 50 50 64;
+  --page-glow: linear-gradient(transparent, transparent);
 }
 
 @layer base {
@@ -112,7 +116,7 @@
     @apply w-full rounded-xl border border-border bg-bg-soft px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-violet focus:outline-none;
   }
   .btn-primary {
-    @apply rounded-lg bg-gold px-4 py-2.5 text-center font-semibold text-on-gold shadow-[0_8px_20px_-12px_rgb(var(--gold)/0.9)] transition hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60;
+    @apply rounded-lg bg-gold px-4 py-2.5 text-center font-semibold text-on-gold transition hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
     @apply rounded-lg border border-border bg-card px-4 py-2.5 text-center font-semibold text-ink transition hover:border-violet-soft hover:text-violet-soft disabled:cursor-not-allowed disabled:opacity-60;
@@ -129,29 +133,12 @@
   }
   /* Solid violet fill for badges and the main call to action. */
   .accent-fill {
-    @apply bg-violet text-on-accent shadow-[0_8px_20px_-10px_rgb(var(--violet)/0.7)];
-  }
-}
-
-/* Home hero name: deep violet fill on light, pale violet on dark. */
-@layer components {
-  .hero-name {
-    @apply bg-gradient-to-br from-[#241052] via-[#4a1fc4] to-[#7448ff] bg-clip-text text-transparent;
-  }
-  :root[data-theme="dark"] .hero-name {
-    @apply from-white via-[#eee8ff] to-[#b9a0ff];
+    @apply bg-violet text-on-accent;
   }
 }
 
 /* Home hero background (see HeroBackdrop). */
 @layer components {
-  .hero-grid {
-    background-image: linear-gradient(rgb(var(--ink) / 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(var(--ink) / 0.05) 1px, transparent 1px);
-    background-size: 44px 44px;
-    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 70% 40%, #000 20%, transparent 75%);
-    mask-image: radial-gradient(ellipse 70% 80% at 70% 40%, #000 20%, transparent 75%);
-  }
   /* Phones: the skin art sits behind the emblem at the top and fades downward. */
   .hero-mosaic {
     -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 92%);

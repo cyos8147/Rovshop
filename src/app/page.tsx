@@ -9,7 +9,7 @@ import { memberBanners, type PurchasedBanner } from "@/lib/purchases";
 import { prisma } from "@/lib/prisma";
 import { HeroEmblem } from "@/components/HeroEmblem";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
-import { ArrowRight, Check, Layers, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Layers, ShieldCheck } from "lucide-react";
 
 const STEPS = [
   {
@@ -45,13 +45,10 @@ const FEATURES = [
   "ราคาเด่น ภาพคมชัด ขนาดพร้อมโพสต์",
 ];
 
-// Violet arrow between the steps.
+// Quiet arrow between the steps.
 function StepArrow() {
   return (
-    <svg viewBox="0 0 64 24" className="h-7 w-16 shrink-0 text-violet-soft" aria-hidden>
-      <path d="M2 12 H50" stroke="currentColor" strokeOpacity="0.5" strokeWidth="2.5" strokeDasharray="5 5" strokeLinecap="round" />
-      <path d="M44 4 L58 12 L44 20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <ChevronRight className="h-6 w-6 shrink-0 text-ink-muted/60" strokeWidth={1.75} aria-hidden />
   );
 }
 
@@ -122,17 +119,15 @@ export default async function HomePage() {
         <HeroBackdrop images={mosaic.map((m) => m.imageUrl)} />
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-8 sm:pt-12 md:grid-cols-[1.2fr_0.8fr] md:pb-14">
           <div className="text-center md:text-left">
-            {/* Not the header logo again: OSCAR with a gold echo (like the emblem's), and
-                "Gaming Images" on a slanted violet ribbon as wide as the name. */}
-            <h1 className="inline-block font-brand uppercase leading-none">
-              <span className="relative block text-[4.2rem] font-extrabold tracking-[-0.02em] sm:text-[5.5rem] lg:text-[7.25rem]">
-                <span aria-hidden className="absolute left-[0.05em] top-[0.05em] text-gold">
-                  Oscar
-                </span>
-                <span className="hero-name relative">Oscar</span>
+            {/* Big OSCAR in plain ink; under it a short gold bar and "Gaming Images" in a
+                different face, so it does not repeat the small header logo. */}
+            <h1 className="font-brand uppercase leading-none">
+              <span className="block text-[4.2rem] font-extrabold tracking-[-0.02em] text-ink sm:text-[5.5rem] lg:text-[7.25rem]">
+                Oscar
               </span>
-              <span className="mt-4 flex -skew-x-12 justify-center rounded-md bg-violet py-1.5 shadow-[0_10px_24px_-12px_rgb(var(--violet)/0.9)] sm:mt-5 sm:py-2">
-                <span className="skew-x-12 whitespace-nowrap pl-[0.4em] font-names text-[0.95rem] font-bold tracking-[0.4em] text-on-accent sm:text-[1.2rem] lg:text-[1.5rem]">
+              <span className="mt-3 flex items-center justify-center gap-3 sm:mt-4 md:justify-start">
+                <span aria-hidden className="h-1 w-10 rounded-full bg-[#E8B64A] sm:w-14" />
+                <span className="whitespace-nowrap font-names text-base font-bold tracking-[0.35em] text-ink-muted sm:text-xl lg:text-2xl">
                   Gaming Images
                 </span>
               </span>
@@ -184,17 +179,10 @@ export default async function HomePage() {
       </section>
 
       {/* Showcase: a real banner made with OSCAR */}
-      <section className="relative overflow-hidden border-y border-border bg-bg-soft/60">
-        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-20">
+      <section className="border-b border-border bg-card">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
           <div className="text-center">
-            <p className="flex items-center justify-center gap-4">
-              <span aria-hidden className="h-px w-12 bg-violet/40 sm:w-20" />
-              <span className="rounded-full border border-violet/30 bg-violet/10 px-4 py-1 text-sm font-semibold text-violet-soft">
-                ผลงานจริงจาก OSCAR
-              </span>
-              <span aria-hidden className="h-px w-12 bg-violet/40 sm:w-20" />
-            </p>
-            <h2 className="mt-5 text-3xl font-bold leading-tight text-ink sm:text-5xl">
+            <h2 className="text-3xl font-bold leading-tight text-ink sm:text-4xl">
               ป้ายสวยระดับมืออาชีพ
               <span className="mt-1 block">ทำเองได้ในไม่กี่นาที</span>
             </h2>
@@ -203,33 +191,30 @@ export default async function HomePage() {
             </p>
           </div>
           <div className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_430px]">
-            <ul className="mx-auto w-full max-w-xl space-y-3">
+            <ul className="mx-auto w-full max-w-xl divide-y divide-border border-y border-border">
               {FEATURES.map((f) => (
-                <li key={f} className="card flex items-center gap-3 rounded-full px-4 py-3 text-ink">
-                  <span className="accent-fill flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
-                    <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden />
-                  </span>
+                <li key={f} className="flex items-center gap-3 py-3.5 text-ink">
+                  <Check className="h-5 w-5 shrink-0 text-violet-soft" strokeWidth={2.25} aria-hidden />
                   <span className="text-sm sm:text-base">{f}</span>
                 </li>
               ))}
-              <li className="flex justify-center pt-3 lg:justify-start">
+              <li className="flex justify-center border-none pt-6 lg:justify-start">
                 <Link href="/sort" className="btn-primary rounded-full px-8">
                   เริ่มทำป้าย
                 </Link>
               </li>
             </ul>
-            <figure className="relative mx-auto w-full max-w-[430px] rotate-1">
-              <div aria-hidden className="absolute -inset-4 rounded-[32px] bg-violet/25 blur-2xl" />
-              <div className="relative rounded-[24px] border-4 border-card bg-card shadow-[0_30px_70px_-25px_rgb(var(--violet)/0.55)]">
+            <figure className="relative mx-auto w-full max-w-[430px]">
+              <div className="overflow-hidden rounded-2xl border border-border">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/showcase/sample-banner.jpg"
                   alt="ตัวอย่างป้ายขายไอดี Rov ที่ทำจากเว็บ OSCAR"
                   loading="lazy"
-                  className="block w-full rounded-[20px]"
+                  className="block w-full"
                 />
               </div>
-              <figcaption className="accent-fill absolute -top-3 left-5 rounded-full px-3.5 py-1 text-xs font-bold">ตัวอย่างจริง</figcaption>
+              <figcaption className="mt-2 text-center text-xs text-ink-muted">ตัวอย่างป้ายจริงที่ทำจากเว็บนี้</figcaption>
             </figure>
           </div>
         </div>
@@ -238,8 +223,7 @@ export default async function HomePage() {
       {/* How it works: the four steps, as phone screenshots linked by arrows */}
       <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:py-20">
         <div className="text-center">
-          <p className="text-sm font-semibold text-violet-soft">วิธีทำป้าย</p>
-          <h2 className="mt-3 text-3xl font-bold text-ink sm:text-4xl">ทำป้ายใน 4 ขั้นตอน</h2>
+          <h2 className="text-3xl font-bold text-ink sm:text-4xl">ทำป้ายใน 4 ขั้นตอน</h2>
           <p className="mt-2 text-sm text-ink-muted lg:hidden">ปัดซ้าย-ขวาเพื่อดูแต่ละขั้นตอน</p>
         </div>
         <ol className="-mx-4 mt-8 flex snap-x snap-mandatory items-start gap-2 overflow-x-auto px-6 pb-4 pt-4 lg:mx-0 lg:justify-between lg:overflow-visible lg:px-0">
@@ -247,11 +231,11 @@ export default async function HomePage() {
             <li key={step.n} className="flex shrink-0 snap-center items-start gap-2">
               <div className="w-[230px] text-center">
                 <div className="relative mx-auto w-[210px]">
-                  <span className="accent-fill absolute -left-3 -top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full font-display text-lg font-extrabold ring-4 ring-bg">
+                  <span className="accent-fill absolute -left-2.5 -top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full font-display text-base font-bold ring-4 ring-bg">
                     {step.n}
                   </span>
-                  <div className="rounded-[30px] bg-gradient-to-b from-violet-soft via-violet/20 to-violet-soft/70 p-[2px] shadow-[0_24px_60px_-24px_rgb(var(--violet)/0.55)]">
-                    <div className="overflow-hidden rounded-[28px] border-[5px] border-[#07070d] bg-black">
+                  <div className="rounded-[28px] border border-border bg-card p-1.5">
+                    <div className="overflow-hidden rounded-[22px] bg-black">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={step.img} alt={`ขั้นตอนที่ ${step.n}: ${step.title}`} loading="lazy" className="block w-full" />
                     </div>

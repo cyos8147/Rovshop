@@ -395,13 +395,13 @@ function linedUp(edges: number[], targets: number[]) {
   return [...new Set(targets.filter((t) => edges.some((e) => Math.abs(t - e) < 0.5)).map((t) => Math.round(t)))];
 }
 
-// Controls on the right (below on phones), live preview on the left.
-// The banner being made sits on top, full width, with every control below it;
-// on wide screens it stays on the left (kept in view while scrolling) and the controls go right.
+// Live preview on the left, kept in view while scrolling, and every menu in a
+// column on the right (tablets and up), so each choice shows on the banner at once.
+// Phones: the banner on top, full width, with the menus below it.
 export function StepLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
   return (
-    <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-      <div className="min-w-0 lg:sticky lg:top-[133px] lg:max-h-[calc(100vh-148px)] lg:overflow-y-auto">{preview}</div>
+    <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_340px] md:items-start md:gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-6">
+      <div className="min-w-0 md:sticky md:top-[133px] md:max-h-[calc(100vh-148px)] md:overflow-y-auto">{preview}</div>
       <div className="min-w-0 space-y-4">{children}</div>
     </div>
   );
@@ -423,7 +423,7 @@ export function BackgroundStep({
   skins: BannerSkin[];
   watermark: BannerWatermark;
   shop?: ShopPick[];
-  // The accessories picker (อุปกรณ์เสริม), shown first.
+  // The accessories picker (อุปกรณ์เสริม), shown after the shop backgrounds.
   extras?: ReactNode;
 }) {
   const chooserRef = useRef<HTMLInputElement>(null);
@@ -433,8 +433,8 @@ export function BackgroundStep({
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
-      {extras}
       {shop.length > 0 ? <ShopPicker shop={shop} design={design} setDesign={setDesign} /> : null}
+      {extras}
       <div className="card space-y-3 p-4">
         <div>
           <h2 className="font-semibold text-ink">รูปพื้นหลัง (อยู่เหนือแถวสกิน)</h2>
@@ -666,7 +666,7 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
           ))}
         </div>
       ) : null}
-      <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+      <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-2">
         {shown.map((item) => {
           const on = isOn(item);
           const order = item.kind === "HERO" && heroes.length > 1 ? heroes.findIndex((h) => h.id === item.id) + 1 : 0;

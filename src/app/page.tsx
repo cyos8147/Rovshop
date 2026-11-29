@@ -109,7 +109,7 @@ function RecentBanners({ rows }: { rows: PurchasedBanner[] }) {
 }
 
 export default async function HomePage() {
-  const [settings, skinCount, session] = await Promise.all([getSettings(), prisma.skin.count(), getSession()]);
+  const [settings, session] = await Promise.all([getSettings(), getSession()]);
   // Signed-in members can grab their latest banners again straight from here.
   const recent =
     session?.user?.role === "MEMBER" ? await memberBanners(session.user.id, { take: 4, availableOnly: true }) : [];

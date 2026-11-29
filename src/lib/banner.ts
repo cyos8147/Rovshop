@@ -855,42 +855,9 @@ function drawHeader(
           { text: num, color: theme.accent },
           { text: " บาท", color: theme.text, scale: 0.6 },
         ];
-    place("price", PAD, H - 196, () => {
-      const size = 118;
-      const baseline = H - 58;
-      // Fit like drawRuns does, then measure the plate around the text.
-      let s = size;
-      const width = () =>
-        runs.reduce((w, r) => {
-          ctx.font = `800 ${Math.round(s * (r.scale ?? 1))}px ${font}`;
-          return w + ctx.measureText(r.text).width;
-        }, 0);
-      while (s > 22 && width() > innerW - 44) s -= 2;
-      const plate = { x: PAD - 22, y: baseline - s * 0.98 - 10, w: width() + 44, h: s * 1.2 + 20 };
-      ctx.save();
-      roundRect(ctx, plate.x, plate.y, plate.w, plate.h, 24);
-      const fill = ctx.createLinearGradient(0, plate.y, 0, plate.y + plate.h);
-      fill.addColorStop(0, "rgba(0,0,0,0.72)");
-      fill.addColorStop(1, "rgba(0,0,0,0.45)");
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.shadowColor = theme.accent;
-      ctx.shadowBlur = 26;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = theme.accent;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 0.18;
-      ctx.beginPath();
-      ctx.moveTo(plate.x + 24, plate.y + 6);
-      ctx.lineTo(plate.x + plate.w - 24, plate.y + 6);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-      drawRuns(ctx, runs, PAD, baseline, s, innerW, font, 800, "rgba(0,0,0,0.55)", 1);
-      return plate;
-    });
+    // Big price text on its own: no plate or dark outline behind it (the soft
+    // shadow every text gets keeps it readable; glow comes from the aura level).
+    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 800, 1));
   }
   if (info.detail.trim()) {
     place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));

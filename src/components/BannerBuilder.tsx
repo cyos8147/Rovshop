@@ -28,7 +28,7 @@ import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { Check as CheckIcon, ImagePlus, X } from "lucide-react";
+import { Check as CheckIcon, ImagePlus, PanelRightClose, PanelRightOpen, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -395,14 +395,64 @@ function linedUp(edges: number[], targets: number[]) {
   return [...new Set(targets.filter((t) => edges.some((e) => Math.abs(t - e) < 0.5)).map((t) => Math.round(t)))];
 }
 
+const MENU_HIDDEN_KEY = "oscar-menu-hidden";
+
 // Live preview on the left, kept in view while scrolling, and every menu in a
 // column on the right (tablets and up), so each choice shows on the banner at once.
-// Phones: the banner on top, full width, with the menus below it.
+// The menu column can be hidden to see the banner bigger (remembered in this browser).
+// Phones: the banner on top, full width, with the menus below it (no hiding).
 export function StepLayout({ preview, children }: { preview: ReactNode; children: ReactNode }) {
+  const [menuHidden, setMenuHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setMenuHidden(window.localStorage.getItem(MENU_HIDDEN_KEY) === "1");
+    } catch {
+      // storage blocked: the menu starts shown
+    }
+  }, []);
+  const toggleMenu = (hide: boolean) => {
+    setMenuHidden(hide);
+    try {
+      window.localStorage.setItem(MENU_HIDDEN_KEY, hide ? "1" : "0");
+    } catch {
+      // storage blocked: the choice lasts until the page is left
+    }
+  };
+
   return (
-    <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_340px] md:items-start md:gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-6">
-      <div className="min-w-0 md:sticky md:top-[133px] md:max-h-[calc(100vh-148px)] md:overflow-y-auto">{preview}</div>
-      <div className="min-w-0 space-y-4">{children}</div>
+    <div
+      className={`mt-4 grid gap-6 md:items-start ${
+        menuHidden ? "" : "md:grid-cols-[minmax(0,1fr)_340px] md:gap-5 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-6"
+      }`}
+    >
+      <div
+        className={`min-w-0 ${
+          menuHidden ? "md:mx-auto md:w-full md:max-w-[820px]" : "md:sticky md:top-[133px] md:max-h-[calc(100vh-148px)] md:overflow-y-auto"
+        }`}
+      >
+        {menuHidden ? (
+          <div className="mb-2 hidden justify-end md:flex">
+            <button type="button" onClick={() => toggleMenu(false)} className="btn-primary inline-flex items-center gap-1.5 py-1.5 text-sm">
+              <PanelRightOpen className="h-4 w-4" strokeWidth={2} aria-hidden />
+              แสดงเมนู
+            </button>
+          </div>
+        ) : null}
+        {preview}
+      </div>
+      <div className={`min-w-0 space-y-4 ${menuHidden ? "md:hidden" : ""}`}>
+        <div className="hidden justify-end md:flex">
+          <button
+            type="button"
+            onClick={() => toggleMenu(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-ink-muted transition hover:border-violet-soft hover:text-violet-soft"
+          >
+            <PanelRightClose className="h-4 w-4" strokeWidth={2} aria-hidden />
+            ซ่อนเมนู (ดูป้ายใหญ่ขึ้น)
+          </button>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

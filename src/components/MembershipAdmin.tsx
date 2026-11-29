@@ -155,7 +155,7 @@ export function PricingForm({
       </div>
       <p className="text-xs text-ink-muted">
         ราคาพื้นหลัง ตัวละคร และกรอบ ตั้งที่{" "}
-        <a href="/admin/shop" className="text-gold hover:underline">
+        <a href="/admin/shop" className="text-gold-ink hover:underline">
           ร้านพื้นหลัง/กรอบ
         </a>{" "}
         (ตั้งทีละชิ้น หรือทั้งแท็บพร้อมกัน)
@@ -165,7 +165,7 @@ export function PricingForm({
         {slipAutoVerify ? (
           <span className="text-emerald-300">เปิดใช้งาน</span>
         ) : (
-          <span className="text-gold">ยังไม่ได้ตั้งค่า — ทุกสลิปจะรอแอดมินอนุมัติที่เมนู &quot;การชำระเงิน&quot;</span>
+          <span className="text-gold-ink">ยังไม่ได้ตั้งค่า — ทุกสลิปจะรอแอดมินอนุมัติที่เมนู &quot;การชำระเงิน&quot;</span>
         )}
       </p>
       <button type="submit" disabled={pending} className="btn-primary">

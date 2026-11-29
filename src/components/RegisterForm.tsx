@@ -63,17 +63,17 @@ export function RegisterForm({ callbackUrl, bonusText }: { callbackUrl: string; 
       </button>
       <p className="text-center text-xs text-ink-muted">
         การสมัครถือว่ายอมรับ{" "}
-        <Link href="/terms" className="text-gold hover:underline">
+        <Link href="/terms" className="text-gold-ink hover:underline">
           เงื่อนไขการใช้บริการ
         </Link>{" "}
         และ{" "}
-        <Link href="/privacy" className="text-gold hover:underline">
+        <Link href="/privacy" className="text-gold-ink hover:underline">
           นโยบายความเป็นส่วนตัว
         </Link>
       </p>
       <p className="text-center text-sm text-ink-muted">
         มีบัญชีแล้ว?{" "}
-        <Link href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="text-gold hover:underline">
+        <Link href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} className="text-gold-ink hover:underline">
           เข้าสู่ระบบ
         </Link>
       </p>

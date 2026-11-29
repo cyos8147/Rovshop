@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "นโยบายความเป
 export default async function PrivacyPage() {
   const { contactUrl } = await getSettings();
   const contact = contactUrl ? (
-    <a href={contactUrl} target="_blank" rel="noopener noreferrer" className="text-gold hover:underline">
+    <a href={contactUrl} target="_blank" rel="noopener noreferrer" className="text-gold-ink hover:underline">
       ช่องทางติดต่อแอดมิน
     </a>
   ) : (

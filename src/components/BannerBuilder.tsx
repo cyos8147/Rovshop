@@ -28,6 +28,7 @@ import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
+import { Check as CheckIcon, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -245,7 +246,7 @@ export function BannerPreview({
                 setDesign?.((d) => ({ ...d, layout: {} }));
                 setSelected(null);
               }}
-              className="ml-auto text-ink-muted underline hover:text-gold"
+              className="ml-auto text-ink-muted underline hover:text-gold-ink"
             >
               คืนตำแหน่งทั้งหมด
             </button>
@@ -476,7 +477,7 @@ export function BackgroundStep({
             เอารูปออก
           </button>
         </div>
-        {notice ? <p className="text-xs text-gold">{notice}</p> : null}
+        {notice ? <p className="text-xs text-gold-ink">{notice}</p> : null}
         {design.background || shopBackground ? (
           <label className="block space-y-1 text-sm">
             <span className="flex justify-between text-ink-muted">
@@ -643,8 +644,11 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
             }}
             className={kind === k.key ? "btn-primary" : "btn-secondary"}
           >
-            {k.label}
-            {countOf(k.key) ? (k.key === "HERO" ? ` ✓${countOf(k.key)}` : " ✓") : ""}
+            <span className="inline-flex items-center gap-1">
+              {k.label}
+              {countOf(k.key) ? <CheckIcon className="h-4 w-4" strokeWidth={2.5} aria-label="เลือกแล้ว" /> : null}
+              {countOf(k.key) && k.key === "HERO" ? countOf(k.key) : null}
+            </span>
           </button>
         ))}
       </div>
@@ -694,14 +698,14 @@ function ShopPicker({ shop, design, setDesign }: { shop: ShopPick[]; design: Ban
                   </span>
                 </span>
                 {order ? (
-                  <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-accent">
+                  <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-gold">
                     {order}
                   </span>
                 ) : null}
               </span>
               <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
                 <span className="truncate text-ink">{item.name}</span>
-                <span className="shrink-0 text-gold">{item.priceCents > 0 ? `${coins(item.priceCents)} โทเคน` : "0 โทเคน"}</span>
+                <span className="shrink-0 text-gold-ink">{item.priceCents > 0 ? `${coins(item.priceCents)} โทเคน` : "0 โทเคน"}</span>
               </span>
             </button>
           );
@@ -805,7 +809,7 @@ function StickerSection({ design, setDesign }: { design: BannerDesign; setDesign
             event.target.value = "";
           }}
         />
-        {note ? <p className="text-xs text-gold">{note}</p> : null}
+        {note ? <p className="text-xs text-gold-ink">{note}</p> : null}
         {stickers.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {stickers.map((st, i) => (
@@ -818,7 +822,7 @@ function StickerSection({ design, setDesign }: { design: BannerDesign; setDesign
                   onClick={() => removeSticker(setDesign, st.id)}
                   className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-bg text-xs text-rose-300 shadow"
                 >
-                  ✕
+                  <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
                 </button>
               </div>
             ))}
@@ -1264,7 +1268,7 @@ export function PayStep({
 
           <div className="flex items-baseline justify-between border-t border-border pt-3">
             <span className="text-ink-muted">รวมทั้งหมด</span>
-            <span className="text-2xl font-bold text-gold">
+            <span className="text-2xl font-bold text-gold-ink">
               {isAdmin ? "0 โทเคน (แอดมิน)" : onPlan && itemsCents === 0 ? "รวมในรายเดือน" : isPaid ? "จ่ายแล้ว" : `${coins(costCents)} โทเคน`}
             </span>
           </div>
@@ -1277,7 +1281,7 @@ export function PayStep({
           {!isAdmin && (!onPlan || itemsCents > 0) ? (
             <p className="text-xs text-ink-muted">
               โทเคนคงเหลือ <span className="font-semibold text-ink">{coins(balance)}</span> ·{" "}
-              <a href="/account" className="text-gold hover:underline">
+              <a href="/account" className="text-gold-ink hover:underline">
                 เติมโทเคน
               </a>
             </p>
@@ -1301,14 +1305,14 @@ export function PayStep({
           {!isPaid && !isAdmin ? (
             <p className="text-center text-xs text-ink-muted">
               จ่ายครั้งเดียวต่อป้าย ดาวน์โหลดซ้ำได้ภายใน {BANNER_KEEP_DAYS} วันที่{" "}
-              <a href="/account/history" className="text-gold hover:underline">
+              <a href="/account/history" className="text-gold-ink hover:underline">
                 ประวัติการซื้อ
               </a>
               {wallet.planPrice > 0 ? (
                 <>
                   {" "}
                   · ทำบ่อย?{" "}
-                  <a href="/account" className="text-gold hover:underline">
+                  <a href="/account" className="text-gold-ink hover:underline">
                     รายเดือน {(wallet.planFullPrice ?? 0) > wallet.planPrice ? <s className="text-ink-muted">{wallet.planFullPrice}</s> : null}{" "}
                     {wallet.planPrice} โทเคน ไม่จำกัด
                   </a>
@@ -1342,7 +1346,7 @@ function GuestPanel({ wallet, costCents }: { wallet: SorterWallet; costCents: nu
       <a href="/register?callbackUrl=%2Fsort" className="btn-primary block">
         สมัครสมาชิก
       </a>
-      <a href="/login?callbackUrl=%2Fsort" className="block text-sm text-gold hover:underline">
+      <a href="/login?callbackUrl=%2Fsort" className="block text-sm text-gold-ink hover:underline">
         มีบัญชีแล้ว? เข้าสู่ระบบ
       </a>
     </div>

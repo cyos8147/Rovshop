@@ -26,6 +26,7 @@ import {
   readNames,
   type Rect,
 } from "@/lib/screenshot-split";
+import { X } from "lucide-react";
 
 type SplitSkin = { id: string; name: string; hasImage: boolean };
 // A skin that already has a picture: a new screenshot is compared with it, and
@@ -750,8 +751,9 @@ export function AutoSplitter({
             </button>
           ) : null}
           {phase === "review" || phase === "done" ? (
-            <button type="button" onClick={close} className="btn-secondary" aria-label="ปิดหน้าตรวจ">
-              ✕ ปิด
+            <button type="button" onClick={close} className="btn-secondary inline-flex items-center gap-1.5" aria-label="ปิดหน้าตรวจ">
+              <X className="h-4 w-4" strokeWidth={2} aria-hidden />
+              ปิด
             </button>
           ) : null}
         </div>
@@ -797,7 +799,7 @@ export function AutoSplitter({
                     </p>
                   ) : null}
                   {imageNotes[imageIndex]?.guessed ? (
-                    <p className="w-full text-xs text-gold-soft">อ่านชื่อฮีโร่ในภาพนี้ไม่ได้ จึงใช้ชื่อจากภาพอื่น ตรวจให้แน่ใจว่าใช่ฮีโร่นี้</p>
+                    <p className="w-full text-xs text-gold-ink">อ่านชื่อฮีโร่ในภาพนี้ไม่ได้ จึงใช้ชื่อจากภาพอื่น ตรวจให้แน่ใจว่าใช่ฮีโร่นี้</p>
                   ) : null}
                   {!fixedHeroName ? (
                     <label className="block w-56">
@@ -890,7 +892,7 @@ export function AutoSplitter({
                           <p className="text-[11px] text-rose-300">ชื่ออาจอ่านไม่ครบ ตรวจกับภาพอีกครั้ง</p>
                         ) : null}
                         {row.variantOf !== null && row.skinId === NEW ? (
-                          <p className="text-[11px] text-gold-soft">
+                          <p className="text-[11px] text-gold-ink">
                             {row.evo
                               ? `อ่านเลเวลจากป้ายได้ ${row.evo} (ตรวจกับรูปอีกครั้ง)`
                               : "หลายเลเวล/หลายแบบ: อ่านเลเวลไม่ได้ แก้ชื่อใส่เลข EVO เองได้"}

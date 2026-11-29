@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { deleteHeroesAction, renameOrMergeHeroAction } from "@/lib/actions/skins";
 import { HeroCheck } from "@/components/HeroCheck";
+import { ChevronLeft } from "lucide-react";
 
 export const metadata: Metadata = { title: "ตรวจกับรายการอ้างอิง" };
 
@@ -15,8 +16,9 @@ export default async function HeroCheckPage() {
   return (
     <div className="space-y-4">
       <div>
-        <Link href="/admin/skins" className="text-sm text-ink-muted hover:text-gold">
-          ← คลังสกิน
+        <Link href="/admin/skins" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-gold-ink">
+          <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
+          คลังสกิน
         </Link>
         <h1 className="mt-1 text-2xl font-bold text-ink">ตรวจกับรายการอ้างอิง</h1>
         <p className="mt-1 text-sm text-ink-muted">

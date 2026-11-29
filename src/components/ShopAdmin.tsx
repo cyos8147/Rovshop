@@ -214,7 +214,7 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         ) : null}
         {groups.map((group) => (
           <section key={group} className="space-y-2">
-            <h3 className="text-sm font-semibold text-gold-soft">{group || "ไม่มีหมวด"}</h3>
+            <h3 className="text-sm font-semibold text-gold-ink">{group || "ไม่มีหมวด"}</h3>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {shown
                 .filter((i) => i.category === group)
@@ -349,7 +349,7 @@ function ItemCard({
         >
           ลบ
         </button>
-        <span className="text-xs text-ink-muted">{changed ? <span className="text-gold">ยังไม่บันทึก</span> : note}</span>
+        <span className="text-xs text-ink-muted">{changed ? <span className="text-gold-ink">ยังไม่บันทึก</span> : note}</span>
       </div>
     </div>
   );

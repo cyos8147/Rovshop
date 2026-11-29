@@ -24,7 +24,7 @@ export default async function RegisterPage({
     <div className="mx-auto max-w-md px-4 py-12">
       <LogoMark className="mx-auto mb-3 h-12 w-12" />
       <h1 className="text-center text-2xl font-bold text-ink">
-        สมัครสมาชิก{bonus ? <> รับ <span className="text-gold">{bonus} โทเคน</span></> : null}
+        สมัครสมาชิก{bonus ? <> รับ <span className="text-gold-ink">{bonus} โทเคน</span></> : null}
       </h1>
       <p className="mt-2 text-center text-sm text-ink-muted">
         สมัครด้วยอีเมล ไม่มีค่ารายเดือน จ่ายเฉพาะตอนดาวน์โหลด {formatCoins(settings.skinPriceCents)} โทเคนต่อสกิน

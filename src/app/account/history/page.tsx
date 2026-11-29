@@ -7,6 +7,7 @@ import { formatCoins } from "@/lib/coins";
 import { memberBanners } from "@/lib/purchases";
 import { BANNER_KEEP_DAYS, bannerExpiresAt } from "@/lib/retention";
 import { purgeExpiredBannersQuietly } from "@/lib/banner-cleanup";
+import { ChevronLeft } from "lucide-react";
 
 export const metadata: Metadata = { title: "ประวัติการซื้อ" };
 
@@ -25,20 +26,21 @@ export default async function PurchaseHistoryPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
-      <Link href="/account" className="text-sm text-ink-muted hover:text-gold">
-        ← บัญชีของฉัน
+      <Link href="/account" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-gold-ink">
+        <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
+        บัญชีของฉัน
       </Link>
       <h1 className="mt-2 text-2xl font-bold text-ink">ประวัติการซื้อ</h1>
       <p className="mt-1 text-sm text-ink-muted">ป้ายที่เคยซื้อ ดาวน์โหลดซ้ำได้ทุกเครื่อง ไม่เสียโทเคนเพิ่ม</p>
       <p className="mt-3 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm text-ink">
-        เก็บรูปป้ายไว้ <b className="text-gold">{BANNER_KEEP_DAYS} วัน</b> นับจากวันที่ซื้อ แล้วระบบจะลบอัตโนมัติ
+        เก็บรูปป้ายไว้ <b className="text-gold-ink">{BANNER_KEEP_DAYS} วัน</b> นับจากวันที่ซื้อ แล้วระบบจะลบอัตโนมัติ
         กรุณาดาวน์โหลดเก็บไว้ในเครื่องด้วย
       </p>
 
       {rows.length === 0 ? (
         <div className="card mt-6 p-8 text-center text-ink-muted">
           ยังไม่มีป้ายที่ซื้อ ·{" "}
-          <Link href="/sort" className="text-gold hover:underline">
+          <Link href="/sort" className="text-gold-ink hover:underline">
             ไปทำป้าย
           </Link>
         </div>

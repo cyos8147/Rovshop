@@ -253,8 +253,8 @@ export function isLightTheme(key: BannerThemeKey) {
 
 // Soft glow behind text so it reads over any picture: dark under light text, light under dark text.
 let textGlow = "rgba(0,0,0,0.8)";
-// Set per render from design.textAura.
-let auraOn = true;
+// Set per render from design.auraLevel: 0 = no glow (the default), up to 1 = full.
+let auraScale = 0;
 
 // A colour moved toward white (amount > 0) or black (amount < 0).
 function tint(hex: string, amount: number) {
@@ -290,8 +290,10 @@ export type BannerDesign = {
   stickers?: { id: string; src: string }[];
   // How much a background picture is faded (0-0.8) so the text stands out.
   bgDim?: number;
-  // Glowing "aura" and metallic shine on the big text (default on).
+  // Old on/off switch for the text glow, no longer read (kept so saved designs still load).
   textAura?: boolean;
+  // Glowing "aura" and metallic shine on the big text: 0 = none (default), up to 1 = full.
+  auraLevel?: number;
   // Accessories (kill banners, buttons, ...) drawn on the header, each movable.
   decorations?: DecorationPick[];
 };
@@ -542,7 +544,7 @@ function drawRuns(
     return w;
   };
   while (s > 22 && measure() > maxW) s -= 2;
-  const glow = auraOn ? aura : 0;
+  const glow = aura * auraScale;
   if (glow > 0) {
     // Aura: the text blurred in its own colour, twice (wide and close), behind the letters.
     ctx.save();
@@ -946,7 +948,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   ctx.fillRect(0, 0, WIDTH, height);
 
   textGlow = isLightTheme(design.theme) ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.8)";
-  auraOn = design.textAura !== false;
+  auraScale = Math.min(1, Math.max(0, design.auraLevel ?? 0));
   const stickers = (design.stickers ?? [])
     .map((st, i) => ({ id: st.id, img: stickerImages[i] }))
     .filter((st): st is { id: string; img: HTMLImageElement } => Boolean(st.img));

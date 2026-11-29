@@ -1054,3 +1054,135 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   }
   return boxes;
 }
+
+// --- Smart arrangement ("AI จัดเรียงให้อัตโนมัติ") ------------------------------------
+//
+// Given where every header part sits in the automatic layout (boxes from a
+// render with no layout), place them the way a designer would:
+//   - the text in a column on the left: code, title, stats and chips from the
+//     top; instalment, price and details from the bottom; each shrunk to fit;
+//   - kill banners filling the gap between those two groups, in one or two columns;
+//   - the characters together in the right-hand side, standing on the bottom edge;
+//   - buttons and other small accessories in a row in the top-right corner;
+//   - pasted pictures in the left gap when there are no kill banners.
+export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullable<BannerDesign["layout"]> {
+  const W = BANNER_WIDTH;
+  const H = BANNER_HEADER_HEIGHT;
+  const layout: NonNullable<BannerDesign["layout"]> = {};
+  const byKey = new Map(boxes.map((b) => [b.key, b]));
+  // Placement that puts box b with its top-left at (x, y), scaled by s.
+  const put = (b: BannerBox, x: number, y: number, s: number) => {
+    layout[b.key] = { scale: Math.round(s * 1000) / 1000, dx: x - b.ax - (b.x - b.ax) * s, dy: y - b.ay - (b.y - b.ay) * s };
+  };
+  const kindOf = (key: string) => design.decorations?.find((d) => `deco-${d.id}` === key)?.kind;
+  const chars = boxes.filter((b) => b.key.startsWith("chr-"));
+  const pics = boxes.filter((b) => b.key.startsWith("pic-"));
+  const kills = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) === "KILL");
+  const smalls = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) !== "KILL");
+
+  // Text column
+  const colRight = chars.length ? W * 0.58 : W * 0.62;
+  const maxW = colRight - PAD;
+  let top = 26;
+  for (const key of ["code", "title", "stats", "chips"] as const) {
+    const b = byKey.get(key);
+    if (!b) continue;
+    const s = Math.min(1, maxW / b.w);
+    put(b, PAD, top, s);
+    top += b.h * s + 2;
+  }
+  let bottom = H - 16;
+  for (const key of ["detail", "price", "installment"] as const) {
+    const b = byKey.get(key);
+    if (!b) continue;
+    const s = Math.min(1, maxW / b.w);
+    bottom -= b.h * s;
+    put(b, PAD, bottom, s);
+    bottom -= 2;
+  }
+  const band = { top: top + 10, bottom: bottom - 10 };
+  const bandH = band.bottom - band.top;
+
+  // Kill banners in the gap, in one or two columns, as large as fits (up to 360px wide).
+  let leftGapUsed = false;
+  if (kills.length && bandH >= 70) {
+    const gap = 10;
+    let best = { cols: 1, w: 0 };
+    for (let cols = 1; cols <= 2; cols++) {
+      const rows = Math.ceil(kills.length / cols);
+      const cellW = Math.min(360, (maxW - (cols - 1) * gap) / cols);
+      let ratio = 0; // sum over rows of the tallest banner's height per pixel of width
+      for (let r = 0; r < rows; r++) {
+        ratio += Math.max(...kills.slice(r * cols, r * cols + cols).map((b) => b.h / b.w));
+      }
+      const w = Math.min(cellW, (bandH - (rows - 1) * gap) / ratio);
+      if (w > best.w) best = { cols, w };
+    }
+    if (best.w >= 140) {
+      const rows = Math.ceil(kills.length / best.cols);
+      const rowH = Array.from({ length: rows }, (_, r) =>
+        Math.max(...kills.slice(r * best.cols, r * best.cols + best.cols).map((b) => (b.h / b.w) * best.w))
+      );
+      const used = rowH.reduce((a, h) => a + h, 0) + (rows - 1) * gap;
+      let y = band.top + (bandH - used) / 2;
+      for (let r = 0; r < rows; r++) {
+        kills.slice(r * best.cols, r * best.cols + best.cols).forEach((b, c) => {
+          const s = best.w / b.w;
+          put(b, PAD + c * (best.w + gap), y + (rowH[r] - b.h * s) / 2, s);
+        });
+        y += rowH[r] + gap;
+      }
+      leftGapUsed = true;
+    }
+  }
+  // Pasted pictures in the gap when the kill banners did not take it.
+  if (!leftGapUsed && pics.length && bandH >= 90) {
+    const gap = 12;
+    const cellW = (maxW - (pics.length - 1) * gap) / pics.length;
+    pics.forEach((b, i) => {
+      const s = Math.min(cellW / b.w, bandH / b.h, 1.4);
+      put(b, PAD + i * (cellW + gap), band.top + (bandH - b.h * s) / 2, s);
+    });
+  }
+
+  // Characters: together on the right, standing on the bottom edge, as large as
+  // the room right of the left-hand content allows (their pictures have
+  // transparent edges, so they may tuck a little behind it).
+  if (chars.length) {
+    const u = {
+      x: Math.min(...chars.map((b) => b.x)),
+      y: Math.min(...chars.map((b) => b.y)),
+      r: Math.max(...chars.map((b) => b.x + b.w)),
+      b: Math.max(...chars.map((b) => b.y + b.h)),
+    };
+    const leftParts = boxes.filter((b) => layout[b.key] && !b.key.startsWith("chr-") && (layout[b.key]!.dx + b.x) < W / 2);
+    const contentRight = Math.max(
+      PAD + 200,
+      ...leftParts.map((b) => {
+        const p = layout[b.key]!;
+        return b.ax + p.dx + (b.x - b.ax) * p.scale + b.w * p.scale;
+      })
+    );
+    const roomW = W - (contentRight - 110) - 8;
+    const s = Math.min(1, roomW / (u.r - u.x), H / (u.b - u.y));
+    const left = W - 8 - (u.r - u.x) * s;
+    const topY = H - (u.b - u.y) * s;
+    for (const b of chars) put(b, left + (b.x - u.x) * s, topY + (b.y - u.y) * s, s);
+  }
+
+  // Small accessories: one row in the top-right corner.
+  if (smalls.length) {
+    const size = 76;
+    const gap = 8;
+    const perRow = Math.max(1, Math.floor((W - 20 - colRight + gap) / (size + gap)));
+    smalls.forEach((b, i) => {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, smalls.length - row * perRow);
+      const k = i % perRow;
+      const s = Math.min(size / b.w, size / b.h);
+      const x = W - 20 - (inRow - k) * (size + gap) + gap + (size - b.w * s) / 2;
+      put(b, x, 20 + row * (size + gap) + (size - b.h * s) / 2, s);
+    });
+  }
+  return layout;
+}

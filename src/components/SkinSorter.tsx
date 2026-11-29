@@ -12,6 +12,7 @@ import {
   EMPTY_INFO,
   EFFECTS,
   FEATURED_FRAMES,
+  FEATURED_SIZES,
   MAX_FEATURED,
   type EffectKey,
   type BannerDesign,
@@ -55,6 +56,7 @@ type Saved = {
   decorations?: string[];
   featured?: string[];
   featuredFrame?: string;
+  featuredSize?: number;
   effects?: string[];
   effectAmount?: number;
   effectSeed?: number;
@@ -142,6 +144,7 @@ export function SkinSorter({
         auraLevel: typeof saved.auraLevel === "number" ? saved.auraLevel : d.auraLevel,
         featuredFrame:
           saved.featuredFrame && saved.featuredFrame in FEATURED_FRAMES ? (saved.featuredFrame as FeaturedFrame) : d.featuredFrame,
+        featuredSize: typeof saved.featuredSize === "number" ? saved.featuredSize : d.featuredSize,
         effects: Array.isArray(saved.effects) ? (saved.effects.filter((e) => e in EFFECTS) as EffectKey[]) : d.effects,
         effectAmount: typeof saved.effectAmount === "number" ? saved.effectAmount : d.effectAmount,
         effectSeed: typeof saved.effectSeed === "number" ? saved.effectSeed : d.effectSeed,
@@ -170,6 +173,7 @@ export function SkinSorter({
         decorations: decoSelected,
         featured,
         featuredFrame: design.featuredFrame,
+        featuredSize: design.featuredSize,
         effects: design.effects,
         effectAmount: design.effectAmount,
         effectSeed: design.effectSeed,
@@ -179,7 +183,7 @@ export function SkinSorter({
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, decoSelected, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.effects, design.effectAmount, design.effectSeed]);
+  }, [loaded, selected, decoSelected, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.featuredSize, design.effects, design.effectAmount, design.effectSeed]);
 
   // Picked decorations (ones an admin has since deleted are dropped) go onto
   // the design every later step draws from.
@@ -391,6 +395,8 @@ export function SkinSorter({
               skins={ordered}
               featured={bannerDesign.featured ?? []}
               frame={design.featuredFrame ?? "gold"}
+              size={design.featuredSize ?? 2}
+              onSize={(v) => setDesign((d) => ({ ...d, featuredSize: v }))}
               onToggle={(id) =>
                 setFeatured((prev) =>
                   prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.filter((x) => selected.includes(x)), id].slice(0, MAX_FEATURED)
@@ -608,7 +614,11 @@ function FeaturedPicker({
   onToggle,
   onClear,
   onFrame,
+  size,
+  onSize,
 }: {
+  size: number;
+  onSize: (v: number) => void;
   skins: { id: string; name: string; heroName: string; imageUrl: string | null }[];
   featured: string[];
   frame: FeaturedFrame;
@@ -635,8 +645,27 @@ function FeaturedPicker({
           </span>
         </h2>
         <p className="mt-1 text-xs text-ink-muted">
-          สกินที่เลือกจะขึ้นเป็นการ์ดมีกรอบสวยๆ ในที่ว่างด้านขวาของส่วนหัวป้าย ใส่น้อยการ์ดจะใหญ่ ใส่มากจะเรียงหลายแถวให้พอดี ลากย้าย ย่อ ขยายได้ (ยังอยู่ในตารางสกินด้วย) ไม่คิดเงินเพิ่ม
+          สกินที่เลือกจะขึ้นเป็นการ์ดมีกรอบสวยๆ ที่มุมขวาล่างของส่วนหัวป้าย เลือกขนาดการ์ดได้ ใส่มากจะเรียงหลายแถวให้พอดี ลากย้าย ย่อ ขยายได้ (ยังอยู่ในตารางสกินด้วย) ไม่คิดเงินเพิ่ม
         </p>
+      </div>
+
+      {/* Card size */}
+      <div className="flex items-center gap-2 text-sm">
+        <span className="text-ink-muted">ขนาดการ์ด</span>
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-border p-1" role="radiogroup" aria-label="ขนาดการ์ดไฮไลท์">
+          {FEATURED_SIZES.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              role="radio"
+              aria-checked={size === f.value}
+              onClick={() => onSize(f.value)}
+              className={`rounded-lg px-3 py-1 ${size === f.value ? "bg-violet font-semibold text-on-accent" : "text-ink-muted hover:text-ink"}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Frame style */}

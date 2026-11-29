@@ -301,6 +301,8 @@ export type BannerDesign = {
   // the right and movable as one part (they stay in the grid too).
   featured?: string[];
   featuredFrame?: FeaturedFrame;
+  // Card size: 1 small, 2 medium (default), 3 large.
+  featuredSize?: number;
   // Decorative effects over the header picture (bubbles, sparkles, ...), how
   // many (1 few, 2 some, 3 lots) and the seed that places them.
   effects?: EffectKey[];
@@ -664,6 +666,15 @@ export const FEATURED_FRAMES = {
 } as const;
 export type FeaturedFrame = keyof typeof FEATURED_FRAMES;
 export const MAX_FEATURED = 8;
+// Tallest a highlighted card may be at each size (header is 600px tall).
+export const FEATURED_SIZES = [
+  { value: 1, label: "เล็ก", maxH: 200 },
+  { value: 2, label: "กลาง", maxH: 280 },
+  { value: 3, label: "ใหญ่", maxH: 400 },
+] as const;
+function featuredMaxH(design: BannerDesign) {
+  return (FEATURED_SIZES.find((f) => f.value === design.featuredSize) ?? FEATURED_SIZES[1]).maxH;
+}
 
 // Four-point sparkle.
 function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
@@ -1258,8 +1269,9 @@ function drawHeader(
   // Bubbles, sparkles and other effects over the picture, under the text.
   drawEffects(ctx, design, theme, WIDTH, H);
 
-  // Highlighted skins: framed cards filling the free space on the right (below
-  // the buttons), in one to three rows, as big as fits; moved as one part.
+  // Highlighted skins: framed cards in the bottom-right corner of the free space
+  // on the right (below the buttons), in one to three rows, no taller than the
+  // chosen card size, leaving room for everything else; moved as one part.
   if (featuredCards.length) {
     const region = { x: Math.round(WIDTH * 0.47), y: smallBottom, w: 0, h: 0 };
     region.w = WIDTH - 24 - region.x;
@@ -1270,15 +1282,15 @@ function drawHeader(
     let best = { rows: 1, cols: n, w: 0 };
     for (let r = 1; r <= Math.min(3, n); r++) {
       const c = Math.ceil(n / r);
-      const w = Math.min(300, (region.w - (c - 1) * gap) / c, ((region.h - (r - 1) * gap) / r) * aspect);
+      const w = Math.min(featuredMaxH(design) * aspect, (region.w - (c - 1) * gap) / c, ((region.h - (r - 1) * gap) / r) * aspect);
       if (w > best.w) best = { rows: r, cols: c, w };
     }
     const cw = Math.floor(best.w);
     const ch = Math.round(cw / aspect);
     const gw = best.cols * cw + (best.cols - 1) * gap;
     const gh = best.rows * ch + (best.rows - 1) * gap;
-    const gx = region.x + (region.w - gw) / 2;
-    const gy = region.y + (region.h - gh) / 2;
+    const gx = region.x + region.w - gw;
+    const gy = region.y + region.h - gh;
     const style: FeaturedFrame = design.featuredFrame && design.featuredFrame in FEATURED_FRAMES ? design.featuredFrame : "gold";
     place("featured", gx, gy, () => {
       featuredCards.forEach(({ skin, img }, k) => {
@@ -1680,7 +1692,8 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       put(b, x, 20 + row * (size + gap) + (size - b.h * s) / 2, s);
     });
   }
-  // Highlighted skins: as big as fits in the space right of the text, below the buttons.
+  // Highlighted skins: in the bottom-right of the space right of the text, below
+  // the buttons, never bigger than the chosen card size (so other parts keep room).
   if (featuredBox) {
     let textRight = PAD + 200;
     for (const b of boxes) {
@@ -1693,8 +1706,8 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
     const perRow = Math.max(1, Math.floor((W - 20 - colRight + 8) / 84));
     const y0 = smalls.length ? 20 + Math.ceil(smalls.length / perRow) * 84 + 8 : 24;
     const region = { x: x0, y: y0, w: W - 20 - x0, h: H - 20 - y0 };
-    const s = Math.min(1.6, region.w / featuredBox.w, region.h / featuredBox.h);
-    put(featuredBox, region.x + (region.w - featuredBox.w * s) / 2, region.y + (region.h - featuredBox.h * s) / 2, s);
+    const s = Math.min(1, region.w / featuredBox.w, region.h / featuredBox.h);
+    put(featuredBox, region.x + region.w - featuredBox.w * s, region.y + region.h - featuredBox.h * s, s);
   }
   return layout;
 }

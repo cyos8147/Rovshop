@@ -32,7 +32,7 @@ import type { ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Undo2, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -62,6 +62,8 @@ export function coins(cents: number) {
 type SetDesign = (update: (design: BannerDesign) => BannerDesign) => void;
 
 // --- Preview --------------------------------------------------------------------
+
+const TOOLS_KEY = "oscar-tools-open";
 
 // Editing toolbar styles.
 const TOOL_BTN =
@@ -225,6 +227,23 @@ export function BannerPreview({
   // place them neatly (see smartLayout). Takes a short moment on purpose so the
   // change reads as the arrangement being worked out.
   const [arranging, setArranging] = useState(false);
+  // The move/size panel can be folded away to save scrolling (remembered in this browser).
+  const [toolsOpen, setToolsOpen] = useState(true);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(TOOLS_KEY) === "0") setToolsOpen(false);
+    } catch {
+      // storage blocked: the panel starts open
+    }
+  }, []);
+  const setTools = (open: boolean) => {
+    setToolsOpen(open);
+    try {
+      window.localStorage.setItem(TOOLS_KEY, open ? "1" : "0");
+    } catch {
+      // storage blocked: the choice lasts until the page is left
+    }
+  };
   const autoArrange = async () => {
     if (!setDesign) return;
     setArranging(true);
@@ -337,8 +356,20 @@ export function BannerPreview({
     <div className="card relative overflow-hidden p-2">
       {editable ? (
         <div className="mb-2 space-y-2">
-          {/* Toolbar: history on the left, the AI arrange on the right */}
+          {/* Toolbar: fold toggle and history on the left, the AI arrange on the right */}
           <div className="flex items-center gap-1 rounded-2xl border border-border bg-bg-soft p-1.5">
+            <button
+              type="button"
+              onClick={() => setTools(!toolsOpen)}
+              aria-expanded={toolsOpen}
+              aria-label={toolsOpen ? "พับเครื่องมือ" : "กางเครื่องมือ"}
+              title={toolsOpen ? "พับเครื่องมือ (เลื่อนน้อยลง)" : "กางเครื่องมือปรับตำแหน่ง/ขนาด"}
+              className={`${TOOL_BTN} px-2`}
+            >
+              <ChevronDown className={`h-4 w-4 transition ${toolsOpen ? "" : "-rotate-90"}`} strokeWidth={2.25} aria-hidden />
+              <SlidersHorizontal className="h-4 w-4 text-violet-soft" strokeWidth={2} aria-hidden />
+            </button>
+            <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
             <button
               type="button"
               onClick={undo}
@@ -377,6 +408,8 @@ export function BannerPreview({
             </button>
           </div>
 
+          {toolsOpen ? (
+            <>
           {/* Inspector for the chosen part. Always the same height, so the banner
               below does not jump when a part is tapped. */}
           <div
@@ -467,6 +500,8 @@ export function BannerPreview({
               </p>
             )}
           </div>
+            </>
+          ) : null}
         </div>
       ) : null}
       <div className="relative">

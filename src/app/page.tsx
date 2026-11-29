@@ -8,6 +8,7 @@ import { BANNER_KEEP_DAYS } from "@/lib/retention";
 import { getSession } from "@/lib/auth";
 import { memberBanners, type PurchasedBanner } from "@/lib/purchases";
 import { prisma } from "@/lib/prisma";
+import { ArrowRight, Check, Layers, ShieldCheck } from "lucide-react";
 
 const STEPS = [
   {
@@ -53,12 +54,6 @@ function StepArrow() {
   );
 }
 
-const icon = (d: string) => (
-  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d={d} />
-  </svg>
-);
-
 // The member's latest purchased banners, each with a download button.
 function RecentBanners({ rows }: { rows: PurchasedBanner[] }) {
   const day = (d: Date) => d.toLocaleDateString("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" });
@@ -67,8 +62,8 @@ function RecentBanners({ rows }: { rows: PurchasedBanner[] }) {
       <div className="mx-auto max-w-6xl px-4 py-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold text-ink">ป้ายที่ซื้อล่าสุด</h2>
-          <Link href="/account/history" className="text-sm text-violet-soft hover:underline">
-            ดูทั้งหมดในประวัติการซื้อ →
+          <Link href="/account/history" className="inline-flex items-center gap-1 text-sm text-violet-soft hover:underline">
+            ดูทั้งหมดในประวัติการซื้อ <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden />
           </Link>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -132,7 +127,7 @@ export default async function HomePage() {
             </p>
             {/* Equal columns keep the two buttons the same width. */}
             <div className="mx-auto mt-7 grid w-full max-w-md grid-cols-2 gap-3 md:mx-0">
-              <Link href="/sort" className="accent-fill rounded-full px-4 py-3 text-center font-semibold transition hover:bg-gold-soft">
+              <Link href="/sort" className="btn-primary rounded-full py-3">
                 เริ่มทำป้าย
               </Link>
               <a href="#how" className="btn-secondary rounded-full py-3">
@@ -145,6 +140,10 @@ export default async function HomePage() {
           <div className="relative mx-auto aspect-square w-48 sm:w-60 md:w-full md:max-w-[420px] max-md:-order-1">
             <div aria-hidden className="absolute inset-0 rounded-full border border-border" />
             <div aria-hidden className="absolute inset-[4.5%] rounded-full border border-border" />
+            {/* A gold arc on the outer ring: the second brand colour */}
+            <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-[150deg]">
+              <circle cx="50" cy="50" r="49.6" fill="none" stroke="rgb(var(--gold))" strokeWidth="0.9" strokeLinecap="round" pathLength={100} strokeDasharray="20 100" />
+            </svg>
             <div className="absolute inset-[9%] overflow-hidden rounded-full bg-[radial-gradient(circle_at_32%_28%,#8b5cff,#5a24e0_55%,#2b0f80)] shadow-[0_30px_60px_-28px_rgb(var(--violet)/0.85)]">
               {heroArt ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -161,7 +160,7 @@ export default async function HomePage() {
           <div className="card grid gap-4 rounded-3xl p-5 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-border sm:p-6">
             <div className="flex items-center gap-4 sm:pr-6">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet/10 text-violet-soft">
-                {icon("M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8")}
+                <Layers className="h-6 w-6" strokeWidth={1.75} aria-hidden />
               </span>
               <p className="text-sm leading-relaxed text-ink-muted">
                 <span className="block text-base font-bold text-ink">มี {skinCount.toLocaleString("th-TH")} สกินให้เลือก</span>
@@ -170,7 +169,7 @@ export default async function HomePage() {
             </div>
             <div className="flex items-center gap-4 sm:pl-6">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet/10 text-violet-soft">
-                {icon("M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10zM8.5 12l2.5 2.5 4.5-5")}
+                <ShieldCheck className="h-6 w-6" strokeWidth={1.75} aria-hidden />
               </span>
               <p className="text-sm leading-relaxed text-ink-muted">
                 <span className="block text-base font-bold text-ink">จ่ายตอนดาวน์โหลดเท่านั้น</span>
@@ -204,7 +203,9 @@ export default async function HomePage() {
             <ul className="mx-auto w-full max-w-xl space-y-3">
               {FEATURES.map((f) => (
                 <li key={f} className="card flex items-center gap-3 rounded-full px-4 py-3 text-ink">
-                  <span className="accent-fill flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold">✓</span>
+                  <span className="accent-fill flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
+                    <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+                  </span>
                   <span className="text-sm sm:text-base">{f}</span>
                 </li>
               ))}
@@ -304,7 +305,7 @@ export default async function HomePage() {
           ].map((item, i) => (
             <div key={i} className="flex items-baseline justify-between gap-6 py-4">
               <dt className="text-ink-muted">{item.label}</dt>
-              <dd className={`flex shrink-0 items-baseline gap-2 text-lg font-bold ${item.gold ? "text-gold-soft" : "text-ink"}`}>
+              <dd className={`flex shrink-0 items-baseline gap-2 text-lg font-bold ${item.gold ? "text-gold-ink" : "text-ink"}`}>
                 {"was" in item && item.was ? (
                   <>
                     <span className="rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-rose-300">ลด</span>

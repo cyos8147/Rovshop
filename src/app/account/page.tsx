@@ -58,7 +58,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h1 className="text-2xl font-bold text-ink">บัญชีของฉัน</h1>
           <p className="mt-1 truncate text-sm text-ink-muted">
             {user.email} ·{" "}
-            <Link href="/password" className="text-gold hover:underline">
+            <Link href="/password" className="text-gold-ink hover:underline">
               เปลี่ยนรหัสผ่าน
             </Link>
           </p>
@@ -69,7 +69,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <div className="card mt-6 flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
           <p className="text-sm text-ink-muted">โทเคนคงเหลือ</p>
-          <p className="text-3xl font-black text-gold">
+          <p className="text-3xl font-black text-gold-ink">
             {formatCoins(user.coinCents)} <span className="text-base font-semibold text-ink">โทเคน</span>
           </p>
         </div>
@@ -91,7 +91,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               {settings.planFullPrice > settings.planPrice ? (
                 <s className="mr-1 text-sm font-normal text-ink-muted">{settings.planFullPrice}</s>
               ) : null}
-              <span className="text-gold">
+              <span className="text-gold-ink">
                 {settings.planPrice} โทเคน / {settings.planDays} วัน
               </span>
             </p>
@@ -114,7 +114,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h2 className="font-semibold text-ink">เติมโทเคน</h2>
           <p className="mt-1 text-sm text-ink-muted">
             1 บาท = 1 โทเคน · โทเคนไม่มีวันหมดอายุ ·{" "}
-            <Link href="/terms" className="text-gold hover:underline">
+            <Link href="/terms" className="text-gold-ink hover:underline">
               เงื่อนไขการเติมและการคืนเงิน
             </Link>
           </p>
@@ -125,7 +125,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 href={`/account?amount=${p}`}
                 scroll={false}
                 className={`rounded-xl border py-2.5 text-center font-semibold transition ${
-                  p === amount ? "border-gold bg-gold/15 text-gold" : "border-border text-ink hover:border-gold"
+                  p === amount ? "border-gold bg-gold/15 text-gold-ink" : "border-border text-ink hover:border-gold"
                 }`}
               >
                 ฿{p}
@@ -182,7 +182,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                 <span className="text-ink">+{p.amount} โทเคน</span>
                 <span
                   className={
-                    p.status === "APPROVED" ? "text-emerald-300" : p.status === "REJECTED" ? "text-rose-300" : "text-gold"
+                    p.status === "APPROVED" ? "text-emerald-300" : p.status === "REJECTED" ? "text-rose-300" : "text-gold-ink"
                   }
                 >
                   {PAYMENT_STATUS_LABELS[p.status as PaymentStatus] ?? p.status}

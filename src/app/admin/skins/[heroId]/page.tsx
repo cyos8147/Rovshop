@@ -12,6 +12,7 @@ import {
 import { AddSkinForm, DeleteHeroButton, RenameHeroForm, SkinRow } from "@/components/SkinAdmin";
 import { AutoSplitter } from "@/components/AutoSplitter";
 import { ScreenshotCutter } from "@/components/ScreenshotCutter";
+import { ChevronLeft } from "lucide-react";
 
 export const metadata: Metadata = { title: "จัดการสกินของฮีโร่" };
 
@@ -50,8 +51,9 @@ export default async function AdminHeroSkinsPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Link href="/admin/skins" className="text-sm text-ink-muted hover:text-gold">
-            ← คลังสกิน
+          <Link href="/admin/skins" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-gold-ink">
+            <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
+            คลังสกิน
           </Link>
           <h1 className="mt-1 text-2xl font-bold text-ink">{hero.name}</h1>
         </div>
@@ -93,11 +95,11 @@ export default async function AdminHeroSkinsPage({
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-ink">
-            สกิน ({skins.length}) · <span className={missingCount > 0 ? "text-gold" : "text-ink-muted"}>ยังไม่มีรูป {missingCount}</span>
+            สกิน ({skins.length}) · <span className={missingCount > 0 ? "text-gold-ink" : "text-ink-muted"}>ยังไม่มีรูป {missingCount}</span>
           </h2>
           <Link
             href={onlyMissing ? `/admin/skins/${hero.id}` : `/admin/skins/${hero.id}?missing=1`}
-            className="text-sm text-gold hover:underline"
+            className="text-sm text-gold-ink hover:underline"
           >
             {onlyMissing ? "แสดงทั้งหมด" : "แสดงเฉพาะที่ยังไม่มีรูป"}
           </Link>

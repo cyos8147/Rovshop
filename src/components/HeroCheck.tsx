@@ -284,7 +284,7 @@ export function HeroCheck({
                     ถูกต้อง มี {hero.count} สกิน{hero.withPicture < hero.count ? ` (ยังไม่มีรูป ${hero.count - hero.withPicture})` : ""}
                   </p>
                 ) : (
-                  <p className="text-sm text-gold-soft">
+                  <p className="text-sm text-gold-ink">
                     มี {hero.count} สกิน {diff < 0 ? `ขาด ${-diff}` : `เกิน ${diff}`}
                     {hero.withPicture < hero.count ? ` · ยังไม่มีรูป ${hero.count - hero.withPicture}` : ""}
                   </p>
@@ -298,7 +298,7 @@ export function HeroCheck({
                         type="button"
                         disabled={busyId === s.id}
                         onClick={() => run(s, ref.name)}
-                        className="mr-2 rounded border border-border px-2 py-0.5 text-gold-soft hover:border-gold"
+                        className="mr-2 rounded border border-border px-2 py-0.5 text-gold-ink hover:border-gold"
                       >
                         {s.name} ({s.count} สกิน) → เปลี่ยนชื่อเป็น {ref.name}
                       </button>
@@ -307,7 +307,7 @@ export function HeroCheck({
                 ) : null}
               </div>
               {hero ? (
-                <Link href={`/admin/skins/${hero.id}`} className="text-sm text-gold-soft hover:underline">
+                <Link href={`/admin/skins/${hero.id}`} className="text-sm text-gold-ink hover:underline">
                   จัดการ
                 </Link>
               ) : null}
@@ -341,7 +341,7 @@ export function HeroCheck({
                         {near.hero ? "รวมเข้ากับ" : "เปลี่ยนชื่อเป็น"} {near.ref.name}
                       </button>
                     ) : null}
-                    <Link href={`/admin/skins/${hero.id}`} className="text-sm text-gold-soft hover:underline">
+                    <Link href={`/admin/skins/${hero.id}`} className="text-sm text-gold-ink hover:underline">
                       จัดการ / รวม / ลบ
                     </Link>
                   </div>

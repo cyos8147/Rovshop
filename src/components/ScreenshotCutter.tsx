@@ -184,7 +184,7 @@ export function ScreenshotCutter({ skins, refUrl = null }: { skins: CutterSkin[]
                   ขนาดเท่ารูปสกินที่ใส่แล้ว ({refSize.w}×{refSize.h})
                 </label>
               ) : null}
-              <button type="button" onClick={() => chooserRef.current?.click()} className="text-sm text-gold hover:underline">
+              <button type="button" onClick={() => chooserRef.current?.click()} className="text-sm text-gold-ink hover:underline">
                 เปลี่ยนภาพแคป
               </button>
             </div>

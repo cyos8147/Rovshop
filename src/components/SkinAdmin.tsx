@@ -105,8 +105,8 @@ export function ImportCatalogForm({ action }: { action: FormAction }) {
       <div>
         <h2 className="font-semibold text-ink">นำเข้าฮีโร่และสกินทั้งชุดจากรายชื่อ</h2>
         <p className="mt-1 text-sm text-ink-muted">
-          วางรายชื่อบรรทัดละ 1 สกิน รูปแบบ <code className="text-gold">ฮีโร่ | สกิน</code> เช่น{" "}
-          <code className="text-gold">Volkath | Shogun</code> ฮีโร่ที่ยังไม่มีจะถูกสร้างให้เอง ชื่อที่มีอยู่แล้วจะถูกข้าม ครั้งละไม่เกิน 600 บรรทัด
+          วางรายชื่อบรรทัดละ 1 สกิน รูปแบบ <code className="text-gold-ink">ฮีโร่ | สกิน</code> เช่น{" "}
+          <code className="text-gold-ink">Volkath | Shogun</code> ฮีโร่ที่ยังไม่มีจะถูกสร้างให้เอง ชื่อที่มีอยู่แล้วจะถูกข้าม ครั้งละไม่เกิน 600 บรรทัด
         </p>
       </div>
       <FormMessage state={state} />

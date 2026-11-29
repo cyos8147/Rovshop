@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatCoins } from "@/lib/coins";
+import { ChevronRight } from "lucide-react";
 
 export const metadata: Metadata = { title: "สมาชิก" };
 
@@ -116,8 +117,8 @@ export default async function AdminMembersPage({ searchParams }: { searchParams:
                 รายเดือนถึง {m.paidUntil.toLocaleDateString("th-TH", { dateStyle: "medium" })}
               </span>
             ) : null}
-            <span className="font-semibold text-gold">{formatCoins(m.coinCents)} โทเคน</span>
-            <span className="rounded-full border border-violet/40 px-3 py-1 text-xs font-semibold text-violet-soft">จัดการ →</span>
+            <span className="font-semibold text-gold-ink">{formatCoins(m.coinCents)} โทเคน</span>
+            <span className="inline-flex items-center gap-0.5 rounded-full border border-violet/40 py-1 pl-3 pr-2 text-xs font-semibold text-violet-soft">จัดการ <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden /></span>
           </Link>
         ))}
         {members.length === 0 ? <p className="py-6 text-center text-ink-muted">ไม่พบสมาชิก</p> : null}

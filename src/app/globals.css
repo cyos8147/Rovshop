@@ -4,10 +4,10 @@
 
 /*
  * Two looks, picked with the toggle in the header (saved in the browser):
- *   light (default): neutral white surfaces, violet as the one accent
- *   dark:            neutral near-black surfaces, a brighter violet
- * Surfaces stay grey so the violet only marks what matters (actions,
- * the current page, prices). Values are "R G B" for Tailwind opacity.
+ *   light (default): neutral white surfaces
+ *   dark:            neutral near-black surfaces
+ * Two accents on both: gold for main actions and money, violet for
+ * navigation and selection. Values are "R G B" for Tailwind opacity.
  */
 :root,
 :root[data-theme="light"] {
@@ -18,8 +18,10 @@
   --border: 228 225 238;
   --ink: 27 21 48;
   --ink-muted: 106 100 128;
-  --gold: 106 53 240;
-  --gold-soft: 90 38 222;
+  --gold: 236 182 64;
+  --gold-soft: 224 166 40;
+  --gold-ink: 156 100 0;
+  --on-gold: 33 22 6;
   --violet: 106 53 240;
   --violet-soft: 98 46 230;
   --on-accent: 255 255 255;
@@ -40,8 +42,10 @@
   --border: 42 37 56;
   --ink: 236 233 245;
   --ink-muted: 164 157 184;
-  --gold: 124 77 255;
-  --gold-soft: 148 112 255;
+  --gold: 232 182 74;
+  --gold-soft: 245 205 110;
+  --gold-ink: 240 196 96;
+  --on-gold: 26 18 6;
   --violet: 124 77 255;
   --violet-soft: 183 156 255;
   --on-accent: 255 255 255;
@@ -108,7 +112,7 @@
     @apply w-full rounded-xl border border-border bg-bg-soft px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-violet focus:outline-none;
   }
   .btn-primary {
-    @apply rounded-lg bg-gold px-4 py-2.5 text-center font-semibold text-on-accent transition hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60;
+    @apply rounded-lg bg-gold px-4 py-2.5 text-center font-semibold text-on-gold shadow-[0_8px_20px_-12px_rgb(var(--gold)/0.9)] transition hover:bg-gold-soft disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
     @apply rounded-lg border border-border bg-card px-4 py-2.5 text-center font-semibold text-ink transition hover:border-violet-soft hover:text-violet-soft disabled:cursor-not-allowed disabled:opacity-60;

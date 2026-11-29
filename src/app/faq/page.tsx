@@ -53,11 +53,11 @@ export default async function FaqPage() {
       <FaqList items={bannerFaqs(settings)} />
       <p className="mt-3 text-xs text-ink-muted">
         อ่านเพิ่มเติม:{" "}
-        <Link href="/terms" className="text-gold hover:underline">
+        <Link href="/terms" className="text-gold-ink hover:underline">
           เงื่อนไขการใช้บริการ
         </Link>{" "}
         ·{" "}
-        <Link href="/privacy" className="text-gold hover:underline">
+        <Link href="/privacy" className="text-gold-ink hover:underline">
           นโยบายความเป็นส่วนตัว
         </Link>
       </p>

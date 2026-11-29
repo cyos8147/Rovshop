@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { addHeroSkinAction, importCatalogAction } from "@/lib/actions/skins";
 import { AddHeroSkinForm, ImportCatalogForm } from "@/components/SkinAdmin";
 import { AutoSplitter } from "@/components/AutoSplitter";
+import { ChevronRight } from "lucide-react";
 
 export const metadata: Metadata = { title: "คลังสกิน" };
 
@@ -60,8 +61,8 @@ export default async function AdminSkinsPage({ searchParams }: { searchParams: P
           <h1 className="text-2xl font-bold text-ink">คลังสกิน</h1>
           <p className="mt-1 text-sm text-ink-muted">
             {heroes.length} ฮีโร่ · {totalSkins} สกิน ·{" "}
-            <span className={totalMissing > 0 ? "text-gold" : ""}>ยังไม่มีรูป {totalMissing}</span> — ข้อมูลนี้ใช้ในหน้า{" "}
-            <Link href="/sort" className="text-gold hover:underline">
+            <span className={totalMissing > 0 ? "text-gold-ink" : ""}>ยังไม่มีรูป {totalMissing}</span> — ข้อมูลนี้ใช้ในหน้า{" "}
+            <Link href="/sort" className="text-gold-ink hover:underline">
               เรียงสกินทำป้าย
             </Link>
           </p>
@@ -93,11 +94,11 @@ export default async function AdminSkinsPage({ searchParams }: { searchParams: P
       ) : null}
 
       <p className="text-sm">
-        <Link href="/admin/skins/check" className="text-gold-soft hover:underline">
+        <Link href="/admin/skins/check" className="text-gold-ink hover:underline">
           ตรวจกับรายการอ้างอิง (ฮีโร่ขาด เกิน หรือจำนวนสกินไม่ตรง)
         </Link>
         {" · "}
-        <Link href="/admin/skins/audit" className="text-gold-soft hover:underline">
+        <Link href="/admin/skins/audit" className="text-gold-ink hover:underline">
           ตรวจชื่อกับรูป (ชื่อสกินและเลเวล EVO)
         </Link>
       </p>
@@ -107,7 +108,7 @@ export default async function AdminSkinsPage({ searchParams }: { searchParams: P
       <AddHeroSkinForm action={addHeroSkinAction} />
 
       <details className="text-sm">
-        <summary className="cursor-pointer text-ink-muted hover:text-gold">วางรายชื่อหลายสกินพร้อมกัน</summary>
+        <summary className="cursor-pointer text-ink-muted hover:text-gold-ink">วางรายชื่อหลายสกินพร้อมกัน</summary>
         <div className="mt-3">
           <ImportCatalogForm action={importCatalogAction} />
         </div>
@@ -125,7 +126,7 @@ export default async function AdminSkinsPage({ searchParams }: { searchParams: P
       ) : null}
       {groups.map(([letter, list]) => (
         <section key={letter} id={`letter-${letter}`} className="scroll-mt-32 space-y-2">
-          <h2 className="flex items-center gap-3 text-sm font-semibold text-gold-soft">
+          <h2 className="flex items-center gap-3 text-sm font-semibold text-gold-ink">
             {letter}
             <span className="h-px flex-1 bg-border" />
             <span className="text-xs font-normal text-ink-muted">{list.length} ฮีโร่</span>
@@ -147,10 +148,10 @@ export default async function AdminSkinsPage({ searchParams }: { searchParams: P
               <p className="truncate font-medium text-ink">{hero.name}</p>
               <p className="text-xs text-ink-muted">
                 {hero._count.skins} สกิน
-                {missing.get(hero.id) ? <span className="text-gold"> · ขาดรูป {missing.get(hero.id)}</span> : null}
+                {missing.get(hero.id) ? <span className="text-gold-ink"> · ขาดรูป {missing.get(hero.id)}</span> : null}
               </p>
             </div>
-            <span className="text-sm text-ink-muted">จัดการ →</span>
+            <span className="inline-flex items-center gap-0.5 text-sm text-ink-muted">จัดการ <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden /></span>
           </Link>
             ))}
           </div>

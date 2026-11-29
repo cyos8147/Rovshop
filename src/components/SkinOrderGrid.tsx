@@ -13,6 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { X } from "lucide-react";
 
 type OrderSkin = { id: string; name: string; heroName: string; imageUrl: string | null };
 
@@ -86,7 +87,7 @@ function SortableTile({ skin, index, onRemove }: { skin: OrderSkin; index: numbe
         onClick={() => onRemove(skin.id)}
         className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-bg/85 text-xs text-rose-300 shadow hover:bg-rose-500/20"
       >
-        ✕
+        <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
       </button>
     </li>
   );

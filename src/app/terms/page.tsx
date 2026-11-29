@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "เงื่อนไขการใ
 export default async function TermsPage() {
   const s = await getSettings();
   const contact = s.contactUrl ? (
-    <a href={s.contactUrl} target="_blank" rel="noopener noreferrer" className="text-gold hover:underline">
+    <a href={s.contactUrl} target="_blank" rel="noopener noreferrer" className="text-gold-ink hover:underline">
       ช่องทางติดต่อแอดมิน
     </a>
   ) : (

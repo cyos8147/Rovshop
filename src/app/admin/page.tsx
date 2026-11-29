@@ -8,6 +8,7 @@ import { ExpenseForm } from "@/components/ExpenseForm";
 import { ConfirmButton } from "@/components/MemberAdmin";
 import { deleteExpenseAction } from "@/lib/actions/expenses";
 import { after } from "next/server";
+import { ArrowRight, ImagePlus, LayoutGrid, ReceiptText, Shapes, Tag, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { purgeExpiredBannersQuietly } from "@/lib/banner-cleanup";
 
 export const metadata: Metadata = { title: "แดชบอร์ดแอดมิน" };
@@ -18,7 +19,12 @@ function Delta({ value, goodWhenUp = true }: { value: number | null; goodWhenUp?
   const good = value > 0 === goodWhenUp;
   return (
     <span className={`text-xs ${good ? "text-emerald-300" : "text-rose-300"}`}>
-      {value > 0 ? "▲" : "▼"} {Math.abs(value)}% <span className="text-ink-muted">จากช่วงก่อน</span>
+      {value > 0 ? (
+        <TrendingUp className="inline h-3.5 w-3.5 align-[-2px]" strokeWidth={2} aria-hidden />
+      ) : (
+        <TrendingDown className="inline h-3.5 w-3.5 align-[-2px]" strokeWidth={2} aria-hidden />
+      )}{" "}
+      {Math.abs(value)}% <span className="text-ink-muted">จากช่วงก่อน</span>
     </span>
   );
 }
@@ -161,13 +167,13 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             title: "ตรวจสลิป",
             note: pending._count > 0 ? `${pending._count} รายการรอตรวจ` : "ไม่มีสลิปค้าง",
             urgent: pending._count > 0,
-            d: "M2 7.5A2.5 2.5 0 0 1 4.5 5h15A2.5 2.5 0 0 1 22 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5zM2 10h20M6 15h4",
+            Icon: ReceiptText,
           },
-          { href: "/admin/members", title: "สมาชิก", note: `${memberCount.toLocaleString("th-TH")} คน`, d: "M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M22 20a7 7 0 0 0-4-6.3" },
-          { href: "/admin/skins", title: "เพิ่มสกิน", note: "คลังสกิน", d: "M12 5v14M5 12h14" },
-          { href: "/admin/shop", title: "เพิ่มพื้นหลัง", note: "ตัวละคร / กรอบ", d: "M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5zM21 16l-5-5-9 9" },
-          { href: "/admin/decorations", title: "อุปกรณ์เสริม", note: "ปุ่ม / ป้ายคิล", d: "M12 2l2.9 6.3L22 9.2l-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.2l7.1-.9z" },
-          { href: "/admin/settings", title: "ตั้งราคา", note: "ตั้งค่าร้าน", d: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" },
+          { href: "/admin/members", title: "สมาชิก", note: `${memberCount.toLocaleString("th-TH")} คน`, Icon: Users },
+          { href: "/admin/skins", title: "เพิ่มสกิน", note: "คลังสกิน", Icon: LayoutGrid },
+          { href: "/admin/shop", title: "เพิ่มพื้นหลัง", note: "ตัวละคร / กรอบ", Icon: ImagePlus },
+          { href: "/admin/decorations", title: "อุปกรณ์เสริม", note: "ปุ่ม / ป้ายคิล", Icon: Shapes },
+          { href: "/admin/settings", title: "ตั้งราคา", note: "ตั้งค่าร้าน", Icon: Tag },
         ].map((t) => (
           <Link
             key={t.href}
@@ -181,9 +187,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
                 t.urgent ? "bg-rose-500 text-white" : "bg-violet/10 text-violet-soft"
               }`}
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d={t.d} />
-              </svg>
+              <t.Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
@@ -294,8 +298,8 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
             {pending._count > 0 ? (
               <>
                 {" · "}
-                <Link href="/admin/payments" className="text-gold hover:underline">
-                  ไปตรวจสลิป →
+                <Link href="/admin/payments" className="inline-flex items-center gap-1 text-gold-ink hover:underline">
+                  ไปตรวจสลิป <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                 </Link>
               </>
             ) : null}
@@ -309,7 +313,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
           {recent.length === 0 ? <p className="text-sm text-ink-muted">ยังไม่มีรายการในช่วงนี้</p> : null}
           <div className="divide-y divide-border">
             {recent.map((p) => (
-              <Link key={p.id} href={`/admin/members/${p.user.id}`} className="flex items-center gap-3 py-2 text-sm hover:text-gold">
+              <Link key={p.id} href={`/admin/members/${p.user.id}`} className="flex items-center gap-3 py-2 text-sm hover:text-gold-ink">
                 <span className="w-24 shrink-0 text-xs text-ink-muted">{p.reviewedAt ? dateText(p.reviewedAt) : "-"}</span>
                 <span className="min-w-0 flex-1 truncate text-ink">{p.user.name} · {p.user.email}</span>
                 <span className="font-semibold tabular-nums text-ink">{baht(p.amount * 100)}</span>
@@ -325,7 +329,7 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
               const u = topUsers.find((x) => x.id === t.userId);
               return (
                 <li key={t.userId}>
-                  <Link href={`/admin/members/${t.userId}`} className="flex items-center gap-3 py-2 text-sm hover:text-gold">
+                  <Link href={`/admin/members/${t.userId}`} className="flex items-center gap-3 py-2 text-sm hover:text-gold-ink">
                     <span className="w-5 text-xs text-ink-muted">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-ink">{u ? `${u.name} · ${u.email}` : "-"}</span>
                     <span className="text-xs text-ink-muted">{t._count} ครั้ง</span>

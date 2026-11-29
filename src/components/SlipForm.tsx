@@ -18,7 +18,7 @@ export function SlipForm({ amount }: { amount: number }) {
         <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{state.success}</p>
       ) : null}
       {state.pending ? (
-        <p className="rounded-lg bg-gold/10 px-3 py-2 text-sm text-gold">{state.pending}</p>
+        <p className="rounded-lg bg-gold/10 px-3 py-2 text-sm text-gold-ink">{state.pending}</p>
       ) : null}
       <input type="hidden" name="amount" value={amount} />
       <label className="mb-1 block text-sm text-ink-muted">อัปโหลดสลิปโอนเงิน {amount} บาท</label>

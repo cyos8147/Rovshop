@@ -6,6 +6,7 @@ import { NavLinks } from "@/components/NavLinks";
 import { prisma } from "@/lib/prisma";
 import { formatCoins } from "@/lib/coins";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ShieldCheck, UserRound } from "lucide-react";
 
 export async function Header() {
   const session = await getSession();
@@ -15,12 +16,6 @@ export async function Header() {
       : null;
 
   const role = session?.user?.role;
-  const userIcon = (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21a8 8 0 0 1 16 0" />
-    </svg>
-  );
 
   // A floating rounded bar: logo, the icon menu in the middle, then account
   // buttons and the light/dark switch. 72px tall in total (sticky bars below rely on it).
@@ -36,7 +31,7 @@ export async function Header() {
         <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
           {role === "ADMIN" ? (
             <Link href="/admin" className="accent-fill flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold">
-              {userIcon}
+              <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden />
               แอดมิน
             </Link>
           ) : session?.user ? (
@@ -54,13 +49,13 @@ export async function Header() {
           ) : (
             <>
               <Link href="/login" className="accent-fill hidden items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold md:flex">
-                {userIcon}
+                <UserRound className="h-4 w-4" strokeWidth={2} aria-hidden />
                 เข้าสู่ระบบ
               </Link>
               <Link href="/register" className="hidden whitespace-nowrap rounded-full border border-violet/40 px-3.5 py-1.5 text-sm text-violet-soft transition hover:bg-violet/10 lg:block">
                 สมัครสมาชิก
               </Link>
-              <Link href="/sort" className="accent-fill whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold md:hidden">
+              <Link href="/sort" className="btn-primary whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm md:hidden">
                 ทำป้ายเลย
               </Link>
             </>

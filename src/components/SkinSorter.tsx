@@ -14,6 +14,7 @@ import {
   type BannerSkin,
   type BannerWatermark,
 } from "@/lib/banner";
+import { ArrowLeft, Check } from "lucide-react";
 
 
 export type SorterHero = {
@@ -379,18 +380,19 @@ export function SkinSorter({
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <p className="text-sm text-ink-muted">
-            เลือกแล้ว <span className="text-lg font-bold text-gold">{ordered.length}</span> สกิน
+            เลือกแล้ว <span className="text-lg font-bold text-gold-ink">{ordered.length}</span> สกิน
             {pickedDecorations.length ? (
               <>
                 {" "}
-                · <span className="font-bold text-gold">{pickedDecorations.length}</span> อุปกรณ์เสริม
+                · <span className="font-bold text-gold-ink">{pickedDecorations.length}</span> อุปกรณ์เสริม
               </>
             ) : null}
           </p>
           <div className="flex items-center gap-2">
             {stepIndex > 0 ? (
-              <button type="button" onClick={() => goTo(STEPS[stepIndex - 1].key)} className="btn-secondary px-4 py-2 text-sm">
-                ← ย้อนกลับ
+              <button type="button" onClick={() => goTo(STEPS[stepIndex - 1].key)} className="btn-secondary inline-flex items-center gap-1 px-4 py-2 text-sm">
+                <ArrowLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
+                ย้อนกลับ
               </button>
             ) : null}
             {stepIndex < STEPS.length - 1 ? (
@@ -445,8 +447,8 @@ function SkinTile({
         <p className="truncate font-names text-xs font-bold leading-tight tracking-wide text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">{name}</p>
       </div>
       {active ? (
-        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-accent">
-          ✓
+        <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-gold">
+          <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
         </span>
       ) : null}
     </button>
@@ -494,7 +496,7 @@ function NamePicker({
       ) : null}
       {letters.map((letter) => (
         <section key={letter} id={`name-${letter}`} className="scroll-mt-40">
-          <h3 className="mb-2 flex items-center gap-3 font-names text-base font-bold text-gold-soft">
+          <h3 className="mb-2 flex items-center gap-3 font-names text-base font-bold text-gold-ink">
             {letter}
             <span className="h-px flex-1 bg-border" />
           </h3>
@@ -527,7 +529,7 @@ function NamePicker({
                   {isOpen ? (
                     <div className="px-3 pb-4">
                       <div className="mb-2 flex justify-end">
-                        <button type="button" onClick={() => onToggleHero(full)} className="rounded-lg px-2 py-1 text-xs font-semibold text-gold hover:bg-bg-soft">
+                        <button type="button" onClick={() => onToggleHero(full)} className="rounded-lg px-2 py-1 text-xs font-semibold text-gold-ink hover:bg-bg-soft">
                           {allOn ? "ยกเลิกทั้งหมด" : "เลือกทั้งหมด"}
                         </button>
                       </div>
@@ -650,8 +652,8 @@ function DecorationPicker({
                 />
                 <span className="block truncate border-t border-border px-2 py-1.5 text-center font-names text-xs font-semibold tracking-wide text-ink">{d.name}</span>
                 {on ? (
-                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-accent">
-                    ✓
+                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-gold">
+                    <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
                   </span>
                 ) : null}
               </button>

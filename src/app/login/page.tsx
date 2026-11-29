@@ -24,7 +24,7 @@ export default async function LoginPage({
       </div>
       <p className="mt-4 text-center text-sm text-ink-muted">
         ยังไม่มีบัญชี?{" "}
-        <Link href={`/register?callbackUrl=${encodeURIComponent(callbackUrl === "/account" ? "/sort" : callbackUrl)}`} className="text-gold hover:underline">
+        <Link href={`/register?callbackUrl=${encodeURIComponent(callbackUrl === "/account" ? "/sort" : callbackUrl)}`} className="text-gold-ink hover:underline">
           สมัครสมาชิก
         </Link>
       </p>

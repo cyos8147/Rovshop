@@ -15,18 +15,20 @@ const config: Config = {
         border: {
           DEFAULT: "rgb(var(--border) / <alpha-value>)",
         },
-        // Main actions and prices.
+        // Gold: main actions and money. "ink" is the text shade (darker on white).
         gold: {
           DEFAULT: "rgb(var(--gold) / <alpha-value>)",
           soft: "rgb(var(--gold-soft) / <alpha-value>)",
+          ink: "rgb(var(--gold-ink) / <alpha-value>)",
         },
         // Navigation and selection.
         violet: {
           DEFAULT: "rgb(var(--violet) / <alpha-value>)",
           soft: "rgb(var(--violet-soft) / <alpha-value>)",
         },
-        // Text on a gold or violet fill.
+        // Text on a violet fill, and on a gold fill.
         "on-accent": "rgb(var(--on-accent) / <alpha-value>)",
+        "on-gold": "rgb(var(--on-gold) / <alpha-value>)",
         coin: "rgb(var(--coin) / <alpha-value>)",
         ink: {
           DEFAULT: "rgb(var(--ink) / <alpha-value>)",

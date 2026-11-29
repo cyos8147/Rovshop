@@ -62,7 +62,7 @@ export function IncomeChart({ rows }: { rows: ChartRow[] }) {
         <span className="flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: EXPENSE }} /> รายจ่าย
         </span>
-        <button type="button" onClick={() => setTable((t) => !t)} className="ml-auto underline hover:text-gold">
+        <button type="button" onClick={() => setTable((t) => !t)} className="ml-auto underline hover:text-gold-ink">
           {table ? "ดูเป็นกราฟ" : "ดูเป็นตาราง"}
         </button>
       </div>

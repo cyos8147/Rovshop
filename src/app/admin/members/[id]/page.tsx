@@ -14,6 +14,7 @@ import {
 } from "@/lib/actions/accounts";
 import { CoinAdjustForm } from "@/components/MembershipAdmin";
 import { ConfirmButton, MemberPasswordForm, MemberPlanForm, MemberProfileForm } from "@/components/MemberAdmin";
+import { ChevronLeft } from "lucide-react";
 
 export const metadata: Metadata = { title: "จัดการสมาชิก" };
 
@@ -45,7 +46,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
       label: `เติมเงิน (${STATUS[p.status] ?? p.status})`,
       detail: p.senderName ?? p.note ?? "",
       amount: `${formatTHB(p.amount)}`,
-      tone: p.status === "APPROVED" ? "text-emerald-300" : p.status === "REJECTED" ? "text-rose-300" : "text-gold",
+      tone: p.status === "APPROVED" ? "text-emerald-300" : p.status === "REJECTED" ? "text-rose-300" : "text-gold-ink",
     })),
     ...member.downloads.map((d) => ({
       at: d.createdAt,
@@ -69,8 +70,9 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin/members" className="text-sm text-ink-muted hover:text-gold">
-          ← สมาชิกทั้งหมด
+        <Link href="/admin/members" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-gold-ink">
+          <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
+          สมาชิกทั้งหมด
         </Link>
         <h1 className="mt-2 flex flex-wrap items-center gap-2 text-2xl font-bold text-ink">
           {member.name}
@@ -91,7 +93,7 @@ export default async function MemberPage({ params }: { params: Promise<{ id: str
         ].map(([label, value]) => (
           <div key={label} className="card p-4">
             <p className="text-xs text-ink-muted">{label}</p>
-            <p className="mt-1 text-xl font-bold text-gold">{value}</p>
+            <p className="mt-1 text-xl font-bold text-gold-ink">{value}</p>
           </div>
         ))}
       </div>

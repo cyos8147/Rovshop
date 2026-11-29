@@ -259,7 +259,7 @@ export function SkinAudit({
           {notes[id]?.ok ? (
             <p className="text-xs text-emerald-300">{notes[id].text}</p>
           ) : (
-            <p className={`text-xs ${r.status === "unclear" || r.status === "lookalike" ? "text-gold-soft" : "text-rose-300"}`}>
+            <p className={`text-xs ${r.status === "unclear" || r.status === "lookalike" ? "text-gold-ink" : "text-rose-300"}`}>
               {LABELS[r.status as Exclude<Status, "ok">]}
             </p>
           )}
@@ -287,7 +287,7 @@ export function SkinAudit({
             </button>
           </div>
         ) : null}
-        <Link href={`/admin/skins/${skin.heroId}`} className="text-xs text-gold-soft hover:underline">
+        <Link href={`/admin/skins/${skin.heroId}`} className="text-xs text-gold-ink hover:underline">
           หน้าฮีโร่
         </Link>
         {notes[id] && !notes[id].ok ? <p className="w-full text-xs text-rose-300">{notes[id].text}</p> : null}

@@ -43,7 +43,7 @@ const FEATURES = [
   "ราคาเด่น ภาพคมชัด ขนาดพร้อมโพสต์",
 ];
 
-// Arrow between the steps (violet, or gold in the dark theme).
+// Violet arrow between the steps.
 function StepArrow() {
   return (
     <svg viewBox="0 0 64 24" className="h-7 w-16 shrink-0 text-violet-soft" aria-hidden>

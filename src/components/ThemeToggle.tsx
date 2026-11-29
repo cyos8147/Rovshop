@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { THEME_KEY, type Theme } from "@/lib/theme";
 
-// Switches between the white-and-violet look and the original black-and-gold one.
+// Switches between the light (violet on white) and dark (violet on black) looks.
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const [theme, setTheme] = useState<Theme>("light");
 
@@ -27,8 +27,8 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     <button
       type="button"
       onClick={flip}
-      aria-label={dark ? "เปลี่ยนเป็นโทนขาว" : "เปลี่ยนเป็นโทนดำ"}
-      title={dark ? "โทนขาว" : "โทนดำ"}
+      aria-label={dark ? "เปลี่ยนเป็นโหมดสว่าง" : "เปลี่ยนเป็นโหมดมืด"}
+      title={dark ? "โหมดสว่าง" : "โหมดมืด"}
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-bg-soft text-ink-muted transition hover:border-violet-soft hover:text-violet-soft ${className}`}
     >
       <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

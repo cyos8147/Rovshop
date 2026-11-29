@@ -484,14 +484,14 @@ function drawEffects(ctx: CanvasRenderingContext2D, design: BannerDesign, theme:
 }
 
 // Frames for the showcase cards: border colours (top-left to bottom-right),
-// the glow around the card and the name plate's colours.
+// and the glow around the card.
 export const FEATURED_FRAMES = {
-  gold: { label: "ทองหรู", stops: ["#fff3c4", "#e8b64a", "#9c6b16", "#f6d98a"], glow: "rgba(232,182,74,0.85)", plate: ["#5a3a08", "#c8922e"] },
-  neon: { label: "นีออน", stops: ["#5ef0ff", "#a855f7", "#ff4fd8", "#5ef0ff"], glow: "rgba(94,240,255,0.9)", plate: ["#14103a", "#6d28d9"] },
-  diamond: { label: "เพชร", stops: ["#ffffff", "#c9ecff", "#7aa7d8", "#ffffff"], glow: "rgba(180,225,255,0.9)", plate: ["#1c3557", "#5b86b8"] },
-  fire: { label: "เพลิง", stops: ["#ffe08a", "#ff7a1a", "#d6201f", "#ffb347"], glow: "rgba(255,110,30,0.9)", plate: ["#4a0d06", "#c2410c"] },
-  violet: { label: "ม่วง OSCAR", stops: ["#e3d8ff", "#8b5cff", "#3b1594", "#b49cff"], glow: "rgba(124,77,255,0.9)", plate: ["#22104f", "#6d3ff0"] },
-  rainbow: { label: "รุ้งโฮโลแกรม", stops: ["#ff5f6d", "#ffc371", "#47e891", "#36c5ff", "#a66bff", "#ff5fd2"], glow: "rgba(255,255,255,0.75)", plate: ["#2a1446", "#7c3aed"] },
+  gold: { label: "ทองหรู", stops: ["#fff3c4", "#e8b64a", "#9c6b16", "#f6d98a"], glow: "rgba(232,182,74,0.85)" },
+  neon: { label: "นีออน", stops: ["#5ef0ff", "#a855f7", "#ff4fd8", "#5ef0ff"], glow: "rgba(94,240,255,0.9)" },
+  diamond: { label: "เพชร", stops: ["#ffffff", "#c9ecff", "#7aa7d8", "#ffffff"], glow: "rgba(180,225,255,0.9)" },
+  fire: { label: "เพลิง", stops: ["#ffe08a", "#ff7a1a", "#d6201f", "#ffb347"], glow: "rgba(255,110,30,0.9)" },
+  violet: { label: "ม่วง OSCAR", stops: ["#e3d8ff", "#8b5cff", "#3b1594", "#b49cff"], glow: "rgba(124,77,255,0.9)" },
+  rainbow: { label: "รุ้งโฮโลแกรม", stops: ["#ff5f6d", "#ffc371", "#47e891", "#36c5ff", "#a66bff", "#ff5fd2"], glow: "rgba(255,255,255,0.75)" },
 } as const;
 export type FeaturedFrame = keyof typeof FEATURED_FRAMES;
 export const MAX_FEATURED = 8;
@@ -513,8 +513,8 @@ function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
 }
 
 // One showcase card: the skin picture in a rounded card with a glowing
-// gradient border, a thin inner highlight, a gem on top, corner sparkles and a
-// name plate at the bottom.
+// gradient border, a thin inner highlight, a gem on top and corner sparkles.
+// (No name plate: the skin card art already shows its name.)
 function drawFeaturedCard(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
@@ -523,8 +523,7 @@ function drawFeaturedCard(
   y: number,
   w: number,
   h: number,
-  style: FeaturedFrame,
-  font: string
+  style: FeaturedFrame
 ) {
   const f = FEATURED_FRAMES[style];
   const r = Math.max(10, w * 0.08);
@@ -553,17 +552,12 @@ function drawFeaturedCard(
     ctx.fillStyle = fill;
     ctx.fillRect(x, y, w, h);
   }
-  // Shine across the top and shade at the bottom for the name plate
+  // Shine across the top
   const shine = ctx.createLinearGradient(x, y, x, y + h * 0.35);
   shine.addColorStop(0, "rgba(255,255,255,0.22)");
   shine.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = shine;
   ctx.fillRect(x, y, w, h * 0.35);
-  const shade = ctx.createLinearGradient(0, y + h * 0.6, 0, y + h);
-  shade.addColorStop(0, "rgba(0,0,0,0)");
-  shade.addColorStop(1, "rgba(0,0,0,0.7)");
-  ctx.fillStyle = shade;
-  ctx.fillRect(x, y + h * 0.6, w, h * 0.4);
   ctx.restore();
 
   // Border: gradient frame, then a thin light line just inside it
@@ -598,35 +592,7 @@ function drawFeaturedCard(
 
   // Sparkles on two corners
   sparkle(ctx, x + w - bw * 1.6, y + bw * 1.8, Math.max(6, w * 0.07), "#ffffff");
-  sparkle(ctx, x + bw * 1.8, y + h - bw * 1.6 - h * 0.2, Math.max(4, w * 0.045), "#ffffff");
-
-  // Name plate
-  const size = Math.max(12, Math.min(26, Math.round(w * 0.1)));
-  ctx.save();
-  ctx.font = `700 ${size}px ${font}`;
-  const lines = wrapTwoLines(ctx, skin.name, w * 0.8);
-  const lineH = Math.round(size * 1.12);
-  const ph = lines.length * lineH + size * 0.6;
-  const pw = Math.min(w - bw * 2 - 6, Math.max(...lines.map((l) => ctx.measureText(l).width)) + size * 1.4);
-  const px = x + (w - pw) / 2;
-  const py = y + h - bw - ph - Math.max(4, h * 0.025);
-  const plate = ctx.createLinearGradient(px, 0, px + pw, 0);
-  plate.addColorStop(0, f.plate[0]);
-  plate.addColorStop(0.5, f.plate[1]);
-  plate.addColorStop(1, f.plate[0]);
-  roundRect(ctx, px, py, pw, ph, ph / 2);
-  ctx.fillStyle = plate;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = border;
-  ctx.stroke();
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.shadowColor = "rgba(0,0,0,0.6)";
-  ctx.shadowBlur = 4;
-  lines.forEach((line, i) => ctx.fillText(line, x + w / 2, py + size * 0.3 + (i + 1) * lineH - size * 0.18));
-  ctx.restore();
+  sparkle(ctx, x + bw * 1.8, y + h - bw * 1.8, Math.max(4, w * 0.045), "#ffffff");
 }
 
 export const DEFAULT_BG_DIM = 0.35;
@@ -1282,7 +1248,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     const x0 = (WIDTH - total) / 2;
     const style: FeaturedFrame = design.featuredFrame && design.featuredFrame in FEATURED_FRAMES ? design.featuredFrame : "gold";
     featured.forEach((i, k) => {
-      drawFeaturedCard(ctx, images[i], skins[i], Math.round(x0 + k * (fCardW + fGap)), headerH + 22, Math.round(fCardW), fCardH, style, font);
+      drawFeaturedCard(ctx, images[i], skins[i], Math.round(x0 + k * (fCardW + fGap)), headerH + 22, Math.round(fCardW), fCardH, style);
     });
   }
 

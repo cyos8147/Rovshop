@@ -17,6 +17,8 @@ import {
   itemsOf,
   isBlackTheme,
   DEFAULT_BG_DIM,
+  EFFECTS,
+  type EffectKey,
   NO_ITEMS,
   MAX_SHOP_HEROES,
   NO_PLACEMENT,
@@ -771,6 +773,8 @@ export function BackgroundStep({
       />
       {extras}
 
+      <EffectsCard design={design} setDesign={setDesign} />
+
       <div className="card space-y-3 p-4">
         <h2 className="font-semibold text-ink">ธีมสี</h2>
         <p className="text-xs text-ink-muted">ใช้กับสีตัวหนังสือ ขอบ และพื้นหลังเมื่อไม่ได้ใส่รูป</p>
@@ -845,6 +849,90 @@ export function BackgroundStep({
         />
       ) : null}
     </Layout>
+  );
+}
+
+// --- Effects over the header (bubbles, sparkles, ...) ------------------------------------
+
+// A small preview of each effect for its button.
+const EFFECT_SWATCH: Record<EffectKey, string> = {
+  bubbles:
+    "radial-gradient(circle at 30% 40%, rgba(255,255,255,0.6) 0 3px, transparent 4px), radial-gradient(circle at 30% 45%, transparent 7px, rgba(160,220,255,0.8) 8px, transparent 9px), radial-gradient(circle at 72% 60%, transparent 10px, rgba(255,170,230,0.8) 11px, transparent 12px), #1d1640",
+  sparkles:
+    "radial-gradient(circle at 25% 35%, #fff 0 2px, transparent 3px), radial-gradient(circle at 70% 55%, #ffe9a8 0 3px, transparent 6px), radial-gradient(circle at 50% 80%, #fff 0 1.5px, transparent 2.5px), #1d1640",
+  bokeh:
+    "radial-gradient(circle at 30% 40%, rgba(232,182,74,0.55), transparent 30%), radial-gradient(circle at 70% 60%, rgba(124,92,255,0.6), transparent 35%), #1d1640",
+  sakura:
+    "radial-gradient(ellipse 5px 3px at 30% 40%, #ffc0d6 98%, transparent), radial-gradient(ellipse 5px 3px at 65% 65%, #ff9cc2 98%, transparent), radial-gradient(ellipse 4px 2px at 75% 30%, #ffd6e5 98%, transparent), #1d1640",
+  snow: "radial-gradient(circle at 20% 30%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 60% 50%, #fff 0 2px, transparent 3px), radial-gradient(circle at 80% 80%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 40% 75%, #fff 0 1px, transparent 2px), #1d1640",
+  rays: "linear-gradient(225deg, rgba(255,245,220,0.55), transparent 45%), linear-gradient(240deg, rgba(255,245,220,0.35), transparent 60%), #1d1640",
+};
+
+function EffectsCard({ design, setDesign }: { design: BannerDesign; setDesign: SetDesign }) {
+  const on = new Set(design.effects ?? []);
+  const amount = design.effectAmount ?? 2;
+  const toggle = (key: EffectKey) =>
+    setDesign((d) => {
+      const list = d.effects ?? [];
+      return { ...d, effects: list.includes(key) ? list.filter((e) => e !== key) : [...list, key] };
+    });
+  return (
+    <div className="card space-y-3 p-4">
+      <div>
+        <h2 className="font-semibold text-ink">เอฟเฟกต์ตกแต่ง</h2>
+        <p className="mt-1 text-xs text-ink-muted">เลือกได้หลายแบบพร้อมกัน ลอยอยู่บนรูปส่วนหัวป้าย ใต้ตัวหนังสือ ไม่คิดเงินเพิ่ม</p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {(Object.keys(EFFECTS) as EffectKey[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => toggle(key)}
+            aria-pressed={on.has(key)}
+            className={`rounded-xl border-2 p-1 text-xs transition ${on.has(key) ? "border-violet" : "border-transparent hover:border-border"}`}
+          >
+            <span className="relative block h-10 rounded-lg" style={{ background: EFFECT_SWATCH[key] }}>
+              {on.has(key) ? (
+                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-violet text-on-accent">
+                  <CheckIcon className="h-3 w-3" strokeWidth={3} aria-hidden />
+                </span>
+              ) : null}
+            </span>
+            <span className="mt-1 block text-ink-muted">{EFFECTS[key]}</span>
+          </button>
+        ))}
+      </div>
+      {on.size ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-ink-muted">ปริมาณ</span>
+          <div className="grid grid-cols-3 gap-1 rounded-xl border border-border p-1" role="radiogroup" aria-label="ปริมาณเอฟเฟกต์">
+            {[
+              [1, "น้อย"],
+              [2, "กลาง"],
+              [3, "มาก"],
+            ].map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={amount === v}
+                onClick={() => setDesign((d) => ({ ...d, effectAmount: v as number }))}
+                className={`rounded-lg px-3 py-1 ${amount === v ? "bg-violet font-semibold text-on-accent" : "text-ink-muted hover:text-ink"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setDesign((d) => ({ ...d, effectSeed: Math.floor(Math.random() * 100000) + 1 }))}
+            className="btn-secondary ml-auto px-3 py-1.5 text-sm"
+          >
+            สุ่มตำแหน่งใหม่
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -300,7 +300,188 @@ export type BannerDesign = {
   // drawn as big framed cards in a row under the header (they stay in the grid too).
   featured?: string[];
   featuredFrame?: FeaturedFrame;
+  // Decorative effects over the header picture (bubbles, sparkles, ...), how
+  // many (1 few, 2 some, 3 lots) and the seed that places them.
+  effects?: EffectKey[];
+  effectAmount?: number;
+  effectSeed?: number;
 };
+
+// Effects scattered over the header: drawn over the background, characters and
+// accessories, under the text. Placed by a seeded random so the preview and
+// the downloaded picture match; "สุ่มใหม่" just changes the seed.
+export const EFFECTS = {
+  bubbles: "ฟองสบู่",
+  sparkles: "ประกายดาว",
+  bokeh: "แสงโบเก้",
+  sakura: "กลีบซากุระ",
+  snow: "หิมะ",
+  rays: "ลำแสง",
+} as const;
+export type EffectKey = keyof typeof EFFECTS;
+
+function seeded(seed: number) {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function drawEffects(ctx: CanvasRenderingContext2D, design: BannerDesign, theme: (typeof BANNER_THEMES)[BannerThemeKey], W: number, H: number) {
+  const list = (design.effects ?? []).filter((e) => e in EFFECTS);
+  if (!list.length) return;
+  const k = [0.6, 1, 1.7][Math.min(2, Math.max(0, (design.effectAmount ?? 2) - 1))];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.clip();
+  list.forEach((effect, n) => {
+    const rnd = seeded((design.effectSeed ?? 7) * 97 + n * 1013 + 1);
+    const between = (a: number, b: number) => a + (b - a) * rnd();
+    if (effect === "rays") {
+      // Soft beams from the top-right corner.
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const beams = Math.round(3 * k) + 2;
+      for (let i = 0; i < beams; i++) {
+        const angle = between(Math.PI * 0.55, Math.PI * 0.95);
+        const spread = between(0.03, 0.08);
+        const len = W * 1.4;
+        const ox = W * between(0.75, 1.02);
+        const oy = -20;
+        const g = ctx.createLinearGradient(ox, oy, ox + Math.cos(angle) * len, oy + Math.sin(angle) * len);
+        g.addColorStop(0, "rgba(255,245,220,0.18)");
+        g.addColorStop(1, "rgba(255,245,220,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(ox + Math.cos(angle - spread) * len, oy + Math.sin(angle - spread) * len);
+        ctx.lineTo(ox + Math.cos(angle + spread) * len, oy + Math.sin(angle + spread) * len);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (effect === "bokeh") {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const count = Math.round(16 * k);
+      for (let i = 0; i < count; i++) {
+        const r = between(14, 64);
+        const x = between(0, W);
+        const y = between(0, H);
+        const color = [theme.accent, theme.accent2, "#ffffff"][Math.floor(rnd() * 3)];
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, color + "40");
+        g.addColorStop(0.7, color + "26");
+        g.addColorStop(1, color + "00");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (effect === "bubbles") {
+      // Soap bubbles: clear middle, rainbow rim, a bright highlight.
+      const count = Math.round(14 * k);
+      for (let i = 0; i < count; i++) {
+        const r = between(10, 46);
+        const x = between(0, W);
+        const y = between(0, H);
+        ctx.save();
+        const body = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
+        body.addColorStop(0, "rgba(255,255,255,0.02)");
+        body.addColorStop(0.85, "rgba(190,230,255,0.16)");
+        body.addColorStop(1, "rgba(255,255,255,0.32)");
+        ctx.fillStyle = body;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        const rim = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+        rim.addColorStop(0, "rgba(255,150,220,0.75)");
+        rim.addColorStop(0.5, "rgba(255,255,255,0.55)");
+        rim.addColorStop(1, "rgba(120,220,255,0.75)");
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = Math.max(1, r * 0.05);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.85)";
+        ctx.beginPath();
+        ctx.ellipse(x - r * 0.38, y - r * 0.42, r * 0.22, r * 0.12, -Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.beginPath();
+        ctx.arc(x + r * 0.42, y + r * 0.4, r * 0.07, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (effect === "sparkles") {
+      const count = Math.round(14 * k);
+      for (let i = 0; i < count; i++) {
+        const big = rnd() < 0.25;
+        const r = big ? between(16, 30) : between(5, 12);
+        const x = between(0, W);
+        const y = between(0, H);
+        sparkle(ctx, x, y, r, i % 4 === 0 ? theme.accent : "#ffffff");
+        if (big) {
+          // A thin cross flare through the larger stars.
+          ctx.save();
+          ctx.strokeStyle = "rgba(255,255,255,0.5)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x - r * 2.2, y);
+          ctx.lineTo(x + r * 2.2, y);
+          ctx.moveTo(x, y - r * 2.2);
+          ctx.lineTo(x, y + r * 2.2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    } else if (effect === "sakura") {
+      const count = Math.round(18 * k);
+      for (let i = 0; i < count; i++) {
+        const s = between(7, 16);
+        const x = between(0, W);
+        const y = between(0, H);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(between(0, Math.PI * 2));
+        const g = ctx.createLinearGradient(0, -s, 0, s);
+        g.addColorStop(0, "rgba(255,214,230,0.95)");
+        g.addColorStop(1, "rgba(255,140,185,0.9)");
+        ctx.fillStyle = g;
+        ctx.shadowColor = "rgba(255,120,170,0.5)";
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.moveTo(0, s);
+        ctx.bezierCurveTo(s * 0.9, s * 0.4, s * 0.7, -s * 0.8, s * 0.15, -s);
+        ctx.lineTo(0, -s * 0.7);
+        ctx.lineTo(-s * 0.15, -s);
+        ctx.bezierCurveTo(-s * 0.7, -s * 0.8, -s * 0.9, s * 0.4, 0, s);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (effect === "snow") {
+      const count = Math.round(40 * k);
+      for (let i = 0; i < count; i++) {
+        const r = rnd() < 0.15 ? between(4, 7) : between(1.2, 3.2);
+        const x = between(0, W);
+        const y = between(0, H);
+        ctx.save();
+        ctx.fillStyle = `rgba(255,255,255,${between(0.55, 0.95).toFixed(2)})`;
+        ctx.shadowColor = "rgba(255,255,255,0.8)";
+        ctx.shadowBlur = r * 2;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  });
+  ctx.restore();
+}
 
 // Frames for the showcase cards: border colours (top-left to bottom-right),
 // the glow around the card and the name plate's colours.
@@ -929,6 +1110,9 @@ function drawHeader(
       });
     });
   }
+
+  // Bubbles, sparkles and other effects over the picture, under the text.
+  drawEffects(ctx, design, theme, WIDTH, H);
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";

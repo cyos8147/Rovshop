@@ -10,8 +10,10 @@ import {
   BANNER_THEMES,
   DEFAULT_DESIGN,
   EMPTY_INFO,
+  EFFECTS,
   FEATURED_FRAMES,
   MAX_FEATURED,
+  type EffectKey,
   type BannerDesign,
   type BannerSkin,
   type BannerWatermark,
@@ -53,6 +55,9 @@ type Saved = {
   decorations?: string[];
   featured?: string[];
   featuredFrame?: string;
+  effects?: string[];
+  effectAmount?: number;
+  effectSeed?: number;
 };
 
 function readSaved(): Partial<Saved> | null {
@@ -137,6 +142,9 @@ export function SkinSorter({
         auraLevel: typeof saved.auraLevel === "number" ? saved.auraLevel : d.auraLevel,
         featuredFrame:
           saved.featuredFrame && saved.featuredFrame in FEATURED_FRAMES ? (saved.featuredFrame as FeaturedFrame) : d.featuredFrame,
+        effects: Array.isArray(saved.effects) ? (saved.effects.filter((e) => e in EFFECTS) as EffectKey[]) : d.effects,
+        effectAmount: typeof saved.effectAmount === "number" ? saved.effectAmount : d.effectAmount,
+        effectSeed: typeof saved.effectSeed === "number" ? saved.effectSeed : d.effectSeed,
         // keep only fields the current form knows (older versions had others)
         info: saved.info
           ? { ...EMPTY_INFO, ...Object.fromEntries(Object.entries(saved.info).filter(([k]) => k in EMPTY_INFO)) }
@@ -162,13 +170,16 @@ export function SkinSorter({
         decorations: decoSelected,
         featured,
         featuredFrame: design.featuredFrame,
+        effects: design.effects,
+        effectAmount: design.effectAmount,
+        effectSeed: design.effectSeed,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, decoSelected, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame]);
+  }, [loaded, selected, decoSelected, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.effects, design.effectAmount, design.effectSeed]);
 
   // Picked decorations (ones an admin has since deleted are dropped) go onto
   // the design every later step draws from.

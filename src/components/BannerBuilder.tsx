@@ -25,7 +25,7 @@ import {
   type LayoutKey,
   type Placement,
 } from "@/lib/banner";
-import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
+import type { ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
@@ -864,19 +864,30 @@ function ShopPicker({
   setDesign: SetDesign;
   upload?: { own: string | null; onPick: () => void; onRemove: () => void; notice: string | null };
 }) {
-  const kinds = SHOP_KINDS.filter((k) => shop.some((i) => i.kind === k.key));
-  const [kind, setKind] = useState<ShopKind>(kinds[0]?.key ?? "BACKGROUND");
+  // Two tabs: backgrounds and characters together (filtered by hero), and frames.
+  type Tab = "SET" | "FRAME";
+  const tabs = (
+    [
+      { key: "SET" as Tab, label: "พื้นหลัง & ตัวละคร" },
+      { key: "FRAME" as Tab, label: "กรอบรูป" },
+    ] satisfies { key: Tab; label: string }[]
+  ).filter((t) => (t.key === "SET" ? Boolean(upload) || shop.some((i) => i.kind !== "FRAME") : shop.some((i) => i.kind === "FRAME")));
+  const [kind, setKind] = useState<Tab>(tabs[0]?.key ?? "SET");
   const [category, setCategory] = useState("");
-  const ofKind = shop.filter((i) => i.kind === kind);
-  const categories = [...new Set(ofKind.map((i) => i.category).filter(Boolean))].sort();
-  const shown = category ? ofKind.filter((i) => i.category === category) : ofKind;
+  const ofKind = shop.filter((i) => (kind === "SET" ? i.kind !== "FRAME" : i.kind === "FRAME"));
+  const categories = [...new Set(ofKind.map((i) => i.category).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, "th", { sensitivity: "base" })
+  );
+  // Backgrounds before characters.
+  const shown = (category ? ofKind.filter((i) => i.category === category) : ofKind).sort((a, b) =>
+    a.kind === b.kind ? 0 : a.kind === "BACKGROUND" ? -1 : 1
+  );
   const items = design.items ?? NO_ITEMS;
   const heroes = items.heroes ?? [];
   const [note, setNote] = useState("");
   const isOn = (item: ShopPick) =>
     item.kind === "HERO" ? heroes.some((h) => h.id === item.id) : (item.kind === "BACKGROUND" ? items.background : items.frame)?.id === item.id;
-  const countOf = (kind: ShopKind) =>
-    kind === "HERO" ? heroes.length : (kind === "BACKGROUND" ? items.background || upload?.own : items.frame) ? 1 : 0;
+  const countOf = (tab: Tab) => (tab === "SET" ? (items.background || upload?.own ? 1 : 0) + heroes.length : items.frame ? 1 : 0);
   const toggle = (item: ShopPick) => {
     setNote("");
     const turningOn = !isOn(item);
@@ -917,7 +928,7 @@ function ShopPicker({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {kinds.map((k) => (
+        {tabs.map((k) => (
           <button
             key={k.key}
             type="button"
@@ -930,27 +941,27 @@ function ShopPicker({
             <span className="inline-flex items-center gap-1">
               {k.label}
               {countOf(k.key) ? <CheckIcon className="h-4 w-4" strokeWidth={2.5} aria-label="เลือกแล้ว" /> : null}
-              {countOf(k.key) && k.key === "HERO" ? countOf(k.key) : null}
+              {countOf(k.key) > 1 ? countOf(k.key) : null}
             </span>
           </button>
         ))}
       </div>
       {categories.length > 1 ? (
-        <div className="flex flex-wrap gap-1">
-          {["", ...categories].map((c) => (
-            <button
-              key={c || "all"}
-              type="button"
-              onClick={() => setCategory(c)}
-              className={`rounded-md border px-2 py-0.5 text-xs ${category === c ? "border-gold text-ink" : "border-border text-ink-muted"}`}
-            >
-              {c || "ทั้งหมด"}
-            </button>
-          ))}
-        </div>
+        // Pick a hero to see only that hero's backgrounds and characters.
+        <label className="flex items-center gap-2 text-sm text-ink-muted">
+          <span className="shrink-0">{kind === "SET" ? "ฮีโร่" : "หมวด"}</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} className="input py-1.5">
+            <option value="">{kind === "SET" ? "ทุกฮีโร่" : "ทั้งหมด"} ({ofKind.length})</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c} ({ofKind.filter((i) => i.category === c).length})
+              </option>
+            ))}
+          </select>
+        </label>
       ) : null}
       <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-2">
-        {kind === "BACKGROUND" && upload ? (
+        {kind === "SET" && upload ? (
           <button
             type="button"
             onClick={upload.onPick}
@@ -1013,14 +1024,19 @@ function ShopPicker({
                 ) : null}
               </span>
               <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
-                <span className="truncate text-ink">{item.name}</span>
+                <span className="truncate text-ink">
+                  {kind === "SET" ? (
+                    <span className="mr-1 font-semibold text-violet-soft">{item.kind === "HERO" ? "ตัวละคร" : "พื้นหลัง"}</span>
+                  ) : null}
+                  {item.name}
+                </span>
                 <span className="shrink-0 text-gold-ink">{item.priceCents > 0 ? `${coins(item.priceCents)} โทเคน` : "0 โทเคน"}</span>
               </span>
             </button>
           );
         })}
       </div>
-      {kind === "BACKGROUND" && upload && (items.background || upload.own) ? (
+      {kind === "SET" && upload && (items.background || upload.own) ? (
         <div className="space-y-2 border-t border-border pt-3">
           <label className="block space-y-1 text-sm">
             <span className="flex justify-between text-ink-muted">
@@ -1046,8 +1062,8 @@ function ShopPicker({
           </button>
         </div>
       ) : null}
-      {kind === "BACKGROUND" && upload?.notice ? <p className="text-xs text-gold-ink">{upload.notice}</p> : null}
-      {kind === "BACKGROUND" && upload ? (
+      {kind === "SET" && upload?.notice ? <p className="text-xs text-gold-ink">{upload.notice}</p> : null}
+      {kind === "SET" && upload ? (
         <p className="text-xs text-ink-muted">รูปของคุณเก็บในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดขึ้นเว็บ ใช้เฉพาะรูปที่คุณมีสิทธิ์ใช้</p>
       ) : null}
       {note ? <p className="text-xs text-rose-300">{note}</p> : null}

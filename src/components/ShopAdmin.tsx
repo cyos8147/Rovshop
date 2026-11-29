@@ -574,7 +574,76 @@ export function PictureField({
 // Backgrounds: JPEG at most 1920 px wide. Characters: PNG with the empty
 // transparent edges cut off, at most 1600 px. Frames are kept as they are.
 // Each stays under the 4 MB upload limit.
+// Round button badges: find the badge's solid round body (thin tips and
+// sparkles sticking out are ignored) and draw it 224px wide, centred on a 320px
+// transparent square, matching the built-in buttons so all show the same size.
+async function normaliseBadge(file: File): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k0 = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k0));
+    const h = Math.max(1, Math.round(img.naturalHeight * k0));
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let mask = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) mask[i] = data[i * 4 + 3] > 128 ? 1 : 0;
+    // Opening (erode then dilate) with a square of radius r, done as two 1-D passes each.
+    const r = Math.max(2, Math.round((8 * Math.max(w, h)) / 320));
+    const pass = (src: Uint8Array, horizontal: boolean, keepIfAll: boolean) => {
+      const out = new Uint8Array(w * h);
+      const [outer, inner] = horizontal ? [h, w] : [w, h];
+      const at = (o: number, i: number) => (horizontal ? o * w + i : i * w + o);
+      const sums = new Int32Array(inner + 1);
+      for (let o = 0; o < outer; o++) {
+        for (let i = 0; i < inner; i++) sums[i + 1] = sums[i] + src[at(o, i)];
+        for (let i = 0; i < inner; i++) {
+          const a = Math.max(0, i - r);
+          const b = Math.min(inner, i + r + 1);
+          const n = sums[b] - sums[a];
+          out[at(o, i)] = keepIfAll ? (n === b - a ? 1 : 0) : n > 0 ? 1 : 0;
+        }
+      }
+      return out;
+    };
+    mask = pass(pass(mask, true, true), false, true);
+    mask = pass(pass(mask, true, false), false, false);
+    let [minX, minY, maxX, maxY] = [w, h, -1, -1];
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        if (mask[y * w + x]) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+    if (maxX < minX) return prepareImage(file, "DECORATION");
+    const d = Math.max(maxX - minX + 1, maxY - minY + 1);
+    const s = 224 / d;
+    const cx = (minX + maxX + 1) / 2;
+    const cy = (minY + maxY + 1) / 2;
+    const out = document.createElement("canvas");
+    out.width = 320;
+    out.height = 320;
+    out.getContext("2d")?.drawImage(c, 160 - cx * s, 160 - cy * s, w * s, h * s);
+    const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
+    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" }) : file;
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function prepareImage(file: File, kind: string): Promise<File> {
+  if (kind === "BUTTON") return normaliseBadge(file);
   // DECORATION: like HERO (transparent edges cut off, PNG) but kept small, as they show small on the banner.
   const transparent = kind === "HERO" || kind === "DECORATION";
   if (kind !== "BACKGROUND" && !transparent) return file;

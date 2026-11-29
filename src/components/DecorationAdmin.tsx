@@ -37,8 +37,9 @@ export function DecorationAdmin({ items }: { items: DecorationPick[] }) {
         const fd = new FormData();
         fd.set("kind", tab);
         fd.append("names", names[i] ?? "");
-        // Empty edges of transparent pictures are cut off and big pictures made smaller.
-        fd.append("images", await prepareImage(file, "DECORATION"));
+        // Empty edges of transparent pictures are cut off and big pictures made smaller;
+        // round buttons are also scaled so every badge comes out the same size.
+        fd.append("images", await prepareImage(file, tab === "BUTTON" ? "BUTTON" : "DECORATION"));
         const result = await addDecorationsAction(null, fd).catch(() => null);
         if (!result?.ok) {
           setMessage({ ok: false, text: `${result?.message ?? "อัปโหลดไม่สำเร็จ"} (เพิ่มแล้ว ${done} รูป)` });

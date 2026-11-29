@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 const kanit = Kanit({
   subsets: ["thai", "latin"],
@@ -47,7 +48,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="th" className={`${kanit.variable} ${display.variable} ${names.variable} ${brand.variable}`}>
+    // The theme script may switch data-theme before React loads, hence suppressHydrationWarning.
+    <html
+      lang="th"
+      data-theme="light"
+      suppressHydrationWarning
+      className={`${kanit.variable} ${display.variable} ${names.variable} ${brand.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">
         <Providers>
           <div className="flex min-h-screen flex-col">

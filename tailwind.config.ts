@@ -4,30 +4,37 @@ const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
+      // Every colour comes from a CSS variable (see globals.css) so the site can
+      // switch between the light violet theme and the dark black-and-gold one.
       colors: {
-        // Neutral blue-black surfaces so violet and gold stay accents.
         bg: {
-          DEFAULT: "#0b0b13",
-          soft: "#12121b",
+          DEFAULT: "rgb(var(--bg) / <alpha-value>)",
+          soft: "rgb(var(--bg-soft) / <alpha-value>)",
         },
-        card: "#171722",
+        card: "rgb(var(--card) / <alpha-value>)",
         border: {
-          DEFAULT: "#2a2a38",
+          DEFAULT: "rgb(var(--border) / <alpha-value>)",
         },
-        // Gold = actions and prices. Violet (below) = the OSCAR brand colour.
+        // Main actions and prices.
         gold: {
-          DEFAULT: "#e8b64a",
-          soft: "#f5d78e",
+          DEFAULT: "rgb(var(--gold) / <alpha-value>)",
+          soft: "rgb(var(--gold-soft) / <alpha-value>)",
         },
+        // Navigation and selection.
         violet: {
-          DEFAULT: "#6d4df2",
-          soft: "#a58bff",
+          DEFAULT: "rgb(var(--violet) / <alpha-value>)",
+          soft: "rgb(var(--violet-soft) / <alpha-value>)",
         },
-        coin: "#e8b64a",
+        // Text on a gold or violet fill.
+        "on-accent": "rgb(var(--on-accent) / <alpha-value>)",
+        coin: "rgb(var(--coin) / <alpha-value>)",
         ink: {
-          DEFAULT: "#d9d5ea",
-          muted: "#9791b2",
+          DEFAULT: "rgb(var(--ink) / <alpha-value>)",
+          muted: "rgb(var(--ink-muted) / <alpha-value>)",
         },
+        // Warning and success text, readable on both themes.
+        rose: { 200: "rgb(var(--rose-200) / <alpha-value>)", 300: "rgb(var(--rose-300) / <alpha-value>)" },
+        emerald: { 300: "rgb(var(--emerald-300) / <alpha-value>)" },
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
@@ -36,12 +43,7 @@ const config: Config = {
         brand: ["var(--font-brand)", "var(--font-display)", "sans-serif"],
       },
       boxShadow: {
-        glow: "0 0 24px rgba(124, 92, 255, 0.25)",
-        goldGlow: "0 0 24px rgba(232, 182, 74, 0.25)",
-      },
-      backgroundImage: {
-        "hero-gradient":
-          "radial-gradient(circle at 20% 20%, rgba(124,92,255,0.25), transparent 45%), radial-gradient(circle at 80% 0%, rgba(232,182,74,0.18), transparent 40%), linear-gradient(180deg, #0a0a14 0%, #0a0a14 100%)",
+        soft: "var(--shadow-card)",
       },
     },
   },

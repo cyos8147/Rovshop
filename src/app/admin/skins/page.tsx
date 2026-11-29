@@ -115,7 +115,7 @@ export default async function AdminSkinsPage({ searchParams }: { searchParams: P
 
       {/* Heroes grouped by first letter, with a jump bar */}
       {groups.length > 1 ? (
-        <nav className="sticky top-[71px] z-20 -mx-1 flex flex-wrap gap-1 bg-bg/95 px-1 py-2 backdrop-blur">
+        <nav className="sticky top-[72px] z-20 -mx-1 flex flex-wrap gap-1 bg-bg/95 px-1 py-2 backdrop-blur">
           {groups.map(([letter]) => (
             <a key={letter} href={`#letter-${letter}`} className="rounded-md border border-border px-2 py-0.5 text-sm text-ink-muted hover:border-gold hover:text-ink">
               {letter}

@@ -180,7 +180,7 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         </div>
         {shown.length === 0 ? <p className="text-sm text-ink-muted">ยังไม่มีรูปในหมวดนี้</p> : null}
         {shown.length > 0 ? (
-          <div className="card sticky top-[71px] z-10 flex flex-wrap items-center gap-2 p-3 text-sm">
+          <div className="card sticky top-[72px] z-10 flex flex-wrap items-center gap-2 p-3 text-sm">
             <span className="text-ink-muted">ตั้งราคาทุกชิ้นในแท็บนี้</span>
             <input
               type="number"

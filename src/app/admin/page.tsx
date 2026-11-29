@@ -153,13 +153,53 @@ export default async function AdminDashboardPage({ searchParams }: { searchParam
         </a>
       </div>
 
+      {/* Shortcuts to the everyday jobs, with waiting slips first */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {[
+          {
+            href: "/admin/payments",
+            title: "ตรวจสลิป",
+            note: pending._count > 0 ? `${pending._count} รายการรอตรวจ` : "ไม่มีสลิปค้าง",
+            urgent: pending._count > 0,
+            d: "M2 7.5A2.5 2.5 0 0 1 4.5 5h15A2.5 2.5 0 0 1 22 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5zM2 10h20M6 15h4",
+          },
+          { href: "/admin/members", title: "สมาชิก", note: `${memberCount.toLocaleString("th-TH")} คน`, d: "M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 7M22 20a7 7 0 0 0-4-6.3" },
+          { href: "/admin/skins", title: "เพิ่มสกิน", note: "คลังสกิน", d: "M12 5v14M5 12h14" },
+          { href: "/admin/shop", title: "เพิ่มพื้นหลัง", note: "ตัวละคร / กรอบ", d: "M3 6.5A2.5 2.5 0 0 1 5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5zM21 16l-5-5-9 9" },
+          { href: "/admin/decorations", title: "อุปกรณ์เสริม", note: "ปุ่ม / ป้ายคิล", d: "M12 2l2.9 6.3L22 9.2l-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.2l7.1-.9z" },
+          { href: "/admin/settings", title: "ตั้งราคา", note: "ตั้งค่าร้าน", d: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z" },
+        ].map((t) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            className={`card flex items-center gap-3 p-3 transition hover:-translate-y-0.5 hover:border-violet-soft ${
+              t.urgent ? "border-rose-500/60 bg-rose-500/[0.06]" : ""
+            }`}
+          >
+            <span
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                t.urgent ? "bg-rose-500 text-white" : "bg-violet/10 text-violet-soft"
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={t.d} />
+              </svg>
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
+              <span className={`block truncate text-xs ${t.urgent ? "font-semibold text-rose-300" : "text-ink-muted"}`}>{t.note}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+
       <nav className="flex flex-wrap gap-1.5" aria-label="ช่วงเวลา">
         {RANGES.map((r) => (
           <Link
             key={r.key}
             href={`/admin?range=${r.key}`}
             className={`rounded-lg border px-3 py-1.5 text-sm transition ${
-              period.key === r.key ? "border-gold bg-gold/10 text-gold" : "border-border text-ink-muted hover:text-ink"
+              period.key === r.key ? "border-violet bg-violet font-semibold text-on-accent" : "border-border bg-card text-ink-muted hover:text-ink"
             }`}
           >
             {r.label}

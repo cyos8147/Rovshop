@@ -360,7 +360,7 @@ export function ImageCropper({
               value={zoom}
               onChange={(event) => setZoom(Number(event.target.value))}
               aria-label="ขยายภาพ"
-              className="w-40 accent-[#e8b64a]"
+              className="w-40 accent-violet"
             />
           </label>
           {mode === "free" && refSize ? (

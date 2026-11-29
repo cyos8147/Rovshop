@@ -8,6 +8,7 @@ import {
   BANNER_THEMES,
   BANNER_WIDTH,
   renderBanner,
+  smartLayout,
   type BannerDesign,
   type BannerInfo,
   type BannerSkin,
@@ -28,7 +29,7 @@ import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check as CheckIcon, ImagePlus, PanelRightClose, PanelRightOpen, Undo2, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check as CheckIcon, ImagePlus, PanelRightClose, PanelRightOpen, Sparkles, Undo2, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -211,6 +212,32 @@ export function BannerPreview({
     setUndoCount(history.current.length);
     if (prev) setDesign?.((d) => ({ ...d, layout: prev }));
   };
+  // "AI จัดเรียงให้อัตโนมัติ": measure every part in the automatic layout, then
+  // place them neatly (see smartLayout). Takes a short moment on purpose so the
+  // change reads as the arrangement being worked out.
+  const [arranging, setArranging] = useState(false);
+  const autoArrange = async () => {
+    if (!setDesign) return;
+    setArranging(true);
+    try {
+      const started = Date.now();
+      const offscreen = document.createElement("canvas");
+      const found = await renderBanner(offscreen, {
+        design: { ...design, layout: {} },
+        skins,
+        fontFamily: getComputedStyle(document.body).fontFamily || "sans-serif",
+        watermark: null,
+        preview: true,
+      });
+      const next = smartLayout(found, design);
+      await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, 700 - (Date.now() - started))));
+      remember();
+      setSelected(null);
+      setDesign((d) => ({ ...d, layout: next }));
+    } finally {
+      setArranging(false);
+    }
+  };
   // Move the chosen part a few banner pixels (arrow buttons and arrow keys).
   const nudge = (key: LayoutKey, dx: number, dy: number) =>
     setDesign?.((d) => {
@@ -314,18 +341,27 @@ export function BannerPreview({
             </button>
             <button
               type="button"
-              disabled={!moved}
-              onClick={() => {
-                remember();
-                setDesign?.((d) => ({ ...d, layout: {} }));
-                setSelected(null);
-              }}
-              title="จัดทุกอย่างกลับเข้าที่ตามแบบอัตโนมัติ"
-              className="btn-secondary inline-flex items-center gap-1 px-3 py-1 text-xs"
+              disabled={arranging}
+              onClick={() => void autoArrange()}
+              title="จัดตัวหนังสือ ป้ายคิล ตัวละคร และปุ่มให้เป็นระเบียบ ไม่ทับกัน"
+              className="relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg bg-gradient-to-r from-violet to-[#b44dff] px-3 py-1 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-80"
             >
-              <Wand2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-              จัดเรียงอัตโนมัติ
+              <Sparkles className={`h-3.5 w-3.5 ${arranging ? "animate-spin" : ""}`} strokeWidth={2} aria-hidden />
+              {arranging ? "AI กำลังจัดเรียง…" : "AI จัดเรียงให้อัตโนมัติ"}
             </button>
+            {moved ? (
+              <button
+                type="button"
+                onClick={() => {
+                  remember();
+                  setDesign?.((d) => ({ ...d, layout: {} }));
+                  setSelected(null);
+                }}
+                className="text-ink-muted underline hover:text-ink"
+              >
+                คืนค่าเริ่มต้น
+              </button>
+            ) : null}
             {selected ? null : (
               <span className="text-ink-muted">แตะตัวหนังสือหรือรูปบนป้ายเพื่อเลือก แล้วลาก ถ่าง/หุบนิ้ว หรือใช้ปุ่มเลื่อนทีละนิด</span>
             )}

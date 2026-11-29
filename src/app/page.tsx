@@ -117,7 +117,7 @@ export default async function HomePage() {
     <div>
       {recent.length > 0 ? <RecentBanners rows={recent} /> : null}
 
-      {/* Hero: name and call to action on the left, the emblem on a violet disc on the right */}
+      {/* Hero: name and call to action on the left, the animated emblem on the right */}
       <section className="relative overflow-hidden border-b border-border">
         <HeroBackdrop images={mosaic.map((m) => m.imageUrl)} />
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-8 sm:pt-12 md:grid-cols-[1.2fr_0.8fr] md:pb-14">

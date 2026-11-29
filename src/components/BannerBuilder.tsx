@@ -408,6 +408,14 @@ export function StepLayout({ preview, children }: { preview: ReactNode; children
 }
 const Layout = StepLayout;
 
+// Text glow strengths, from none (the default) to full.
+const AURA_LEVELS = [
+  { value: 0, label: "ไม่มีแสง" },
+  { value: 0.4, label: "อ่อน" },
+  { value: 0.7, label: "กลาง" },
+  { value: 1, label: "เต็ม" },
+];
+
 // --- Step 2: background and accessories ---------------------------------------------
 
 export function BackgroundStep({
@@ -516,15 +524,27 @@ export function BackgroundStep({
       <div className="card space-y-3 p-4">
         <h2 className="font-semibold text-ink">ธีมสี</h2>
         <p className="text-xs text-ink-muted">ใช้กับสีตัวหนังสือ ขอบ และพื้นหลังเมื่อไม่ได้ใส่รูป</p>
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-          <input
-            type="checkbox"
-            checked={design.textAura !== false}
-            onChange={(e) => setDesign((d) => ({ ...d, textAura: e.target.checked }))}
-            className="accent-violet"
-          />
-          แสงออร่าตัวหนังสือ (ตัวเลขเรืองแสงและเงาวาว)
-        </label>
+        {/* Text glow starts off; each step adds more glow and shine. */}
+        <div className="space-y-1.5">
+          <p className="text-sm text-ink">แสงตัวหนังสือ (ตัวเลขเรืองแสงและเงาวาว)</p>
+          <div className="grid grid-cols-4 gap-1 rounded-xl border border-border p-1 text-sm" role="radiogroup" aria-label="แสงตัวหนังสือ">
+            {AURA_LEVELS.map((lv) => {
+              const on = (design.auraLevel ?? 0) === lv.value;
+              return (
+                <button
+                  key={lv.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setDesign((d) => ({ ...d, auraLevel: lv.value }))}
+                  className={`rounded-lg px-1 py-1.5 transition ${on ? "bg-violet font-semibold text-on-accent" : "text-ink-muted hover:text-ink"}`}
+                >
+                  {lv.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         {[
           { label: "พื้นสีเข้ม", black: false },
           { label: "พื้นดำ", black: true },

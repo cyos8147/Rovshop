@@ -46,7 +46,7 @@ type Saved = {
   showNames: boolean;
   skinsPerRow: number;
   bgDim?: number;
-  textAura?: boolean;
+  auraLevel?: number;
   decorations?: string[];
 };
 
@@ -126,7 +126,7 @@ export function SkinSorter({
         showNames: typeof saved.showNames === "boolean" ? saved.showNames : d.showNames,
         skinsPerRow: typeof saved.skinsPerRow === "number" ? saved.skinsPerRow : d.skinsPerRow,
         bgDim: typeof saved.bgDim === "number" ? saved.bgDim : d.bgDim,
-        textAura: typeof saved.textAura === "boolean" ? saved.textAura : d.textAura,
+        auraLevel: typeof saved.auraLevel === "number" ? saved.auraLevel : d.auraLevel,
         // keep only fields the current form knows (older versions had others)
         info: saved.info
           ? { ...EMPTY_INFO, ...Object.fromEntries(Object.entries(saved.info).filter(([k]) => k in EMPTY_INFO)) }
@@ -148,7 +148,7 @@ export function SkinSorter({
         showNames: design.showNames,
         skinsPerRow: design.skinsPerRow,
         bgDim: design.bgDim,
-        textAura: design.textAura,
+        auraLevel: design.auraLevel,
         decorations: decoSelected,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -156,7 +156,7 @@ export function SkinSorter({
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, decoSelected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.textAura]);
+  }, [loaded, selected, decoSelected, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel]);
 
   // Picked decorations (ones an admin has since deleted are dropped) go onto
   // the design every later step draws from.

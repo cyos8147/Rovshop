@@ -31,7 +31,7 @@ import type { ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check as CheckIcon, ImagePlus, PanelRightClose, PanelRightOpen, Sparkles, Undo2, X } from "lucide-react";
+import { Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -61,6 +61,12 @@ export function coins(cents: number) {
 type SetDesign = (update: (design: BannerDesign) => BannerDesign) => void;
 
 // --- Preview --------------------------------------------------------------------
+
+// Editing toolbar styles.
+const TOOL_BTN =
+  "inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-ink transition hover:bg-card disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+const PAD_BTN =
+  "flex h-8 w-8 items-center justify-center rounded-lg text-ink transition hover:bg-card hover:text-violet-soft active:bg-violet active:text-on-accent";
 
 // A button that acts once when pressed and keeps repeating while held.
 function HoldButton({
@@ -107,7 +113,7 @@ function HoldButton({
           onStep();
         }
       }}
-      className="btn-secondary flex h-8 w-8 items-center justify-center p-0"
+      className={PAD_BTN}
     >
       {children}
     </button>
@@ -329,105 +335,137 @@ export function BannerPreview({
   return (
     <div className="card relative overflow-hidden p-2">
       {editable ? (
-        <div className="space-y-2 px-1 pb-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="mb-2 space-y-2">
+          {/* Toolbar: history on the left, the AI arrange on the right */}
+          <div className="flex items-center gap-1 rounded-2xl border border-border bg-bg-soft p-1.5">
             <button
               type="button"
               onClick={undo}
               disabled={undoCount === 0}
-              title="ย้อนการเลื่อนหรือย่อ/ขยายครั้งล่าสุด"
-              className="btn-secondary inline-flex items-center gap-1 px-3 py-1 text-xs"
+              aria-label="ย้อนกลับ"
+              title="ย้อนการแก้ไขครั้งล่าสุด"
+              className={TOOL_BTN}
             >
-              <Undo2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-              ย้อนกลับ
+              <Undo2 className="h-4 w-4" strokeWidth={2} aria-hidden />
+              <span>ย้อน</span>
+            </button>
+            <button
+              type="button"
+              disabled={!moved}
+              onClick={() => {
+                remember();
+                setDesign?.((d) => ({ ...d, layout: {} }));
+                setSelected(null);
+              }}
+              aria-label="คืนค่าเริ่มต้น"
+              title="คืนทุกชิ้นกลับตำแหน่งเริ่มต้น"
+              className={TOOL_BTN}
+            >
+              <RotateCcw className="h-4 w-4" strokeWidth={2} aria-hidden />
+              <span>รีเซ็ต</span>
             </button>
             <button
               type="button"
               disabled={arranging}
               onClick={() => void autoArrange()}
               title="จัดตัวหนังสือ ป้ายคิล ตัวละคร และปุ่มให้เป็นระเบียบ ไม่ทับกัน"
-              className="relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg bg-gradient-to-r from-violet to-[#b44dff] px-3 py-1 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-80"
+              className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5b2fe0] via-[#7c4dff] to-[#b05cff] px-3.5 text-xs font-semibold text-white shadow-[0_8px_20px_-10px_rgba(109,63,240,0.9)] ring-1 ring-inset ring-white/25 transition hover:brightness-110 disabled:opacity-80"
             >
-              <Sparkles className={`h-3.5 w-3.5 ${arranging ? "animate-spin" : ""}`} strokeWidth={2} aria-hidden />
+              <Sparkles className={`h-4 w-4 ${arranging ? "animate-spin" : ""}`} strokeWidth={2} aria-hidden />
               {arranging ? "AI กำลังจัดเรียง…" : "AI จัดเรียงให้อัตโนมัติ"}
             </button>
-            {moved ? (
-              <button
-                type="button"
-                onClick={() => {
-                  remember();
-                  setDesign?.((d) => ({ ...d, layout: {} }));
-                  setSelected(null);
-                }}
-                className="text-ink-muted underline hover:text-ink"
-              >
-                คืนค่าเริ่มต้น
-              </button>
-            ) : null}
-            {selected ? null : (
-              <span className="text-ink-muted">แตะตัวหนังสือหรือรูปบนป้ายเพื่อเลือก แล้วลาก ถ่าง/หุบนิ้ว หรือใช้ปุ่มเลื่อนทีละนิด</span>
+          </div>
+
+          {/* Inspector for the chosen part. Always the same height, so the banner
+              below does not jump when a part is tapped. */}
+          <div
+            className={`flex min-h-[96px] flex-col justify-center rounded-2xl border p-2.5 transition ${
+              selected ? "border-violet/35 bg-card shadow-[0_10px_28px_-18px_rgb(var(--violet)/0.7)]" : "border-dashed border-border"
+            }`}
+          >
+            {selected ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-violet/10 text-violet-soft">
+                    <Layers className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{layoutLabel(selected, design)}</span>
+                  {selected.startsWith("chr-") || selected.startsWith("pic-") ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selected.startsWith("chr-")) removeShopHero(setDesign!, selected.slice(4));
+                        else removeSticker(setDesign!, selected.slice(4));
+                        setSelected(null);
+                      }}
+                      className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                      {selected.startsWith("chr-") ? "เอาตัวละครออก" : "ลบรูปนี้"}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setSelected(null)}
+                    aria-label="เลิกเลือก"
+                    title="เลิกเลือก"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted transition hover:bg-bg-soft hover:text-ink"
+                  >
+                    <X className="h-4 w-4" strokeWidth={2} aria-hidden />
+                  </button>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {/* Move a little at a time (hold to keep moving); the target puts it back. */}
+                  <div className="inline-flex items-center gap-0.5 rounded-xl border border-border bg-bg-soft p-1" role="group" aria-label="เลื่อนทีละนิด">
+                    <HoldButton label="เลื่อนซ้าย" onStart={() => remember()} onStep={() => nudge(selected, -4, 0)}>
+                      <ChevronLeft className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                    </HoldButton>
+                    <HoldButton label="เลื่อนขึ้น" onStart={() => remember()} onStep={() => nudge(selected, 0, -4)}>
+                      <ChevronUp className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                    </HoldButton>
+                    <HoldButton label="เลื่อนลง" onStart={() => remember()} onStep={() => nudge(selected, 0, 4)}>
+                      <ChevronDown className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                    </HoldButton>
+                    <HoldButton label="เลื่อนขวา" onStart={() => remember()} onStep={() => nudge(selected, 4, 0)}>
+                      <ChevronRight className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                    </HoldButton>
+                    <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        remember();
+                        setPlacement(selected, null);
+                      }}
+                      aria-label="ที่เดิม"
+                      title="กลับที่เดิม"
+                      className={`${PAD_BTN} text-violet-soft`}
+                    >
+                      <LocateFixed className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </button>
+                  </div>
+                  <div className="inline-flex items-center rounded-xl border border-border bg-bg-soft p-1" role="group" aria-label="ขนาด">
+                    <button type="button" onClick={() => resize(selected, 1 / 1.1)} aria-label="ย่อ" title="ย่อ" className={PAD_BTN}>
+                      <Minus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                    </button>
+                    <span className="w-12 text-center text-xs font-semibold tabular-nums text-ink">
+                      {Math.round(placementOf(selected).scale * 100)}%
+                    </span>
+                    <button type="button" onClick={() => resize(selected, 1.1)} aria-label="ขยาย" title="ขยาย" className={PAD_BTN}>
+                      <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="flex items-center justify-center gap-2 px-2 text-center text-xs leading-relaxed text-ink-muted">
+                <MousePointerClick className="h-4 w-4 shrink-0 text-violet-soft" strokeWidth={2} aria-hidden />
+                <span>
+                  แตะตัวหนังสือหรือรูปบนป้ายเพื่อแก้ไข
+                  <span className="block text-[11px] opacity-80">ลากเพื่อย้าย · ถ่าง/หุบนิ้วเพื่อย่อ/ขยาย</span>
+                </span>
+              </p>
             )}
           </div>
-          {selected ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-ink">{layoutLabel(selected, design)}</span>
-              <button type="button" onClick={() => resize(selected, 1 / 1.1)} className="btn-secondary px-3 py-1 text-xs">
-                ย่อ −
-              </button>
-              <button type="button" onClick={() => resize(selected, 1.1)} className="btn-secondary px-3 py-1 text-xs">
-                ขยาย +
-              </button>
-              {/* Move a little at a time; hold to keep moving. */}
-              <span className="inline-flex items-center gap-1" role="group" aria-label="เลื่อนทีละนิด">
-                {(
-                  [
-                    ["เลื่อนซ้าย", -4, 0, ArrowLeft],
-                    ["เลื่อนขึ้น", 0, -4, ArrowUp],
-                    ["เลื่อนลง", 0, 4, ArrowDown],
-                    ["เลื่อนขวา", 4, 0, ArrowRight],
-                  ] as const
-                ).map(([label, dx, dy, Icon]) => (
-                  <HoldButton key={label} label={label} onStart={() => remember()} onStep={() => nudge(selected, dx, dy)}>
-                    <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
-                  </HoldButton>
-                ))}
-              </span>
-              {selected.startsWith("chr-") ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeShopHero(setDesign!, selected.slice(4));
-                    setSelected(null);
-                  }}
-                  className="btn-secondary px-3 py-1 text-xs text-rose-300"
-                >
-                  เอาตัวละครนี้ออก
-                </button>
-              ) : null}
-              {selected.startsWith("pic-") ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    removeSticker(setDesign!, selected.slice(4));
-                    setSelected(null);
-                  }}
-                  className="btn-secondary px-3 py-1 text-xs text-rose-300"
-                >
-                  ลบรูปนี้
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => {
-                  remember();
-                  setPlacement(selected, null);
-                }}
-                className="btn-secondary px-3 py-1 text-xs"
-              >
-                ที่เดิม
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : null}
       <div className="relative">
@@ -517,8 +555,10 @@ export function BannerPreview({
             {boxes.map((b) => (
               <span
                 key={b.key}
-                className={`pointer-events-none absolute rounded border ${
-                  selected === b.key ? "border-2 border-gold" : "border-dashed border-white/30"
+                className={`pointer-events-none absolute rounded ${
+                  selected === b.key
+                    ? "border-2 border-violet-soft shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_0_14px_rgb(var(--violet)/0.6)]"
+                    : "border border-dashed border-white/30"
                 }`}
                 style={{
                   left: `${(b.x / BANNER_WIDTH) * 100}%`,
@@ -526,7 +566,13 @@ export function BannerPreview({
                   width: `${(b.w / BANNER_WIDTH) * 100}%`,
                   height: `${(b.h / BANNER_HEADER_HEIGHT) * 100}%`,
                 }}
-              />
+              >
+                {selected === b.key
+                  ? (["-left-1 -top-1", "-right-1 -top-1", "-bottom-1 -left-1", "-bottom-1 -right-1"] as const).map((pos) => (
+                      <span key={pos} className={`absolute ${pos} h-2 w-2 rounded-[3px] border border-violet-soft bg-white`} />
+                    ))
+                  : null}
+              </span>
             ))}
             {guides.xs.map((gx) => (
               <span

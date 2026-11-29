@@ -297,7 +297,8 @@ export type BannerDesign = {
   // Accessories (kill banners, buttons, ...) drawn on the header, each movable.
   decorations?: DecorationPick[];
   // Showcase of the priciest skins: their ids (up to MAX_FEATURED, in order),
-  // drawn as big framed cards in a row under the header (they stay in the grid too).
+  // drawn as big framed cards in the header, sized to fill the free space on
+  // the right and movable as one part (they stay in the grid too).
   featured?: string[];
   featuredFrame?: FeaturedFrame;
   // Decorative effects over the header picture (bubbles, sparkles, ...), how
@@ -606,6 +607,7 @@ export const LAYOUT_LABELS = {
   price: "ราคา",
   installment: "รายละเอียดการผ่อน",
   detail: "รายละเอียดเพิ่มเติม",
+  featured: "ไฮไลท์สกินตัวแพง",
 } as const;
 // Fixed parts, one "pic-<id>" per pasted picture and one "chr-<id>" per shop character.
 export type LayoutKey = keyof typeof LAYOUT_LABELS | `pic-${string}` | `chr-${string}` | `deco-${string}`;
@@ -903,7 +905,8 @@ function drawHeader(
   font: string,
   heroImgs: { id: string; img: HTMLImageElement }[] = [],
   stickers: { id: string; img: HTMLImageElement }[] = [],
-  extras: { d: DecorationPick; img: HTMLImageElement }[] = []
+  extras: { d: DecorationPick; img: HTMLImageElement }[] = [],
+  featuredCards: { skin: BannerSkin; img: HTMLImageElement | null }[] = []
 ) {
   const { info } = design;
   const theme = BANNER_THEMES[design.theme] ?? BANNER_THEMES.royal;
@@ -1028,8 +1031,9 @@ function drawHeader(
   // Accessories (อุปกรณ์เสริม), each movable like the text. To start with, round
   // ones (buttons, ...) sit in rows at the top right and kill banners stack in
   // a column (or two or three, as many as fit best) below them, right of the text.
-  const left = 650;
-  const right = WIDTH - 24;
+  // With highlighted skins taking the right side, kill banners start under the text instead.
+  let left = 650;
+  let right = WIDTH - 24;
   const small = extras.filter((x) => x.d.kind !== "KILL");
   const kills = extras.filter((x) => x.d.kind === "KILL");
   const icon = 84;
@@ -1045,7 +1049,13 @@ function drawHeader(
       return { x, y, w, h };
     });
   });
-  const killTop = small.length ? 24 + Math.ceil(small.length / perRow) * (icon + 10) + 4 : 176;
+  const smallBottom = small.length ? 24 + Math.ceil(small.length / perRow) * (icon + 10) + 4 : 24;
+  let killTop = small.length ? smallBottom : 176;
+  if (featuredCards.length) {
+    left = PAD;
+    right = Math.round(WIDTH * 0.45);
+    killTop = 250;
+  }
   if (kills.length) {
     const room = Math.max(160, H - 36 - killTop);
     const gap = 10;
@@ -1079,6 +1089,39 @@ function drawHeader(
 
   // Bubbles, sparkles and other effects over the picture, under the text.
   drawEffects(ctx, design, theme, WIDTH, H);
+
+  // Highlighted skins: framed cards filling the free space on the right (below
+  // the buttons), in one to three rows, as big as fits; moved as one part.
+  if (featuredCards.length) {
+    const region = { x: Math.round(WIDTH * 0.47), y: smallBottom, w: 0, h: 0 };
+    region.w = WIDTH - 24 - region.x;
+    region.h = H - 24 - region.y;
+    const n = featuredCards.length;
+    const gap = 14;
+    const aspect = 0.7;
+    let best = { rows: 1, cols: n, w: 0 };
+    for (let r = 1; r <= Math.min(3, n); r++) {
+      const c = Math.ceil(n / r);
+      const w = Math.min(300, (region.w - (c - 1) * gap) / c, ((region.h - (r - 1) * gap) / r) * aspect);
+      if (w > best.w) best = { rows: r, cols: c, w };
+    }
+    const cw = Math.floor(best.w);
+    const ch = Math.round(cw / aspect);
+    const gw = best.cols * cw + (best.cols - 1) * gap;
+    const gh = best.rows * ch + (best.rows - 1) * gap;
+    const gx = region.x + (region.w - gw) / 2;
+    const gy = region.y + (region.h - gh) / 2;
+    const style: FeaturedFrame = design.featuredFrame && design.featuredFrame in FEATURED_FRAMES ? design.featuredFrame : "gold";
+    place("featured", gx, gy, () => {
+      featuredCards.forEach(({ skin, img }, k) => {
+        const row = Math.floor(k / best.cols);
+        const inRow = Math.min(best.cols, n - row * best.cols);
+        const rowX = gx + (gw - (inRow * cw + (inRow - 1) * gap)) / 2;
+        drawFeaturedCard(ctx, img, skin, Math.round(rowX + (k % best.cols) * (cw + gap)), Math.round(gy + row * (ch + gap)), cw, ch, style);
+      });
+      return { x: gx, y: gy, w: gw, h: gh };
+    });
+  }
 
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -1201,23 +1244,16 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const rows = skins.length ? Math.ceil(skins.length / cols) : decorations.length ? 0 : 1;
 
   const headerH = BANNER_HEADER_HEIGHT;
-  // Showcase row of the priciest skins, between the header and the grid.
+  // Highlighted skins (drawn as cards in the header).
   const byId = new Map(skins.map((s, i) => [s.id, i]));
   const featured = (design.featured ?? [])
     .map((id) => byId.get(id))
     .filter((i): i is number => i !== undefined)
     .slice(0, MAX_FEATURED);
-  const fGap = 14;
-  const fSide = 24;
-  const fCardW = featured.length
-    ? Math.min(250, (WIDTH - fSide * 2 - fGap * (featured.length - 1)) / featured.length)
-    : 0;
-  const fCardH = Math.round(fCardW / 0.62);
-  const featuredH = featured.length ? fCardH + 44 : 0;
-  const gridTop = headerH + featuredH;
+  const gridTop = headerH;
   const gridH = rows * tileH;
   const footerH = info.contact.trim() || info.note.trim() ? 130 : watermark ? 60 : 0;
-  const height = headerH + featuredH + gridH + footerH;
+  const height = headerH + gridH + footerH;
 
   canvas.width = WIDTH;
   canvas.height = height;
@@ -1239,18 +1275,9 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const extras = (await decorationImages)
     .map((img, i) => ({ d: decorations[i], img }))
     .filter((x): x is { d: DecorationPick; img: HTMLImageElement } => Boolean(x.img));
-  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras);
+  const featuredCards = featured.map((i) => ({ skin: skins[i], img: images[i] ?? null }));
+  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras, featuredCards);
   if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
-
-  // Showcase row
-  if (featured.length) {
-    const total = featured.length * fCardW + (featured.length - 1) * fGap;
-    const x0 = (WIDTH - total) / 2;
-    const style: FeaturedFrame = design.featuredFrame && design.featuredFrame in FEATURED_FRAMES ? design.featuredFrame : "gold";
-    featured.forEach((i, k) => {
-      drawFeaturedCard(ctx, images[i], skins[i], Math.round(x0 + k * (fCardW + fGap)), headerH + 22, Math.round(fCardW), fCardH, style);
-    });
-  }
 
   // Skin grid
   const nameSize = Math.max(12, Math.min(34, Math.round(tileW * 0.115)));
@@ -1386,9 +1413,11 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
 //   - the text in a column on the left: code, title, stats and chips from the
 //     top; instalment, price and details from the bottom; each shrunk to fit;
 //   - kill banners filling the gap between those two groups, in one or two columns;
-//   - the characters together in the right-hand side, standing on the bottom edge;
 //   - buttons and other small accessories in a row in the top-right corner;
+//   - the highlighted skin cards filling the free space on the right, below them;
 //   - pasted pictures in the left gap when there are no kill banners.
+// Shop characters are background art: they keep their automatic place behind
+// everything and are not moved or shrunk.
 export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullable<BannerDesign["layout"]> {
   const W = BANNER_WIDTH;
   const H = BANNER_HEADER_HEIGHT;
@@ -1399,13 +1428,13 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
     layout[b.key] = { scale: Math.round(s * 1000) / 1000, dx: x - b.ax - (b.x - b.ax) * s, dy: y - b.ay - (b.y - b.ay) * s };
   };
   const kindOf = (key: string) => design.decorations?.find((d) => `deco-${d.id}` === key)?.kind;
-  const chars = boxes.filter((b) => b.key.startsWith("chr-"));
   const pics = boxes.filter((b) => b.key.startsWith("pic-"));
   const kills = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) === "KILL");
   const smalls = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) !== "KILL");
 
   // Text column
-  const colRight = chars.length ? W * 0.58 : W * 0.62;
+  const featuredBox = byKey.get("featured");
+  const colRight = featuredBox ? W * 0.52 : W * 0.62;
   const maxW = colRight - PAD;
   let top = 26;
   for (const key of ["code", "title", "stats", "chips"] as const) {
@@ -1469,31 +1498,6 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
     });
   }
 
-  // Characters: together on the right, standing on the bottom edge, as large as
-  // the room right of the left-hand content allows (their pictures have
-  // transparent edges, so they may tuck a little behind it).
-  if (chars.length) {
-    const u = {
-      x: Math.min(...chars.map((b) => b.x)),
-      y: Math.min(...chars.map((b) => b.y)),
-      r: Math.max(...chars.map((b) => b.x + b.w)),
-      b: Math.max(...chars.map((b) => b.y + b.h)),
-    };
-    const leftParts = boxes.filter((b) => layout[b.key] && !b.key.startsWith("chr-") && (layout[b.key]!.dx + b.x) < W / 2);
-    const contentRight = Math.max(
-      PAD + 200,
-      ...leftParts.map((b) => {
-        const p = layout[b.key]!;
-        return b.ax + p.dx + (b.x - b.ax) * p.scale + b.w * p.scale;
-      })
-    );
-    const roomW = W - (contentRight - 110) - 8;
-    const s = Math.min(1, roomW / (u.r - u.x), H / (u.b - u.y));
-    const left = W - 8 - (u.r - u.x) * s;
-    const topY = H - (u.b - u.y) * s;
-    for (const b of chars) put(b, left + (b.x - u.x) * s, topY + (b.y - u.y) * s, s);
-  }
-
   // Small accessories: one row in the top-right corner.
   if (smalls.length) {
     const size = 76;
@@ -1507,6 +1511,22 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       const x = W - 20 - (inRow - k) * (size + gap) + gap + (size - b.w * s) / 2;
       put(b, x, 20 + row * (size + gap) + (size - b.h * s) / 2, s);
     });
+  }
+  // Highlighted skins: as big as fits in the space right of the text, below the buttons.
+  if (featuredBox) {
+    let textRight = PAD + 200;
+    for (const b of boxes) {
+      const p = layout[b.key];
+      if (!p || b.key.startsWith("chr-") || b.key === "featured") continue;
+      const left = b.ax + p.dx + (b.x - b.ax) * p.scale;
+      if (left < W * 0.4) textRight = Math.max(textRight, left + b.w * p.scale);
+    }
+    const x0 = Math.min(W * 0.58, Math.max(W * 0.4, textRight + 28));
+    const perRow = Math.max(1, Math.floor((W - 20 - colRight + 8) / 84));
+    const y0 = smalls.length ? 20 + Math.ceil(smalls.length / perRow) * 84 + 8 : 24;
+    const region = { x: x0, y: y0, w: W - 20 - x0, h: H - 20 - y0 };
+    const s = Math.min(1.6, region.w / featuredBox.w, region.h / featuredBox.h);
+    put(featuredBox, region.x + (region.w - featuredBox.w * s) / 2, region.y + (region.h - featuredBox.h * s) / 2, s);
   }
   return layout;
 }

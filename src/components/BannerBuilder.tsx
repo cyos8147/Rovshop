@@ -28,7 +28,7 @@ import { SHOP_KINDS, type ShopKind, type ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { Check as CheckIcon, ImagePlus, PanelRightClose, PanelRightOpen, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check as CheckIcon, ImagePlus, PanelRightClose, PanelRightOpen, Undo2, Wand2, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -59,6 +59,58 @@ type SetDesign = (update: (design: BannerDesign) => BannerDesign) => void;
 
 // --- Preview --------------------------------------------------------------------
 
+// A button that acts once when pressed and keeps repeating while held.
+function HoldButton({
+  label,
+  onStart,
+  onStep,
+  children,
+}: {
+  label: string;
+  onStart: () => void;
+  onStep: () => void;
+  children: ReactNode;
+}) {
+  const timer = useRef<number | null>(null);
+  const stop = () => {
+    if (timer.current !== null) {
+      window.clearTimeout(timer.current);
+      window.clearInterval(timer.current);
+      timer.current = null;
+    }
+  };
+  useEffect(() => stop, []);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onPointerDown={(event) => {
+        event.preventDefault();
+        stop();
+        onStart();
+        onStep();
+        timer.current = window.setTimeout(() => {
+          timer.current = window.setInterval(onStep, 60);
+        }, 350);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onStart();
+          onStep();
+        }
+      }}
+      className="btn-secondary flex h-8 w-8 items-center justify-center p-0"
+    >
+      {children}
+    </button>
+  );
+}
+
 export function BannerPreview({
   design,
   skins,
@@ -81,13 +133,26 @@ export function BannerPreview({
   const [selected, setSelected] = useState<LayoutKey | null>(null);
   const [height, setHeight] = useState(0);
   const renderId = useRef(0);
-  const drag = useRef<{ key: LayoutKey; x: number; y: number; base: Placement; box: BannerBox; frame: number } | null>(null);
+  const drag = useRef<{
+    key: LayoutKey;
+    x: number;
+    y: number;
+    base: Placement;
+    box: BannerBox;
+    frame: number;
+    before: BannerDesign["layout"];
+    moved: boolean;
+  } | null>(null);
   // Fingers on the header, and a two-finger pinch that resizes one part.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef<{ key: LayoutKey; dist: number; base: Placement; box: BannerBox; frame: number } | null>(null);
   // Alignment lines shown while dragging (banner pixels): where the moved part
   // lines up with the middle of the header or with another part's edge or centre.
   const [guides, setGuides] = useState<{ xs: number[]; ys: number[] }>({ xs: [], ys: [] });
+  // Undo: earlier header layouts, newest last (each drag, pinch, button press or reset adds one).
+  const history = useRef<BannerDesign["layout"][]>([]);
+  const [undoCount, setUndoCount] = useState(0);
+  const lastWheel = useRef(0);
 
   // Re-render (debounced) whenever anything on the banner changes. A newer
   // render supersedes older ones still waiting on images. While dragging it
@@ -136,6 +201,40 @@ export function BannerPreview({
       else delete layout[key];
       return { ...d, layout };
     });
+  // Keep the layout as it is now so the next change can be undone.
+  const remember = (layout: BannerDesign["layout"] = design.layout) => {
+    history.current = [...history.current.slice(-49), { ...(layout ?? {}) }];
+    setUndoCount(history.current.length);
+  };
+  const undo = () => {
+    const prev = history.current.pop();
+    setUndoCount(history.current.length);
+    if (prev) setDesign?.((d) => ({ ...d, layout: prev }));
+  };
+  // Move the chosen part a few banner pixels (arrow buttons and arrow keys).
+  const nudge = (key: LayoutKey, dx: number, dy: number) =>
+    setDesign?.((d) => {
+      const layout = { ...(d.layout ?? {}) };
+      const p = layout[key] ?? NO_PLACEMENT;
+      layout[key] = { ...p, dx: p.dx + dx, dy: p.dy + dy };
+      return { ...d, layout };
+    });
+  // Arrow keys move the chosen part on a computer (Shift for bigger steps).
+  useEffect(() => {
+    if (!selected || !setDesign) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      const step = event.shiftKey ? 20 : 4;
+      const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+      if (!move) return;
+      event.preventDefault();
+      if (!event.repeat) remember();
+      nudge(selected, move[0], move[1]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   // Pointer position in banner pixels.
   const pointAt = (event: React.PointerEvent) => {
     const rect = overlayRef.current!.getBoundingClientRect();
@@ -154,6 +253,7 @@ export function BannerPreview({
       .sort((p, q) => p.rank[0] - q.rank[0] || p.rank[1] - q.rank[1] || p.rank[2] - q.rank[2])[0]?.b;
   };
   const resize = (key: LayoutKey, factor: number) => {
+    remember();
     const p = placementOf(key);
     setPlacement(key, { ...p, scale: Math.min(2.5, Math.max(0.4, Math.round(p.scale * factor * 100) / 100)) });
   };
@@ -185,6 +285,8 @@ export function BannerPreview({
       const box = (selected && boxes.find((b) => b.key === selected)) || hit(x, y);
       if (!box) return;
       setSelected(box.key);
+      if (Date.now() - lastWheel.current > 500) remember();
+      lastWheel.current = Date.now();
       const base = placementOf(box.key);
       setPlacement(box.key, scaledAround(box, base, base.scale * Math.exp(-event.deltaY * 0.01)));
     };
@@ -198,9 +300,38 @@ export function BannerPreview({
   return (
     <div className="card relative overflow-hidden p-2">
       {editable ? (
-        <div className="flex min-h-9 flex-wrap items-center gap-2 px-1 pb-2 text-xs">
+        <div className="space-y-2 px-1 pb-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={undoCount === 0}
+              title="ย้อนการเลื่อนหรือย่อ/ขยายครั้งล่าสุด"
+              className="btn-secondary inline-flex items-center gap-1 px-3 py-1 text-xs"
+            >
+              <Undo2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+              ย้อนกลับ
+            </button>
+            <button
+              type="button"
+              disabled={!moved}
+              onClick={() => {
+                remember();
+                setDesign?.((d) => ({ ...d, layout: {} }));
+                setSelected(null);
+              }}
+              title="จัดทุกอย่างกลับเข้าที่ตามแบบอัตโนมัติ"
+              className="btn-secondary inline-flex items-center gap-1 px-3 py-1 text-xs"
+            >
+              <Wand2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+              จัดเรียงอัตโนมัติ
+            </button>
+            {selected ? null : (
+              <span className="text-ink-muted">แตะตัวหนังสือหรือรูปบนป้ายเพื่อเลือก แล้วลาก ถ่าง/หุบนิ้ว หรือใช้ปุ่มเลื่อนทีละนิด</span>
+            )}
+          </div>
           {selected ? (
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-ink">{layoutLabel(selected, design)}</span>
               <button type="button" onClick={() => resize(selected, 1 / 1.1)} className="btn-secondary px-3 py-1 text-xs">
                 ย่อ −
@@ -208,6 +339,21 @@ export function BannerPreview({
               <button type="button" onClick={() => resize(selected, 1.1)} className="btn-secondary px-3 py-1 text-xs">
                 ขยาย +
               </button>
+              {/* Move a little at a time; hold to keep moving. */}
+              <span className="inline-flex items-center gap-1" role="group" aria-label="เลื่อนทีละนิด">
+                {(
+                  [
+                    ["เลื่อนซ้าย", -4, 0, ArrowLeft],
+                    ["เลื่อนขึ้น", 0, -4, ArrowUp],
+                    ["เลื่อนลง", 0, 4, ArrowDown],
+                    ["เลื่อนขวา", 4, 0, ArrowRight],
+                  ] as const
+                ).map(([label, dx, dy, Icon]) => (
+                  <HoldButton key={label} label={label} onStart={() => remember()} onStep={() => nudge(selected, dx, dy)}>
+                    <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
+                  </HoldButton>
+                ))}
+              </span>
               {selected.startsWith("chr-") ? (
                 <button
                   type="button"
@@ -232,24 +378,17 @@ export function BannerPreview({
                   ลบรูปนี้
                 </button>
               ) : null}
-              <button type="button" onClick={() => setPlacement(selected, null)} className="btn-secondary px-3 py-1 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  remember();
+                  setPlacement(selected, null);
+                }}
+                className="btn-secondary px-3 py-1 text-xs"
+              >
                 ที่เดิม
               </button>
-            </>
-          ) : (
-            <span className="text-ink-muted">ลากตัวหนังสือหรือรูปบนป้ายเพื่อย้าย (มีเส้นสีชมพูขึ้นเมื่อตรงกัน) ใช้สองนิ้วถ่าง/หุบเพื่อขยาย/ย่อ</span>
-          )}
-          {moved ? (
-            <button
-              type="button"
-              onClick={() => {
-                setDesign?.((d) => ({ ...d, layout: {} }));
-                setSelected(null);
-              }}
-              className="ml-auto text-ink-muted underline hover:text-gold-ink"
-            >
-              คืนตำแหน่งทั้งหมด
-            </button>
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -273,6 +412,7 @@ export function BannerPreview({
                 drag.current = null;
                 if (key && box) {
                   setSelected(key);
+                  remember();
                   pinch.current = { key, dist: Math.max(1, distance()), base: placementOf(key), box, frame: 0 };
                 }
                 return;
@@ -281,7 +421,7 @@ export function BannerPreview({
               const box = hit(x, y);
               setSelected(box?.key ?? null);
               if (!box) return;
-              drag.current = { key: box.key, x, y, base: placementOf(box.key), box, frame: 0 };
+              drag.current = { key: box.key, x, y, base: placementOf(box.key), box, frame: 0, before: design.layout, moved: false };
             }}
             onPointerMove={(event) => {
               if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, pointAt(event));
@@ -295,6 +435,12 @@ export function BannerPreview({
               const d = drag.current;
               if (!d) return;
               const { x, y } = pointAt(event);
+              // The first real move of a drag can be undone.
+              if (!d.moved) {
+                if (Math.hypot(x - d.x, y - d.y) < 3) return;
+                d.moved = true;
+                remember(d.before);
+              }
               // Keep at least part of it inside the header.
               let left = Math.min(BANNER_WIDTH - 60, Math.max(60 - d.box.w, d.box.x + x - d.x));
               let top = Math.min(BANNER_HEADER_HEIGHT - 40, Math.max(40 - d.box.h, d.box.y + y - d.y));
@@ -488,6 +634,12 @@ export function BackgroundStep({
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const shopBackground = design.items?.background ?? null;
+  // Clear the background, whether the visitor's own picture or one from the shop.
+  const removeBackground = () => {
+    setDesign((d) => ({ ...d, background: null, items: { ...(d.items ?? NO_ITEMS), background: null } }));
+    void removeUserImage(BACKGROUND_KEY);
+    setNotice(null);
+  };
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
@@ -496,10 +648,16 @@ export function BackgroundStep({
           shop={shop}
           design={design}
           setDesign={setDesign}
-          upload={{ own: design.background ?? null, onPick: () => chooserRef.current?.click() }}
+          upload={{
+            own: design.background ?? null,
+            onPick: () => chooserRef.current?.click(),
+            onRemove: removeBackground,
+            notice,
+          }}
         />
       ) : null}
-      {/* The visitor's own background sits right under the shop ones, so it is easy to find. */}
+      {/* Without a shop, the visitor's own background has its own card. */}
+      {shop.length === 0 ? (
       <div className="card space-y-3 p-4">
         <div>
           <h2 className="font-semibold text-ink">รูปพื้นหลังของคุณเอง</h2>
@@ -532,11 +690,7 @@ export function BackgroundStep({
           <button
             type="button"
             disabled={!design.background && !shopBackground}
-            onClick={() => {
-              setDesign((d) => ({ ...d, background: null, items: { ...(d.items ?? NO_ITEMS), background: null } }));
-              void removeUserImage(BACKGROUND_KEY);
-              setNotice(null);
-            }}
+            onClick={removeBackground}
             className="btn-secondary"
           >
             เอารูปออก
@@ -564,19 +718,21 @@ export function BackgroundStep({
             />
           </label>
         ) : null}
-        <input
-          ref={chooserRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          data-testid="background-chooser"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) setCropFile(file);
-          }}
-        />
       </div>
+      ) : null}
+      {/* The photo picker for the visitor's own background (opened from the shop tile or the card above). */}
+      <input
+        ref={chooserRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        data-testid="background-chooser"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) setCropFile(file);
+        }}
+      />
       {extras}
 
       <div className="card space-y-3 p-4">
@@ -659,7 +815,8 @@ export function BackgroundStep({
 // --- Shop: backgrounds, hero pictures and frames ----------------------------------------
 
 // Characters: several at once (up to MAX_SHOP_HEROES); background and frame: one each.
-// upload: the visitor's own background, offered as the first tile among the shop backgrounds.
+// upload: the visitor's own background, offered as the first tile among the shop
+// backgrounds; under the grid sit the fade slider and "remove" for whichever is in use.
 function ShopPicker({
   shop,
   design,
@@ -669,7 +826,7 @@ function ShopPicker({
   shop: ShopPick[];
   design: BannerDesign;
   setDesign: SetDesign;
-  upload?: { own: string | null; onPick: () => void };
+  upload?: { own: string | null; onPick: () => void; onRemove: () => void; notice: string | null };
 }) {
   const kinds = SHOP_KINDS.filter((k) => shop.some((i) => i.kind === k.key));
   const [kind, setKind] = useState<ShopKind>(kinds[0]?.key ?? "BACKGROUND");
@@ -827,6 +984,36 @@ function ShopPicker({
           );
         })}
       </div>
+      {kind === "BACKGROUND" && upload && (items.background || upload.own) ? (
+        <div className="space-y-2 border-t border-border pt-3">
+          <label className="block space-y-1 text-sm">
+            <span className="flex justify-between text-ink-muted">
+              <span>ความจางของพื้นหลัง (ยิ่งจาง ตัวหนังสือยิ่งชัด)</span>
+              <span className="font-semibold text-ink">{Math.round((design.bgDim ?? DEFAULT_BG_DIM) * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={80}
+              step={5}
+              value={Math.round((design.bgDim ?? DEFAULT_BG_DIM) * 100)}
+              onChange={(e) => {
+                const v = Number(e.target.value) / 100;
+                setDesign((d) => ({ ...d, bgDim: v }));
+              }}
+              className="w-full accent-violet"
+              aria-label="ความจางของพื้นหลัง"
+            />
+          </label>
+          <button type="button" onClick={upload.onRemove} className="btn-secondary w-full py-2 text-sm">
+            เอาพื้นหลังออก (ใช้สีตามธีม)
+          </button>
+        </div>
+      ) : null}
+      {kind === "BACKGROUND" && upload?.notice ? <p className="text-xs text-gold-ink">{upload.notice}</p> : null}
+      {kind === "BACKGROUND" && upload ? (
+        <p className="text-xs text-ink-muted">รูปของคุณเก็บในเครื่องนี้เท่านั้น ไม่ถูกอัปโหลดขึ้นเว็บ ใช้เฉพาะรูปที่คุณมีสิทธิ์ใช้</p>
+      ) : null}
       {note ? <p className="text-xs text-rose-300">{note}</p> : null}
     </div>
   );

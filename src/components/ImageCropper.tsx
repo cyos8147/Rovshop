@@ -15,6 +15,20 @@ export type CropSurfaceHandle = { crop: () => Promise<CropResult | null> };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+// True when the canvas holds no picture: every sampled pixel is fully transparent.
+function isBlank(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  try {
+    const step = 8;
+    for (let y = 0; y < h; y += Math.max(1, Math.floor(h / step))) {
+      const row = ctx.getImageData(0, y, w, 1).data;
+      for (let i = 3; i < row.length; i += 4 * Math.max(1, Math.floor(w / 32))) if (row[i] !== 0) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Handle positions (percent of the box) and cursors.
 const HANDLES: { id: Handle; left: string; top: string; cursor: string }[] = [
   { id: "nw", left: "0%", top: "0%", cursor: "nwse-resize" },
@@ -192,7 +206,21 @@ export const CropSurface = forwardRef<
       out.height = outH;
       const ctx = out.getContext("2d");
       if (!ctx) return null;
-      ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, outW, outH);
+      // iPhone / in-app browsers can drop a big photo's pixels from memory, so a
+      // draw comes out empty (saved as a black picture). Make sure it is decoded,
+      // and if nothing was drawn, load the file afresh and draw again.
+      const draw = (source: HTMLImageElement) => {
+        ctx.clearRect(0, 0, outW, outH);
+        ctx.drawImage(source, rect.x, rect.y, rect.w, rect.h, 0, 0, outW, outH);
+      };
+      await img.decode().catch(() => undefined);
+      draw(img);
+      if (isBlank(ctx, outW, outH) && img.src) {
+        const fresh = new Image();
+        fresh.src = img.src;
+        await fresh.decode().catch(() => undefined);
+        draw(fresh);
+      }
       const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/jpeg", 0.9));
       if (!blob) return null;
       return { blob, dataUrl: out.toDataURL("image/jpeg", 0.88) };
@@ -317,7 +345,7 @@ export function ImageCropper({
     const result = await surface.current?.crop();
     setBusy(false);
     if (result) onDone(result);
-    else setStatus((s) => ({ ...s, error: "ตัดรูปไม่สำเร็จ ลองใหม่อีกครั้ง" }));
+    else setStatus((s) => ({ ...s, error: "อ่านรูปนี้ไม่สำเร็จ ลองอีกครั้ง หรือใช้ภาพแคปหน้าจอของรูปนั้นแทน" }));
   };
 
   return (

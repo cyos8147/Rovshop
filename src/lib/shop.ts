@@ -27,23 +27,8 @@ export const OSCAR_FRAMES = [
   { file: "sakura", name: "OSCAR ซากุระ" },
 ] as const;
 
-// OSCAR's own battle-arena backgrounds, made by code (design/backgrounds/make_moba.py;
-// no game logos, characters or official art): public/backgrounds/oscar-<file>.jpg.
-export const OSCAR_BACKGROUNDS = [
-  { file: "battle-lanes", name: "OSCAR สนามสามเลน" },
-  { file: "blue-vs-red", name: "OSCAR ฟ้าปะทะแดง" },
-  { file: "crossed-swords", name: "OSCAR ดาบไขว้โล่ทอง" },
-  { file: "rank-emblem", name: "OSCAR ตราแรงค์ทอง" },
-  { file: "base-crystal", name: "OSCAR คริสตัลฐานทัพ" },
-  { file: "fortress-dusk", name: "OSCAR ป้อมปราการสนธยา" },
-  { file: "spell-circle", name: "OSCAR วงเวทมนตร์" },
-  { file: "mystic-jungle", name: "OSCAR ป่าลึกลับ" },
-  { file: "victory", name: "OSCAR แสงแห่งชัยชนะ" },
-  { file: "lane-tower", name: "OSCAR ป้อมป้องกันเลน" },
-] as const;
-
-// Where each ready-made collection lives.
+// Where each ready-made collection lives. (OSCAR's code-made backgrounds were
+// withdrawn; backgrounds are pictures the admin uploads.)
 export const OSCAR_SETS = {
   FRAME: { items: OSCAR_FRAMES, url: (file: string) => `/frames/oscar-${file}.png`, label: "กรอบ" },
-  BACKGROUND: { items: OSCAR_BACKGROUNDS, url: (file: string) => `/backgrounds/oscar-${file}.jpg`, label: "พื้นหลัง" },
 } as const;

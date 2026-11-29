@@ -82,7 +82,7 @@ async function addSetAction(formData: FormData, category: string, name: string, 
 // shop once as free items; the admin sets their prices afterwards.
 
 
-export async function addOscarItemsAction(kind: "FRAME" | "BACKGROUND"): Promise<ShopFormState> {
+export async function addOscarItemsAction(kind: "FRAME"): Promise<ShopFormState> {
   await requireAdmin();
   const set = OSCAR_SETS[kind];
   if (!set) return { ok: false, message: "ไม่พบชุดนี้" };
@@ -97,7 +97,7 @@ export async function addOscarItemsAction(kind: "FRAME" | "BACKGROUND"): Promise
   });
   revalidatePath("/admin/shop");
   revalidatePath("/sort");
-  return { ok: true, message: `เพิ่ม${set.label} OSCAR ${missing.length} แบบแล้ว ตั้งราคาได้ในแท็บ${kind === "FRAME" ? "กรอบรูป" : "พื้นหลัง"}` };
+  return { ok: true, message: `เพิ่ม${set.label} OSCAR ${missing.length} แบบแล้ว ตั้งราคาได้ในแท็บกรอบรูป` };
 }
 
 export async function updateShopItemAction(id: string, data: { name: string; category: string; price: string }) {

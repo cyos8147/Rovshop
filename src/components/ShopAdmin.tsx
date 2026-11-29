@@ -192,7 +192,6 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         }}
       />
 
-      <OscarCollection kind="BACKGROUND" />
       <OscarCollection kind="FRAME" />
 
       <div className="space-y-4">
@@ -338,7 +337,7 @@ function HeroRoster({ heroNames, items, onPick }: { heroNames: string[]; items: 
 }
 
 // One tap adds OSCAR's own designs (backgrounds made by code, frames) to the shop.
-function OscarCollection({ kind }: { kind: "FRAME" | "BACKGROUND" }) {
+function OscarCollection({ kind }: { kind: "FRAME" }) {
   const set = OSCAR_SETS[kind];
   const [note, setNote] = useState("");
   const [busy, start] = useTransition();
@@ -347,8 +346,7 @@ function OscarCollection({ kind }: { kind: "FRAME" | "BACKGROUND" }) {
       <div>
         <h2 className="font-semibold text-ink">{set.label} OSCAR สำเร็จรูป</h2>
         <p className="mt-1 text-xs text-ink-muted">
-          {set.label}ที่ทำขึ้นใหม่ให้ร้านเรา {set.items.length} แบบ{kind === "BACKGROUND" ? " ธีมสนามรบเกม" : ""} (ไม่ได้ใช้รูปของใคร) กดเพิ่มเข้าร้าน (เพิ่มเฉพาะแบบที่ยังไม่มี) แล้วไปตั้งราคาในแท็บ
-          {kind === "FRAME" ? "กรอบรูป" : "พื้นหลัง"}
+          {set.label}ที่ทำขึ้นใหม่ให้ร้านเรา {set.items.length} แบบ (ไม่ได้ใช้รูปของใคร) กดเพิ่มเข้าร้าน (เพิ่มเฉพาะแบบที่ยังไม่มี) แล้วไปตั้งราคาในแท็บกรอบรูป
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

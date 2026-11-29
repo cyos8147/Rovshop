@@ -24,6 +24,9 @@ const HINTS: Record<string, string> = {
 export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: string[] }) {
   const [state, setState] = useState<ShopFormState>(null);
   const [kind, setKind] = useState<string>("SET");
+  // The hero (category) the pictures are added under; picked from the roster below too.
+  const [category, setCategory] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   // "กำลังอัปโหลด 3/8" while pictures go up one by one.
   const [busyText, setBusyText] = useState("");
   // Chosen or pasted pictures (kept here so a pasted picture can be sent too).
@@ -86,7 +89,8 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
     setHeroFiles([]);
     setFiles([]);
   };
-  const [tab, setTab] = useState<string>("BACKGROUND");
+  // List tabs: backgrounds and characters together (grouped by hero), and frames.
+  const [tab, setTab] = useState<"SET" | "FRAME">("SET");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [bulkPrice, setBulkPrice] = useState("");
   const [saveNote, setSaveNote] = useState("");
@@ -99,12 +103,15 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
       setSaveNote(r.ok ? `บันทึกแล้ว ${r.count} รายการ` : r.message);
       if (r.ok) setDrafts({});
     });
-  const shown = items.filter((i) => i.kind === tab);
-  const groups = [...new Set(shown.map((i) => i.category))];
+  const inTab = (i: Item) => (tab === "SET" ? i.kind === "BACKGROUND" || i.kind === "HERO" : i.kind === "FRAME");
+  // Backgrounds before characters within each hero.
+  const shown = items.filter(inTab).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "BACKGROUND" ? -1 : 1));
+  const groups = [...new Set(shown.map((i) => i.category))].sort((a, b) => a.localeCompare(b, "th", { sensitivity: "base" }));
 
   return (
     <div className="space-y-6">
       <form
+        ref={formRef}
         onSubmit={(event) => {
           // A plain handler (not a form action), so "กำลังอัปโหลด" shows at once.
           event.preventDefault();
@@ -125,7 +132,14 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm text-ink-muted">
             หมวด (เช่น ชื่อฮีโร่)
-            <input name="category" list="shop-heroes" className="input mt-1" placeholder="เช่น Butterfly" />
+            <input
+              name="category"
+              list="shop-heroes"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="input mt-1"
+              placeholder="เช่น Butterfly"
+            />
           </label>
           <label className="text-sm text-ink-muted">
             ชื่อ (เว้นว่าง = ใช้ชื่อไฟล์)
@@ -167,14 +181,30 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         </button>
       </form>
 
+      <HeroRoster
+        heroNames={heroNames}
+        items={items}
+        onPick={(name) => {
+          setKind("SET");
+          setCategory(name);
+          setState(null);
+          formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
+
       <OscarCollection kind="BACKGROUND" />
       <OscarCollection kind="FRAME" />
 
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          {SHOP_KINDS.map((k) => (
+          {(
+            [
+              { key: "SET", label: "พื้นหลัง & ตัวละคร", count: items.filter((i) => i.kind === "BACKGROUND" || i.kind === "HERO").length },
+              { key: "FRAME", label: "กรอบรูป", count: items.filter((i) => i.kind === "FRAME").length },
+            ] as const
+          ).map((k) => (
             <button key={k.key} type="button" onClick={() => setTab(k.key)} className={tab === k.key ? "btn-primary" : "btn-secondary"}>
-              {k.label} ({items.filter((i) => i.kind === k.key).length})
+              {k.label} ({k.count})
             </button>
           ))}
         </div>
@@ -232,6 +262,78 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         ))}
       </div>
     </div>
+  );
+}
+
+// Every hero in the skin catalogue, with how many backgrounds and characters each
+// has in the shop. Tapping one sets it as the hero in the upload form above.
+function HeroRoster({ heroNames, items, onPick }: { heroNames: string[]; items: Item[]; onPick: (name: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "missing" | "done">("all");
+  const counts = new Map<string, { bg: number; hero: number }>();
+  for (const i of items) {
+    if (i.kind !== "BACKGROUND" && i.kind !== "HERO") continue;
+    const key = i.category.trim().toLowerCase();
+    const c = counts.get(key) ?? { bg: 0, hero: 0 };
+    if (i.kind === "BACKGROUND") c.bg++;
+    else c.hero++;
+    counts.set(key, c);
+  }
+  const rows = heroNames.map((name) => ({ name, ...(counts.get(name.trim().toLowerCase()) ?? { bg: 0, hero: 0 }) }));
+  const withPictures = rows.filter((r) => r.bg + r.hero > 0).length;
+  const q = query.trim().toLowerCase();
+  const shown = rows.filter(
+    (r) =>
+      (!q || r.name.toLowerCase().includes(q)) &&
+      (filter === "all" || (filter === "missing" ? r.bg + r.hero === 0 : r.bg + r.hero > 0))
+  );
+  return (
+    <section className="card space-y-3 p-5">
+      <div>
+        <h2 className="font-semibold text-ink">รายชื่อฮีโร่ทั้งหมด</h2>
+        <p className="mt-1 text-xs text-ink-muted">
+          มีรูปแล้ว {withPictures} จาก {rows.length} ฮีโร่ · แตะชื่อฮีโร่เพื่อเพิ่มพื้นหลังและตัวละครของฮีโร่นั้น (เลือกหมวดในฟอร์มด้านบนให้อัตโนมัติ)
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาฮีโร่" className="input max-w-xs py-1.5" />
+        {(
+          [
+            ["all", "ทั้งหมด"],
+            ["missing", "ยังไม่มีรูป"],
+            ["done", "มีรูปแล้ว"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setFilter(key)}
+            className={`rounded-full border px-3 py-1 text-sm ${filter === key ? "border-violet bg-violet text-on-accent" : "border-border bg-card text-ink-muted"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="grid max-h-[28rem] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4">
+        {shown.map((r) => {
+          const empty = r.bg + r.hero === 0;
+          return (
+            <button
+              key={r.name}
+              type="button"
+              onClick={() => onPick(r.name)}
+              className={`rounded-xl border px-3 py-2 text-left transition hover:border-violet-soft ${empty ? "border-dashed border-border" : "border-border bg-bg-soft"}`}
+            >
+              <span className="block truncate font-names text-sm font-bold text-ink">{r.name}</span>
+              <span className={`block text-xs ${empty ? "text-ink-muted" : "text-violet-soft"}`}>
+                {empty ? "ยังไม่มีรูป · แตะเพื่อเพิ่ม" : `พื้นหลัง ${r.bg} · ตัวละคร ${r.hero}`}
+              </span>
+            </button>
+          );
+        })}
+        {shown.length === 0 ? <p className="col-span-full py-4 text-center text-sm text-ink-muted">ไม่พบฮีโร่</p> : null}
+      </div>
+    </section>
   );
 }
 
@@ -298,7 +400,10 @@ function ItemCard({
   const [note, setNote] = useState("");
   const [busy, start] = useTransition();
   return (
-    <div className="card space-y-2 p-3">
+    <div className="card relative space-y-2 p-3">
+      <span className="absolute left-5 top-5 z-10 rounded-md bg-bg/85 px-2 py-0.5 text-[11px] font-semibold text-ink">
+        {SHOP_KINDS.find((k) => k.key === item.kind)?.label ?? item.kind}
+      </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={item.imageUrl}

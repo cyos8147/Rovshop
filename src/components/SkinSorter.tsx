@@ -643,12 +643,13 @@ function DecorationPicker({
                   on ? "border-gold shadow-[0_0_0_2px_rgb(var(--gold)/0.55)]" : "border-border hover:border-gold/60"
                 }`}
               >
+                {/* Kill banners are all 2.46:1 or wider, so in a 2.4:1 box each fills the width: same size. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={d.imageUrl}
                   alt={d.name}
                   loading="lazy"
-                  className={`w-full object-contain p-2 ${wide ? "aspect-[3/1]" : "aspect-square"}`}
+                  className={`w-full object-contain p-2 ${wide ? "aspect-[12/5]" : "aspect-square"}`}
                 />
                 <span className="block truncate border-t border-border px-2 py-1.5 text-center font-names text-xs font-semibold tracking-wide text-ink">{d.name}</span>
                 {on ? (

@@ -257,6 +257,28 @@ let textGlow = "rgba(0,0,0,0.8)";
 // Set per render from design.auraLevel: 0 = no glow (the default), up to 1 = full.
 let auraScale = 0;
 
+// A colour made richer for text: more saturated, mid-bright (white stays white).
+function vivid(hex: string) {
+  const h = hex.replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(h)) return hex;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d < 0.08) return hex;
+  const sat = d / (1 - Math.abs(2 * l - 1));
+  let hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  hue = (hue * 60 + 360) % 360;
+  const S = Math.min(1, sat * 1.35 + 0.1);
+  const L = Math.min(0.6, Math.max(0.5, l));
+  const C = (1 - Math.abs(2 * L - 1)) * S;
+  const X = C * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = L - C / 2;
+  const [rr, gg, bb] = hue < 60 ? [C, X, 0] : hue < 120 ? [X, C, 0] : hue < 180 ? [0, C, X] : hue < 240 ? [0, X, C] : hue < 300 ? [X, 0, C] : [C, 0, X];
+  return "#" + [rr, gg, bb].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+
 // A colour moved toward white (amount > 0) or black (amount < 0).
 export function tint(hex: string, amount: number) {
   const h = hex.replace("#", "");
@@ -1037,7 +1059,9 @@ function drawRuns(
     return w;
   };
   while (s > 22 && measure() > maxW) s -= 2;
-  if (halo) {
+  // Crisp poster type: a solid outline instead of a soft shadow (the old wide
+  // halo is no longer drawn).
+  if (halo && false) {
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
@@ -1079,18 +1103,30 @@ function drawRuns(
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.shadowColor = textGlow;
-  ctx.shadowBlur = 12;
-  ctx.shadowOffsetY = 2;
+  const dark = textGlow.startsWith("rgba(0");
+  const edge = outline ?? (dark ? "rgba(0,0,0,0.92)" : "rgba(255,255,255,0.92)");
   let cx = x;
+  // Outline of the whole line first (with a small hard drop shadow), so the
+  // letters' fills never get covered by a neighbour's edge.
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  ctx.strokeStyle = edge;
+  ctx.shadowColor = dark ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.5)";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = Math.max(1, s * 0.05);
   for (const r of runs) {
+    const size = Math.round(s * (r.scale ?? 1));
+    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.lineWidth = Math.max(3, size * (size < 40 ? 0.17 : 0.14));
+    ctx.strokeText(r.text, cx, y);
+    cx += ctx.measureText(r.text).width;
+  }
+  ctx.shadowColor = "transparent";
+  ctx.shadowOffsetY = 0;
+  cx = x;
+  for (const r0 of runs) {
+    const r = { ...r0, color: vivid(r0.color) };
     ctx.font = `${weight} ${Math.round(s * (r.scale ?? 1))}px ${font}`;
-    if (outline) {
-      ctx.lineWidth = Math.max(3, s * 0.07);
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = outline;
-      ctx.strokeText(r.text, cx, y);
-    }
     if (glow > 0) {
       // Metallic shine: lighter at the top, deeper at the bottom.
       const size = s * (r.scale ?? 1);
@@ -1371,7 +1407,7 @@ function drawHeader(
 
   // Product code
   if (info.code.trim()) {
-    place("code", PAD, 34, () => runsBox([{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, 700, 0.6));
+    place("code", PAD, 34, () => runsBox([{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, 800, 0.6));
   }
 
   // Big line: heroes & skins
@@ -1381,7 +1417,7 @@ function drawHeader(
     bigRuns.push({ text: "ฮีโร่ ", color: theme.text }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
   }
   bigRuns.push({ text: "สกิน ", color: theme.text }, { text: skinTotal, color: theme.accent });
-  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1));
+  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 900, 1));
 
   // Win rate & matches
   const statRuns: Run[] = [];
@@ -1395,7 +1431,7 @@ function drawHeader(
   if (info.matches.trim()) {
     statRuns.push({ text: "จำนวนเล่น ", color: theme.text }, { text: fmtNum(info.matches), color: theme.accent });
   }
-  if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600, 0.45));
+  if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 800, 0.45));
 
   // Rank / VIP / items as chips, wrapping onto more rows within the left 62%
   const chips: [string, string][] = [];
@@ -1443,10 +1479,10 @@ function drawHeader(
         ];
     // Big price text on its own: no plate or dark outline behind it (the soft
     // shadow every text gets keeps it readable; glow comes from the aura level).
-    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 800, 1));
+    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 900, 1));
   }
   if (info.detail.trim()) {
-    place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));
+    place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.text }], PAD, H - 18, 28, 700));
   }
   return boxes;
 }

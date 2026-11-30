@@ -8,7 +8,6 @@ import { BACKGROUND_KEY, STICKER_PREFIX, BackgroundStep, DetailsStep, FoldCard, 
 import { loadUserImages } from "@/lib/user-images";
 import {
   BANNER_THEMES,
-  BANNER_STYLES,
   DEFAULT_DESIGN,
   EMPTY_INFO,
   EFFECTS,
@@ -17,7 +16,6 @@ import {
   MAX_FEATURED,
   type EffectKey,
   type BannerDesign,
-  type BannerStyle,
   type BannerSkin,
   type BannerWatermark,
   type FeaturedFrame,
@@ -51,7 +49,6 @@ type Saved = {
   sortMode: SortMode;
   info: Record<string, unknown>;
   theme: string;
-  style?: string;
   showNames: boolean;
   skinsPerRow: number;
   bgDim?: number;
@@ -149,7 +146,6 @@ export function SkinSorter({
       setDesign((d) => ({
         ...d,
         theme: saved.theme && saved.theme in BANNER_THEMES ? (saved.theme as BannerDesign["theme"]) : d.theme,
-        style: saved.style && saved.style in BANNER_STYLES ? (saved.style as BannerStyle) : d.style,
         showNames: typeof saved.showNames === "boolean" ? saved.showNames : d.showNames,
         skinsPerRow: typeof saved.skinsPerRow === "number" ? saved.skinsPerRow : d.skinsPerRow,
         bgDim: typeof saved.bgDim === "number" ? saved.bgDim : d.bgDim,
@@ -178,7 +174,6 @@ export function SkinSorter({
         sortMode,
         info: design.info,
         theme: design.theme,
-        style: design.style,
         showNames: design.showNames,
         skinsPerRow: design.skinsPerRow,
         bgDim: design.bgDim,
@@ -197,7 +192,7 @@ export function SkinSorter({
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, decoSelected, decoCounts, featured, sortMode, design.info, design.theme, design.style, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.featuredSize, design.effects, design.effectAmount, design.effectSeed]);
+  }, [loaded, selected, decoSelected, decoCounts, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.featuredSize, design.effects, design.effectAmount, design.effectSeed]);
 
   // Picked decorations (ones an admin has since deleted are dropped) go onto
   // the design every later step draws from.

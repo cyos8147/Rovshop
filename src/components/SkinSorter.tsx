@@ -676,7 +676,8 @@ function FeaturedPicker({
   const [showAll, setShowAll] = useState(false);
   const byId = new Map(skins.map((s) => [s.id, s]));
   const q = query.trim().toLowerCase();
-  const matches = skins.filter((s) => !q || s.name.toLowerCase().includes(q) || s.heroName.toLowerCase().includes(q));
+  // Skins already highlighted are shown in the row above, not again in the list.
+  const matches = skins.filter((s) => !featured.includes(s.id) && (!q || s.name.toLowerCase().includes(q) || s.heroName.toLowerCase().includes(q)));
   const shown = showAll || q ? matches.slice(0, 60) : matches.slice(0, 12);
   const full = featured.length >= MAX_FEATURED;
   if (skins.length === 0) return null;

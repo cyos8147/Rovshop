@@ -290,6 +290,8 @@ export type BannerDesign = {
   stickers?: { id: string; src: string }[];
   // How much a background picture is faded (0-0.8) so the text stands out.
   bgDim?: number;
+  // Extra header height in px (0-240) added by "AI จัดเรียง" when there is a lot to show.
+  headerExtra?: number;
   // Old on/off switch for the text glow, no longer read (kept so saved designs still load).
   textAura?: boolean;
   // Glowing "aura" and metallic shine on the big text: 0 = none (default), up to 1 = full.
@@ -838,6 +840,8 @@ export type BannerOptions = {
   // Until a banner is paid for, the on-screen copy gets a tiled "ตัวอย่าง"
   // overlay so the preview can't simply be screenshotted instead of paying.
   preview: boolean;
+  // Draw only the background, characters and frame (for looking at the scene).
+  sceneOnly?: boolean;
 };
 
 export type BannerWatermark = { text: string; brand: string; suffix: string };
@@ -845,6 +849,11 @@ export type BannerWatermark = { text: string; brand: string; suffix: string };
 export const BANNER_WIDTH = 1080;
 // Header is a fixed 1080x600 so the background cropper can match it exactly.
 export const BANNER_HEADER_HEIGHT = 600;
+export const MAX_HEADER_EXTRA = 240;
+// The header's height for a design: 600px, plus what AI arrange added.
+export function headerHeight(design: { headerExtra?: number }) {
+  return BANNER_HEADER_HEIGHT + Math.min(MAX_HEADER_EXTRA, Math.max(0, Math.round(design.headerExtra ?? 0)));
+}
 const WIDTH = BANNER_WIDTH;
 const PAD = 48;
 
@@ -1105,11 +1114,13 @@ function drawHeader(
   heroImgs: { id: string; img: HTMLImageElement }[] = [],
   stickers: { id: string; img: HTMLImageElement }[] = [],
   extras: { d: DecorationPick; img: HTMLImageElement }[] = [],
-  featuredCards: { skin: BannerSkin; img: HTMLImageElement | null }[] = []
+  featuredCards: { skin: BannerSkin; img: HTMLImageElement | null }[] = [],
+  // Only the picture and the characters (used to look at the scene before arranging).
+  sceneOnly = false
 ) {
   const { info } = design;
   const theme = BANNER_THEMES[design.theme] ?? BANNER_THEMES.royal;
-  const H = BANNER_HEADER_HEIGHT;
+  const H = headerHeight(design);
   const innerW = WIDTH - PAD * 2;
 
   // Background: the visitor's picture, or a themed gradient with soft glows.
@@ -1207,6 +1218,8 @@ function drawHeader(
       return { x, y, w, h: hh };
     });
   }
+
+  if (sceneOnly) return boxes;
 
   // Pasted pictures: centred to start with (each a little lower and to the right of
   // the one before), over the character and under the text.
@@ -1412,6 +1425,21 @@ function drawHeader(
 
 // --- Main entry ------------------------------------------------------------
 
+// The shop frame over the header. When the header is taller than 600px the
+// frame is cut in three: its top and bottom (with the corner ornaments) keep their
+// shape and only the middle strip is stretched.
+function drawFrame(ctx: CanvasRenderingContext2D, img: HTMLImageElement, headerH: number) {
+  if (headerH === BANNER_HEADER_HEIGHT) {
+    ctx.drawImage(img, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
+    return;
+  }
+  const k = img.naturalHeight / BANNER_HEADER_HEIGHT;
+  const part = 260;
+  ctx.drawImage(img, 0, 0, img.naturalWidth, part * k, 0, 0, WIDTH, part);
+  ctx.drawImage(img, 0, part * k, img.naturalWidth, (BANNER_HEADER_HEIGHT - part * 2) * k, 0, part, WIDTH, headerH - part * 2);
+  ctx.drawImage(img, 0, (BANNER_HEADER_HEIGHT - part) * k, img.naturalWidth, part * k, 0, headerH - part, WIDTH, part);
+}
+
 export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOptions): Promise<BannerBox[]> {
   const { design, skins, fontFamily: font, watermark } = options;
   const { info, showNames } = design;
@@ -1445,7 +1473,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   // With only decorations picked there is no skin grid at all.
   const rows = skins.length ? Math.ceil(skins.length / cols) : decorations.length ? 0 : 1;
 
-  const headerH = BANNER_HEADER_HEIGHT;
+  const headerH = headerHeight(design);
   // Highlighted skins (drawn as cards in the header).
   const byId = new Map(skins.map((s, i) => [s.id, i]));
   const featured = (design.featured ?? [])
@@ -1478,8 +1506,8 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     .map((img, i) => ({ d: decorations[i], img }))
     .filter((x): x is { d: DecorationPick; img: HTMLImageElement } => Boolean(x.img));
   const featuredCards = featured.map((i) => ({ skin: skins[i], img: images[i] ?? null }));
-  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras, featuredCards);
-  if (frameImage) ctx.drawImage(frameImage, 0, 0, WIDTH, BANNER_HEADER_HEIGHT);
+  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras, featuredCards, options.sceneOnly);
+  if (frameImage) drawFrame(ctx, frameImage, headerH);
 
   // Skin grid
   const nameSize = Math.max(12, Math.min(34, Math.round(tileW * 0.115)));
@@ -1639,10 +1667,25 @@ function killGrid(kills: BannerBox[], w: number, h: number) {
   return best;
 }
 
-export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullable<BannerDesign["layout"]> {
+type Layout = NonNullable<BannerDesign["layout"]>;
+// mirror: text on the right, items on the left. cardsTop: highlight cards above the
+// other items in their column instead of below them.
+// cardsLeft: the cards go in the left column under the text, the other items on the right.
+export type ArrangeVariant = { mirror?: boolean; cardsTop?: boolean; cardsLeft?: boolean };
+export type ArrangeResult = {
+  layout: Layout;
+  f: number; // text scale (1 = natural size)
+  killMinW: number; // narrowest kill banner, px
+  cardScale: number; // highlight cards' scale (1 = natural)
+  invalid?: boolean; // this arrangement cannot work for this content (skip it)
+};
+
+// One arrangement of the header's parts (see the notes above); `boxes` are the
+// parts where the automatic layout puts them (rendered with no layout).
+export function smartLayout(boxes: BannerBox[], design: BannerDesign, opts: ArrangeVariant & { H?: number } = {}): ArrangeResult {
   const W = BANNER_WIDTH;
-  const H = BANNER_HEADER_HEIGHT;
-  const layout: NonNullable<BannerDesign["layout"]> = {};
+  const H = opts.H ?? BANNER_HEADER_HEIGHT;
+  const layout: Layout = {};
   const byKey = new Map(boxes.map((b) => [b.key, b]));
   // Placement that puts box b with its top-left at (x, y), scaled by s.
   const put = (b: BannerBox, x: number, y: number, s: number) => {
@@ -1662,17 +1705,15 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
   const B = H - (framed ? 42 : 16);
   const GAP = 8;
 
-  // Left column: the text, top group and bottom group. With a lot to show the
-  // text may shrink a little (never below 78%) to make room for the items.
+  // Left column: the text, top group and bottom group. If all the text is too tall
+  // for the header it shrinks evenly (never below 60%); otherwise it keeps its size.
   const colRight = featuredBox || smalls.length ? W * 0.58 : W * 0.64;
   const maxW = colRight - L;
   const topKeys = (["code", "title", "stats", "chips"] as const).map((k) => byKey.get(k)).filter((b): b is BannerBox => Boolean(b));
   const botKeys = (["installment", "price", "detail"] as const).map((k) => byKey.get(k)).filter((b): b is BannerBox => Boolean(b));
-  const textH = (f: number) =>
-    [...topKeys, ...botKeys].reduce((sum, b) => sum + b.h * Math.min(1, maxW / b.w) * f + 2, 0);
+  const textH = (f: number) => [...topKeys, ...botKeys].reduce((sum, b) => sum + b.h * Math.min(1, maxW / b.w) * f + 2, 0);
   const free = (f: number) => B - T - textH(f) - 20;
 
-  // Plan: where the buttons and kill banners go, from the roomiest choice down.
   const btnSize = 112;
   const btnPerRow = Math.max(1, Math.floor((maxW + GAP) / (btnSize + GAP)));
   const btnLeftH = smalls.length ? Math.ceil(smalls.length / btnPerRow) * (btnSize + GAP) : 0;
@@ -1685,16 +1726,9 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
   const gaps = (topKeys.length + botKeys.length) * 2 + 20;
   const fitF = Math.max(0.6, Math.min(1, (B - T - gaps) / Math.max(1, textH(1) - (topKeys.length + botKeys.length) * 2)));
   let f = fitF;
-  const buttonsLeft = smalls.length > 0 && killsFitting(free(f) - btnLeftH) === kills.length && free(f) - btnLeftH > 0;
-  let nLeft = buttonsLeft ? kills.length : killsFitting(free(f));
-  if (!buttonsLeft && nLeft < kills.length && f > 0.85) {
-    // Shrinking the text a little may let more kill banners stay on the left.
-    const n2 = killsFitting(free(0.85));
-    if (n2 > nLeft) {
-      f = 0.85;
-      nLeft = n2;
-    }
-  }
+  const cardsLeft = Boolean(opts.cardsLeft && featuredBox);
+  const buttonsLeft = !cardsLeft && smalls.length > 0 && killsFitting(free(f) - btnLeftH) === kills.length && free(f) - btnLeftH > 0;
+  const nLeft = cardsLeft ? 0 : buttonsLeft ? kills.length : killsFitting(free(f));
   const killsL = kills.slice(0, nLeft);
   const killsR = kills.slice(nLeft);
 
@@ -1722,6 +1756,14 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
     bandTop += btnLeftH;
   }
   let leftGapUsed = false;
+  let invalid = false;
+  if (cardsLeft && featuredBox) {
+    const bh = bandBottom - bandTop;
+    const s = Math.min(1, maxW / featuredBox.w, bh / featuredBox.h);
+    if (s < 0.5) invalid = true; // too little room under the text for cards worth showing
+    put(featuredBox, L, bandTop + (bh - featuredBox.h * s) / 2, Math.max(0.2, s));
+    leftGapUsed = true;
+  }
   if (killsL.length) {
     const g = killGrid(killsL, maxW, bandBottom - bandTop);
     let y = bandTop + (bandBottom - bandTop - g.used) / 2;
@@ -1745,8 +1787,8 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
     });
   }
 
-  // Right column: buttons on top (if they did not fit on the left), then kill
-  // banners (if they did not fit either), then the highlight cards at the bottom.
+  // Right column: highlight cards (bottom, or top for cardsTop), buttons that did
+  // not fit on the left, and the kill banners that did not fit either.
   let textRight = L + 200;
   for (const b of boxes) {
     const p = layout[b.key];
@@ -1757,6 +1799,20 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
   const x0 = Math.min(W * 0.62, Math.max(W * 0.45, textRight + 24));
   const colW = R - x0;
   let rTop = T;
+  let rBottom = B;
+  const sideStuff = (smalls.length && !buttonsLeft ? 1 : 0) + (killsR.length ? 1 : 0);
+  if (featuredBox && !cardsLeft) {
+    const room = B - T;
+    const maxFH = sideStuff ? room * 0.5 : room;
+    const s = Math.min(1, colW / featuredBox.w, maxFH / featuredBox.h);
+    if (opts.cardsTop) {
+      put(featuredBox, R - featuredBox.w * s, T, s);
+      rTop = T + featuredBox.h * s + GAP;
+    } else {
+      put(featuredBox, R - featuredBox.w * s, B - featuredBox.h * s, s);
+      rBottom = B - featuredBox.h * s - GAP;
+    }
+  }
   if (smalls.length && !buttonsLeft) {
     const size = Math.min(104, Math.floor((colW + GAP) / Math.min(smalls.length, 4)) - GAP);
     const perRow = Math.max(1, Math.floor((colW + GAP) / (size + GAP)));
@@ -1767,15 +1823,6 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       put(b, R - (inRow - (i % perRow)) * (size + GAP) + GAP + (size - b.w * s) / 2, rTop + row * (size + GAP) + (size - b.h * s) / 2, s);
     });
     rTop += Math.ceil(smalls.length / perRow) * (size + GAP);
-  }
-  let rBottom = B;
-  if (featuredBox) {
-    // Leave the highlights at least 45% of what is left when kill banners share the column.
-    const room = B - rTop;
-    const maxFH = killsR.length ? room * 0.5 : room;
-    const s = Math.min(1, colW / featuredBox.w, maxFH / featuredBox.h);
-    put(featuredBox, R - featuredBox.w * s, B - featuredBox.h * s, s);
-    rBottom = B - featuredBox.h * s - GAP;
   }
   if (killsR.length) {
     const g = killGrid(killsR, colW, rBottom - rTop);
@@ -1788,5 +1835,213 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       y += rh + 10;
     });
   }
-  return layout;
+
+  // Mirror: text on the right, items on the left.
+  if (opts.mirror) {
+    for (const [key, p] of Object.entries(layout) as [LayoutKey, Placement][]) {
+      const b = byKey.get(key);
+      if (!b) continue;
+      const fx = b.ax + p.dx + (b.x - b.ax) * p.scale;
+      const fy = b.ay + p.dy + (b.y - b.ay) * p.scale;
+      put(b, W - fx - b.w * p.scale, fy, p.scale);
+    }
+  }
+
+  const killScales = kills.map((b) => (layout[b.key]?.scale ?? 1) * b.w);
+  return {
+    layout,
+    f,
+    killMinW: killScales.length ? Math.min(...killScales) : 999,
+    cardScale: featuredBox ? (layout.featured?.scale ?? 1) : 1,
+    invalid,
+  };
+}
+
+// --- Looking at the picture ------------------------------------------------------------
+
+// A coarse map of the header's picture (background + characters + frame): per
+// 60px cell, how busy (detailed) it is and how bright, both 0-1.
+export type SceneMap = { cols: number; rows: number; cell: number; busy: number[]; lum: number[]; focal: number[] };
+
+// `withChars` is the scene with the characters; `without` the same scene without them
+// (null when there are none): where the two differ is the main subject of the picture.
+function readScene(canvas: HTMLCanvasElement, H: number, without: HTMLCanvasElement | null): SceneMap | null {
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const W = BANNER_WIDTH;
+    const data = ctx.getImageData(0, 0, W, H).data;
+    const bare = without?.getContext("2d")?.getImageData(0, 0, W, H).data ?? null;
+    const lumAt = (x: number, y: number) => {
+      const i = (y * W + x) * 4;
+      return (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255;
+    };
+    const cell = 60;
+    const cols = Math.ceil(W / cell);
+    const rows = Math.ceil(H / cell);
+    const grad: number[] = [];
+    const lum: number[] = [];
+    const focal: number[] = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x1 = Math.min(W - 6, (c + 1) * cell);
+        const y1 = Math.min(H - 6, (r + 1) * cell);
+        let g = 0;
+        let l = 0;
+        let n = 0;
+        let ch = 0;
+        for (let y = r * cell; y < y1; y += 4) {
+          for (let x = c * cell; x < x1; x += 4) {
+            const v = lumAt(x, y);
+            g += Math.abs(lumAt(x + 4, y) - v) + Math.abs(lumAt(x, y + 4) - v);
+            l += v;
+            n++;
+            if (bare) {
+              const i = (y * W + x) * 4;
+              if (Math.max(Math.abs(data[i] - bare[i]), Math.abs(data[i + 1] - bare[i + 1]), Math.abs(data[i + 2] - bare[i + 2])) > 24) ch++;
+            }
+          }
+        }
+        grad.push(n ? g / n : 0);
+        lum.push(n ? l / n : 0);
+        focal.push(n ? ch / n : 0);
+      }
+    }
+    // Busy = how detailed in absolute terms, blended with how detailed compared with the rest of the picture.
+    const sorted = [...grad].sort((a, b) => a - b);
+    const busy = grad.map((g) => 0.7 * Math.min(1, g / 0.07) + 0.3 * (sorted.indexOf(g) / Math.max(1, sorted.length - 1)));
+    return { cols, rows, cell, busy, lum, focal };
+  } catch {
+    return null; // a picture from another site can block reading its pixels
+  }
+}
+
+// Area-weighted average of a map's cells under a rectangle.
+function overRect(scene: SceneMap, field: "busy" | "lum" | "focal", x: number, y: number, w: number, h: number) {
+  let sum = 0;
+  let area = 0;
+  const c0 = Math.max(0, Math.floor(x / scene.cell));
+  const c1 = Math.min(scene.cols - 1, Math.floor((x + w) / scene.cell));
+  const r0 = Math.max(0, Math.floor(y / scene.cell));
+  const r1 = Math.min(scene.rows - 1, Math.floor((y + h) / scene.cell));
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      const ow = Math.min(x + w, (c + 1) * scene.cell) - Math.max(x, c * scene.cell);
+      const oh = Math.min(y + h, (r + 1) * scene.cell) - Math.max(y, r * scene.cell);
+      if (ow <= 0 || oh <= 0) continue;
+      sum += scene[field][r * scene.cols + c] * ow * oh;
+      area += ow * oh;
+    }
+  }
+  return area ? sum / area : 0;
+}
+
+const TEXT_KEYS = ["code", "title", "stats", "chips", "price", "installment", "detail"];
+
+// Final on-banner rectangle of a placed part.
+function placedRect(b: BannerBox, p: Placement) {
+  return { x: b.ax + p.dx + (b.x - b.ax) * p.scale, y: b.ay + p.dy + (b.y - b.ay) * p.scale, w: b.w * p.scale, h: b.h * p.scale };
+}
+
+// Lower is better. Opaque parts (cards, kill banners, buttons) cost for the
+// detail and the main subject (the characters) they cover. Text costs for the
+// same, and more where the picture is bright (hard to read) or is the subject.
+// Plus penalties for shrunk text and small items.
+function scoreLayout(res: ArrangeResult, boxes: BannerBox[], scene: SceneMap | null, H: number) {
+  let cost = 0;
+  if (scene) {
+    for (const b of boxes) {
+      const p = res.layout[b.key];
+      if (!p || b.key.startsWith("chr-")) continue;
+      const r = placedRect(b, p);
+      const busy = overRect(scene, "busy", r.x, r.y, r.w, r.h);
+      const focal = overRect(scene, "focal", r.x, r.y, r.w, r.h);
+      const per = TEXT_KEYS.includes(b.key)
+        ? 0.5 * busy + 1.6 * focal + 1.3 * Math.max(0, overRect(scene, "lum", r.x, r.y, r.w, r.h) - 0.4)
+        : 0.55 * busy + 2.2 * focal;
+      cost += (per * (r.w * r.h)) / (BANNER_WIDTH * H);
+    }
+    cost *= 100;
+  }
+  cost += (1 - res.f) * 6;
+  cost += Math.max(0, (220 - res.killMinW) / 220) * 8;
+  cost += Math.max(0, 0.9 - res.cardScale) * 20;
+  return cost;
+}
+
+export type ArrangeOption = { layout: Layout; headerExtra: number; bgDim?: number; label: string; score: number };
+export type ArrangePlan = { options: ArrangeOption[]; notes: string[] };
+
+const VARIANTS: ArrangeVariant[] = [{}, { cardsTop: true }, { cardsLeft: true }, { mirror: true }, { mirror: true, cardsTop: true }];
+const EXTRA_STEPS = [0, 90, 180];
+
+// "AI จัดเรียง": looks at the picture, tries the header at a few heights and in a
+// few arrangements, and returns them best first (the first is the one to use).
+export async function planArrangement(opts: { design: BannerDesign; skins: BannerSkin[]; fontFamily: string }): Promise<ArrangePlan> {
+  const { design, skins, fontFamily } = opts;
+  const hasFeatured = (design.featured ?? []).length > 0;
+  const hasPicture = Boolean(design.background || design.items?.background);
+  type Scored = ArrangeOption & { res: ArrangeResult };
+  let pick: { extra: number; options: Scored[]; best: ArrangeResult } | null = null;
+  for (const extra of EXTRA_STEPS) {
+    const base: BannerDesign = { ...design, layout: {}, headerExtra: extra };
+    const H = headerHeight(base);
+    const boxes = await renderBanner(document.createElement("canvas"), { design: base, skins, fontFamily, watermark: null, preview: false });
+    const sceneCanvas = document.createElement("canvas");
+    await renderBanner(sceneCanvas, { design: base, skins: [], fontFamily, watermark: null, preview: false, sceneOnly: true });
+    let bareCanvas: HTMLCanvasElement | null = null;
+    if ((design.items?.heroes ?? []).length) {
+      bareCanvas = document.createElement("canvas");
+      const bareDesign: BannerDesign = { ...base, items: { background: base.items?.background ?? null, heroes: [], frame: base.items?.frame ?? null } };
+      await renderBanner(bareCanvas, { design: bareDesign, skins: [], fontFamily, watermark: null, preview: false, sceneOnly: true });
+    }
+    const scene = readScene(sceneCanvas, H, bareCanvas);
+    const seen = new Set<string>();
+    const options: Scored[] = [];
+    VARIANTS.forEach((v, i) => {
+      const res = smartLayout(boxes, base, { ...v, H });
+      if (res.invalid) return;
+      const key = JSON.stringify(Object.entries(res.layout).map(([k, p]) => [k, Math.round(p?.dx ?? 0), Math.round(p?.dy ?? 0), p?.scale]));
+      if (seen.has(key)) return;
+      seen.add(key);
+      const side = v.mirror ? "ขวา" : "ซ้าย";
+      const label =
+        `ตัวหนังสือ${side}` +
+        (hasFeatured ? (v.cardsLeft ? " · การ์ดใต้ตัวหนังสือ" : ` · การ์ด${v.mirror ? "ซ้าย" : "ขวา"}${v.cardsTop ? "บน" : "ล่าง"}`) : "");
+      // Text on a bright patch of the picture: darken the picture a little so it reads.
+      let bgDim: number | undefined;
+      if (scene && hasPicture && !isLightTheme(design.theme)) {
+        let sum = 0;
+        let area = 0;
+        for (const b of boxes) {
+          const p = res.layout[b.key];
+          if (!p || !TEXT_KEYS.includes(b.key)) continue;
+          const r = placedRect(b, p);
+          sum += overRect(scene, "lum", r.x, r.y, r.w, r.h) * r.w * r.h;
+          area += r.w * r.h;
+        }
+        const bright = area ? sum / area : 0;
+        const current = design.bgDim ?? DEFAULT_BG_DIM;
+        if (bright > 0.45) bgDim = Math.round(Math.min(0.62, Math.max(current, current + (bright - 0.4) * 1.1)) * 20) / 20;
+      }
+      // A small preference for text on the left (the usual reading side) unless the right is clearly better.
+      options.push({ layout: res.layout, headerExtra: extra, bgDim, label, score: scoreLayout(res, boxes, scene, H) + i * 0.02 + (v.mirror ? 1.5 : 0), res });
+    });
+    options.sort((a, b) => a.score - b.score);
+    const best = options[0].res;
+    pick = { extra, options, best };
+    if (typeof window !== "undefined" && (window as unknown as { __oscarDebug?: boolean }).__oscarDebug) {
+      console.log("[arrange]", JSON.stringify({ extra, f: +best.f.toFixed(2), killMinW: Math.round(best.killMinW), cardScale: +best.cardScale.toFixed(2), scores: options.map((o) => +o.score.toFixed(2)) }));
+    }
+    // Enough room at this height? Otherwise try a taller header.
+    if (best.f >= 0.9 && best.killMinW >= 150 && best.cardScale >= 0.55) break;
+  }
+  const chosen = pick!;
+  const notes: string[] = [];
+  if (chosen.extra > 0) notes.push(`ขยายส่วนหัวเพิ่ม ${chosen.extra}px ให้ชิ้นไม่เล็กเกินไป`);
+  if (chosen.options[0].bgDim !== undefined) notes.push("ปรับความจางพื้นหลังให้ตัวหนังสืออ่านง่าย");
+  return {
+    options: chosen.options.map(({ res: _res, ...o }) => o),
+    notes,
+  };
 }

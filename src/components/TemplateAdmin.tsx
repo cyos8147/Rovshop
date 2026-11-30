@@ -14,7 +14,7 @@ import {
   type TemplateSlot,
 } from "@/lib/banner-template";
 import { DEFAULT_DESIGN, EMPTY_INFO, renderBanner, type BannerSkin } from "@/lib/banner";
-import { detectSlots } from "@/lib/template-detect";
+import { detectSlots, keyGreen } from "@/lib/template-detect";
 import { prepareImage } from "@/components/ShopAdmin";
 
 export type AdminTemplate = ReadyTemplate & { active: boolean; sortOrder: number };
@@ -44,7 +44,30 @@ export function TemplateAdmin({ templates }: { templates: AdminTemplate[] }) {
     setNote("");
     setBusy("กำลังเตรียมรูป...");
     try {
-      const prepared = await prepareImage(file, "BACKGROUND");
+      // A green window (for the hero picture) becomes see-through and is kept as PNG;
+      // a plain design is made a smaller JPEG.
+      const srcUrl = URL.createObjectURL(file);
+      const original = await loadImg(srcUrl);
+      URL.revokeObjectURL(srcUrl);
+      const keyed = keyGreen(original);
+      let prepared: File;
+      if (keyed) {
+        let canvas = keyed;
+        let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+        // Keep under the 4 MB upload limit.
+        while (blob && blob.size > 3.9 * 1024 * 1024 && canvas.width > 900) {
+          const smaller = document.createElement("canvas");
+          smaller.width = Math.round(canvas.width * 0.85);
+          smaller.height = Math.round(canvas.height * 0.85);
+          smaller.getContext("2d")?.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+          canvas = smaller;
+          blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+        }
+        if (!blob) throw new Error("png");
+        prepared = new File([blob], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" });
+      } else {
+        prepared = await prepareImage(file, "BACKGROUND");
+      }
       const url = URL.createObjectURL(prepared);
       const img = await loadImg(url);
       setBusy("กำลังหาช่องในรูป...");
@@ -64,7 +87,9 @@ export function TemplateAdmin({ templates }: { templates: AdminTemplate[] }) {
       }
       setName("");
       setEditing(r.id);
-      setNote(`เพิ่มแล้ว · เจอ ${slots.length} ช่อง ตรวจและปรับตำแหน่งด้านล่าง แล้วกด "เปิดให้ลูกค้าใช้"`);
+      setNote(
+        `เพิ่มแล้ว · เจอ ${slots.length} ช่อง${keyed ? " · พื้นเขียวทำเป็นช่องใส่พื้นหลังและตัวละครแล้ว" : ""} ตรวจและปรับตำแหน่งด้านล่าง แล้วกด "เปิดให้ลูกค้าใช้"`
+      );
       router.refresh();
     } catch {
       setNote("อัปโหลดไม่สำเร็จ ลองใหม่อีกครั้ง");
@@ -78,7 +103,8 @@ export function TemplateAdmin({ templates }: { templates: AdminTemplate[] }) {
       <section className="card space-y-3 p-5">
         <h2 className="font-semibold text-ink">เพิ่มเทมเพลตใหม่</h2>
         <p className="text-xs text-ink-muted">
-          รูปแบบว่าง (ไม่มีตัวหนังสือ) เช่นจาก ChatGPT · ระบบจะหาแผ่นป้ายในรูปให้เอง แล้วเดาว่าช่องไหนใส่อะไร ปรับต่อได้ · เทมเพลตใหม่จะยังปิดอยู่จนกว่าจะกดเปิด
+          รูปแบบว่าง (ไม่มีตัวหนังสือ) เช่นจาก ChatGPT · พื้นสีเขียวล้วน (#00FF00) ในรูปจะกลายเป็นช่องโชว์พื้นหลังฮีโร่และตัวละครที่ลูกค้าเลือก ·
+          ระบบหาแผ่นป้ายให้เอง แล้วเดาว่าช่องไหนใส่อะไร ปรับต่อได้ · เทมเพลตใหม่จะยังปิดอยู่จนกว่าจะกดเปิด
         </p>
         <div className="flex flex-wrap gap-2">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อแบบ เช่น ม่วงทอง" className="input max-w-xs" />
@@ -269,7 +295,12 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
             <div
               ref={boxRef}
               className="relative w-full touch-none select-none overflow-hidden rounded-xl bg-black/40"
-              style={{ aspectRatio: `${template.width} / ${template.height}`, backgroundImage: `url(${template.imageUrl})`, backgroundSize: "100% 100%" }}
+              style={{
+                aspectRatio: `${template.width} / ${template.height}`,
+                // See-through parts show as a checkerboard.
+                backgroundImage: `url(${template.imageUrl}), repeating-conic-gradient(#3a2a55 0 25%, #241a36 0 50%)`,
+                backgroundSize: "100% 100%, 24px 24px",
+              }}
               onPointerMove={onMove}
               onPointerUp={onUp}
               onPointerDown={() => setSelected(null)}
@@ -346,8 +377,14 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
                     </select>
                   </label>
                   <label className="block text-ink-muted">
-                    {sel.field === "fixed" ? "ข้อความ" : "ข้อความเมื่อลูกค้าไม่กรอก (ว่างได้)"}
-                    <input value={sel.text ?? ""} onChange={(e) => patch(sel.id, { text: e.target.value.slice(0, 60) || undefined })} className="input mt-1 py-1.5" />
+                    {sel.field === "fixed" ? (
+                      <>
+                        ข้อความ (เช่น ชื่อร้าน)
+                        <input value={sel.text ?? ""} onChange={(e) => patch(sel.id, { text: e.target.value.slice(0, 60) || undefined })} className="input mt-1 py-1.5" />
+                      </>
+                    ) : (
+                      <span className="block text-[11px]">แสดงเฉพาะเมื่อลูกค้ากรอกข้อมูลนี้ ถ้าไม่กรอกช่องจะว่าง</span>
+                    )}
                   </label>
                   <label className="block text-ink-muted">
                     สไตล์ตัวหนังสือ

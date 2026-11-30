@@ -8,19 +8,26 @@ import type { DecorationPick } from "@/lib/decorations";
 // What a slot shows.
 export const SLOT_KINDS = { text: "ข้อความ", card: "การ์ดสกิน", icons: "ไอเทม/อุปกรณ์เสริม", character: "ตัวละคร" } as const;
 export type SlotKind = keyof typeof SLOT_KINDS;
+// Only what the customer fills in (step 3), plus "fixed" for words the admin types (e.g. the shop name).
 export const TEXT_FIELDS = {
   title: "ฮีโร่ + สกิน",
   heroes: "จำนวนฮีโร่",
   skins: "จำนวนสกิน",
   price: "ราคา",
   stats: "อัตราชนะ + จำนวนเล่น",
+  winRate: "อัตราชนะ",
+  matches: "จำนวนเล่น",
   code: "รหัสไอดี",
   rank: "แรงค์",
   vip: "VIP",
-  detail: "รายละเอียดเพิ่มเติม",
+  nameCards: "บัตรเปลี่ยนชื่อ",
+  coupons: "คูปอง",
+  extraItem: "ไอเทมอื่นๆ",
   installment: "ผ่อน",
+  detail: "รายละเอียดเพิ่มเติม",
   contact: "ติดต่อ",
-  fixed: "ข้อความคงที่",
+  note: "หมายเหตุ",
+  fixed: "ข้อความที่แอดมินพิมพ์",
 } as const;
 export type TextField = keyof typeof TEXT_FIELDS;
 export const TEXT_STYLES = { gold: "ทองเงา", white: "ขาว", neon: "นีออนม่วงฟ้า", fire: "แดงเพลิง", silver: "เงิน" } as const;
@@ -39,7 +46,7 @@ export type TemplateSlot = {
   style?: TextStyle;
   italic?: boolean;
   align?: SlotAlign;
-  // For "fixed": the words shown. For other fields: shown when the customer leaves the field empty.
+  // For "fixed": the words shown (other fields show only what the customer filled in).
   text?: string;
 };
 export type ReadyTemplate = { id: string; name: string; imageUrl: string; width: number; height: number; slots: TemplateSlot[]; priceCents: number };
@@ -82,6 +89,8 @@ export type TemplateParts = {
   skins: BannerSkin[];
   font: string;
   art: HTMLImageElement | null;
+  // The hero background the customer picked (shows through the template's see-through window).
+  background: HTMLImageElement | null;
   characters: HTMLImageElement[];
   decorations: { d: DecorationPick; img: HTMLImageElement }[];
   // Skins for the card slots, most wanted first (highlighted, then the rest).
@@ -119,6 +128,24 @@ function piecesFor(slot: TemplateSlot, info: BannerDesign["info"], skinCount: nu
       if (t(info.winRate)) out.push(["อัตราชนะ ", "label"], [`${info.winRate.replace(/%/g, "").trim()}%`, "value"]);
       if (t(info.matches)) out.push([out.length ? "  เล่น " : "เล่น ", "label"], [fmtNum(info.matches), "value"]);
       break;
+    case "winRate":
+      if (t(info.winRate)) out = [["อัตราชนะ ", "label"], [`${info.winRate.replace(/%/g, "").trim()}%`, "value"]];
+      break;
+    case "matches":
+      if (t(info.matches)) out = [["จำนวนเล่น ", "label"], [fmtNum(info.matches), "value"]];
+      break;
+    case "nameCards":
+      if (t(info.nameCards)) out = [["บัตรเปลี่ยนชื่อ ", "label"], [fmtNum(info.nameCards), "value"], [" ใบ", "label"]];
+      break;
+    case "coupons":
+      if (t(info.coupons)) out = [["คูปอง ", "label"], [fmtNum(info.coupons), "value"], [" ใบ", "label"]];
+      break;
+    case "extraItem":
+      if (t(info.extraItem)) out = [[t(info.extraItem), "value"]];
+      break;
+    case "note":
+      if (t(info.note)) out = [[t(info.note), "label"]];
+      break;
     case "code":
       if (t(info.code)) out = [[t(info.code), "value"]];
       break;
@@ -140,7 +167,7 @@ function piecesFor(slot: TemplateSlot, info: BannerDesign["info"], skinCount: nu
     default:
       break;
   }
-  if (!out.length && slot.text) out = [[slot.text, "value"]];
+  if (slot.field === "fixed" && slot.text) out = [[slot.text, "value"]];
   return out;
 }
 
@@ -326,14 +353,20 @@ function drawCharacterSlot(ctx: Ctx, chars: HTMLImageElement[], r: { x: number; 
 
 export function drawTemplateHeader(ctx: Ctx, t: ReadyTemplate, parts: TemplateParts, W: number) {
   const H = templateHeaderHeight(t, W);
-  if (parts.art) ctx.drawImage(parts.art, 0, 0, W, H);
+  const px = (s: TemplateSlot) => ({ x: s.x * W, y: s.y * H, w: s.w * W, h: s.h * H });
+  // Under the template: the hero background (or a dark glow), then the characters,
+  // so they show through the template's see-through window; the frame and plates go on top.
+  if (parts.background) drawCover(ctx, parts.background, 0, 0, W, H);
   else {
-    ctx.fillStyle = "#120a1f";
+    const g = ctx.createRadialGradient(W * 0.6, H * 0.45, 0, W * 0.6, H * 0.45, W * 0.7);
+    g.addColorStop(0, "#3a1d6e");
+    g.addColorStop(1, "#0b0614");
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
-  const px = (s: TemplateSlot) => ({ x: s.x * W, y: s.y * H, w: s.w * W, h: s.h * H });
-  // Characters first (behind everything), then cards, icons, text.
   for (const s of t.slots) if (s.kind === "character") drawCharacterSlot(ctx, parts.characters, px(s));
+  if (parts.art) ctx.drawImage(parts.art, 0, 0, W, H);
+  // Then the cards, the accessories and the text on the plates.
   let card = 0;
   // Skin pictures usually carry their name already: write it only when the customer asks (like the grid).
   for (const s of t.slots) if (s.kind === "card") drawCardSlot(ctx, parts.font, parts.cards[card++], px(s), parts.design.showNames);

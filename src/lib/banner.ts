@@ -1541,7 +1541,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ? (drawTemplateHeader(
         ctx,
         design.template,
-        { design, skins, font, art: await templateArt, characters: heroes.map((h) => h.img), decorations: extras, cards: cardList },
+        { design, skins, font, art: await templateArt, background: bgImage, characters: heroes.map((h) => h.img), decorations: extras, cards: cardList },
         WIDTH
       ),
       [])

@@ -876,9 +876,11 @@ export const BANNER_WIDTH = 1080;
 export const BANNER_HEADER_HEIGHT = 600;
 export const MAX_HEADER_EXTRA = 240;
 // The header's height for a design: 600px, plus what AI arrange added.
-export function headerHeight(design: { headerExtra?: number; template?: ReadyTemplate | null }) {
+export function headerHeight(design: { headerExtra?: number; template?: ReadyTemplate | null; featured?: string[] }) {
   if (design.template) return templateHeaderHeight(design.template, BANNER_WIDTH);
-  return BANNER_HEADER_HEIGHT + Math.min(MAX_HEADER_EXTRA, Math.max(0, Math.round(design.headerExtra ?? 0)));
+  // Until "AI จัดเรียง" picks a height, a row of highlighted skins along the bottom gets extra room.
+  const extra = design.headerExtra ?? ((design.featured ?? []).length ? 200 : 0);
+  return BANNER_HEADER_HEIGHT + Math.min(MAX_HEADER_EXTRA, Math.max(0, Math.round(extra)));
 }
 const WIDTH = BANNER_WIDTH;
 const PAD = 48;
@@ -1331,13 +1333,17 @@ function drawHeader(
   });
   const smallBottom = small.length ? 24 + Math.ceil(small.length / perRow) * (icon + 10) + 4 : 24;
   let killTop = small.length ? smallBottom : 176;
+  // Highlighted skins sit in one row along the bottom edge; the rest stays above them.
+  const featN = featuredCards.length;
+  const featH = featN ? Math.round(Math.min(featuredMaxH(design), (WIDTH - PAD * 2 - (featN - 1) * 14) / featN / 0.7)) : 0;
+  const lift = featN ? featH + 22 : 0;
   if (featuredCards.length) {
     left = PAD;
     right = Math.round(WIDTH * 0.45);
     killTop = 250;
   }
   if (kills.length) {
-    const room = Math.max(160, H - 36 - killTop);
+    const room = Math.max(160, H - 36 - lift - killTop);
     const gap = 10;
     // Width that fits every banner: with c columns, the tallest column decides.
     let best = { cols: 1, w: 0 };
@@ -1374,10 +1380,7 @@ function drawHeader(
   // on the right (below the buttons), in one to three rows, no taller than the
   // chosen card size, leaving room for everything else; moved as one part.
   if (featuredCards.length) {
-    const region = { x: Math.round(WIDTH * 0.58), y: smallBottom, w: 0, h: 0 };
-    region.w = WIDTH - 24 - region.x;
-    // Above the price line, so the row of cards never covers it.
-    region.h = Math.max(150, H - 210 - region.y);
+    const region = { x: PAD, y: H - 8 - featH, w: WIDTH - PAD * 2, h: featH };
     const n = featuredCards.length;
     const gap = 14;
     const aspect = 0.7;
@@ -1391,8 +1394,8 @@ function drawHeader(
     const ch = Math.round(cw / aspect);
     const gw = best.cols * cw + (best.cols - 1) * gap;
     const gh = best.rows * ch + (best.rows - 1) * gap;
-    const gx = region.x + region.w - gw;
-    const gy = region.y + region.h - gh;
+    const gx = region.x + (region.w - gw) / 2;
+    const gy = H - 8 - gh;
     const style: FeaturedFrame = design.featuredFrame && design.featuredFrame in FEATURED_FRAMES ? design.featuredFrame : "gold";
     place("featured", gx, gy, () => {
       featuredCards.forEach(({ skin, img }, k) => {
@@ -1469,8 +1472,8 @@ function drawHeader(
   // Bottom-left of the header: the instalment line, the price and the extra
   // details, each moved and resized on its own.
   if (info.installment.trim()) {
-    place("installment", PAD, H - 184, () =>
-      runsBox([{ text: info.installment.trim(), color: theme.text }], PAD, H - 150, 32, 600)
+    place("installment", PAD, H - lift - 184, () =>
+      runsBox([{ text: info.installment.trim(), color: theme.text }], PAD, H - lift - 150, 32, 600)
     );
   }
   if (info.price.trim()) {
@@ -1484,10 +1487,10 @@ function drawHeader(
         ];
     // Big price text on its own: no plate or dark outline behind it (the soft
     // shadow every text gets keeps it readable; glow comes from the aura level).
-    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 900, 1));
+    place("price", PAD, H - lift - 196, () => runsBox(runs, PAD, H - lift - 58, 118, 900, 1));
   }
   if (info.detail.trim()) {
-    place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.text }], PAD, H - 18, 28, 700));
+    place("detail", PAD, H - lift - 48, () => runsBox([{ text: info.detail.trim(), color: theme.text }], PAD, H - lift - 18, 28, 700));
   }
   return boxes;
 }
@@ -1775,15 +1778,27 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign, opts: Arra
   const pics = boxes.filter((b) => b.key.startsWith("pic-"));
   const kills = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) === "KILL");
   const smalls = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) !== "KILL");
-  const featuredBox = byKey.get("featured");
+  const cardsBox = byKey.get("featured");
+  // The highlighted skins are placed first (below), so the rest of the layout never uses them.
+  const featuredBox = undefined as BannerBox | undefined;
 
   // Safe area: a frame from the shop decorates the edges and corners, so keep clear of them.
   const framed = Boolean(design.items?.frame);
   const L = framed ? 66 : PAD;
   const T = framed ? 46 : 24;
   const R = W - (framed ? 50 : 20);
-  const B = H - (framed ? 42 : 16);
+  let B = H - (framed ? 42 : 16);
   const GAP = 8;
+
+  // Highlighted skins: one row along the bottom edge of the header, centred, as big
+  // as fits (at most about 45% of the header); everything else goes above them.
+  if (cardsBox) {
+    const s = Math.max(0.2, Math.min(1.8, (R - L) / cardsBox.w, ((H - T) * 0.45) / cardsBox.h));
+    const w = cardsBox.w * s;
+    const h = cardsBox.h * s;
+    put(cardsBox, (L + R) / 2 - w / 2, H - (framed ? 30 : 8) - h, s);
+    B = H - (framed ? 30 : 8) - h - 14;
+  }
 
   // Left column: the text, top group and bottom group. If all the text is too tall
   // for the header it shrinks evenly (never below 60%); otherwise it keeps its size.
@@ -1934,8 +1949,8 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign, opts: Arra
     layout,
     f,
     killMinW: killScales.length ? Math.min(...killScales) : 999,
-    cardScale: featuredBox ? (layout.featured?.scale ?? 1) : 1,
-    cardH: featuredBox ? cardHeight(featuredBox, (design.featured ?? []).length) * (layout.featured?.scale ?? 1) : 999,
+    cardScale: cardsBox ? (layout.featured?.scale ?? 1) : 1,
+    cardH: cardsBox ? cardHeight(cardsBox, (design.featured ?? []).length) * (layout.featured?.scale ?? 1) : 999,
     invalid,
   };
 }

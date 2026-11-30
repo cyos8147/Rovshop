@@ -31,6 +31,7 @@ import {
   type Placement,
 } from "@/lib/banner";
 import type { ShopPick } from "@/lib/shop";
+import type { ReadyTemplate } from "@/lib/banner-template";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
@@ -867,6 +868,117 @@ const AURA_LEVELS = [
 
 // --- Step 2: background and accessories ---------------------------------------------
 
+// "ป้ายสำเร็จรูป" or "แต่งเอง": two ways to make the banner.
+function ModeSwitch({ ready, onReady, onFree }: { ready: boolean; onReady: () => void; onFree: () => void }) {
+  const tab = (on: boolean, label: string, sub: string, onClick: () => void, icon: ReactNode) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={on}
+      onClick={onClick}
+      className={`flex flex-1 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition ${
+        on ? "bg-violet text-on-accent shadow-[0_8px_20px_-10px_rgb(var(--violet)/0.9)]" : "text-ink-muted hover:bg-violet/10 hover:text-ink"
+      }`}
+    >
+      {icon}
+      <span className="min-w-0">
+        <span className="block text-sm font-bold">{label}</span>
+        <span className={`block text-[11px] leading-tight ${on ? "text-on-accent/80" : "text-ink-muted"}`}>{sub}</span>
+      </span>
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label="วิธีทำป้าย" className="card flex gap-1.5 p-1.5">
+      {tab(ready, "ป้ายสำเร็จรูป", "เลือกแบบ กรอกข้อมูล เสร็จ", onReady, <Sparkles className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />)}
+      {tab(!ready, "แต่งเอง", "จัดวางเองได้ทุกอย่าง + AI", onFree, <SlidersHorizontal className="h-5 w-5 shrink-0" strokeWidth={1.75} aria-hidden />)}
+    </div>
+  );
+}
+
+// The ready-made banners, each drawn small with the customer's own skins and details.
+function TemplateGallery({
+  templates,
+  design,
+  skins,
+  onPick,
+}: {
+  templates: ReadyTemplate[];
+  design: BannerDesign;
+  skins: BannerSkin[];
+  onPick: (id: string) => void;
+}) {
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const sample = skins.slice(0, 12);
+  // Redraw when what the thumbnails show changes.
+  const key = JSON.stringify([design.info, (design.decorations ?? []).map((d) => [d.id, d.count]), design.featured, sample.map((s) => s.id), templates.map((t) => t.id)]);
+  const designRef = useRef(design);
+  designRef.current = design;
+  useEffect(() => {
+    let stop = false;
+    const timer = window.setTimeout(async () => {
+      const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+      for (const t of templates) {
+        if (stop) return;
+        const cur = designRef.current;
+        const info = { ...cur.info, skinCount: cur.info.skinCount.trim() || String(skins.length) };
+        const full = document.createElement("canvas");
+        await renderBanner(full, { design: { ...cur, info, template: t }, skins: sample, fontFamily: font, watermark: null, preview: false });
+        const crop = Math.min(full.height, headerHeight({ template: t }));
+        const out = document.createElement("canvas");
+        out.width = 480;
+        out.height = Math.round((480 / full.width) * crop);
+        out.getContext("2d")?.drawImage(full, 0, 0, full.width, crop, 0, 0, out.width, out.height);
+        const url = out.toDataURL("image/jpeg", 0.82);
+        if (!stop) setThumbs((all) => ({ ...all, [t.id]: url }));
+      }
+    }, 400);
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const current = design.template?.id ?? null;
+  return (
+    <FoldCard
+      id="templates"
+      title="เลือกแบบป้าย"
+      summary={design.template?.name}
+      hint="แตะแบบที่ชอบ ข้อมูลไอดีใส่ในขั้นถัดไป ระบบวางให้ตามแบบ สกินเด่นและอุปกรณ์เสริมที่เลือกด้านล่างจะขึ้นในช่องของแบบ"
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+        {templates.map((t) => {
+          const on = current === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onPick(t.id)}
+              aria-pressed={on}
+              aria-label={`แบบ ${t.name}`}
+              className={`overflow-hidden rounded-xl border-2 bg-bg-soft text-left transition ${on ? "border-gold shadow-[0_0_0_3px_rgb(var(--gold)/0.25)]" : "border-transparent hover:border-border"}`}
+            >
+              <span className="relative block bg-black/40" style={{ aspectRatio: `${t.width} / ${t.height}` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={thumbs[t.id] ?? t.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                {on ? (
+                  <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-gold text-on-gold">
+                    <CheckIcon className="h-4 w-4" strokeWidth={3} aria-hidden />
+                  </span>
+                ) : null}
+              </span>
+              <span className="flex items-center justify-between gap-2 px-2.5 py-2">
+                <span className="truncate text-sm font-bold text-ink">{t.name}</span>
+                <span className="shrink-0 text-xs font-semibold text-gold-ink">{t.priceCents > 0 ? `+${coins(t.priceCents)} โทเคน` : "ฟรี"}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </FoldCard>
+  );
+}
+
 export function BackgroundStep({
   design,
   setDesign,
@@ -874,6 +986,8 @@ export function BackgroundStep({
   watermark,
   shop = [],
   extras,
+  templates = [],
+  onTemplate,
 }: {
   design: BannerDesign;
   setDesign: SetDesign;
@@ -882,7 +996,11 @@ export function BackgroundStep({
   shop?: ShopPick[];
   // The accessories picker (อุปกรณ์เสริม), shown after the shop backgrounds.
   extras?: ReactNode;
+  // Ready-made banners: picking one locks the layout (only the details are filled in).
+  templates?: ReadyTemplate[];
+  onTemplate?: (id: string | null) => void;
 }) {
+  const ready = Boolean(design.template);
   const chooserRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -895,8 +1013,12 @@ export function BackgroundStep({
   };
 
   return (
-    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
-      {shop.length > 0 ? (
+    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={ready ? undefined : setDesign} />}>
+      {templates.length && onTemplate ? (
+        <ModeSwitch ready={ready} onReady={() => onTemplate(templates[0].id)} onFree={() => onTemplate(null)} />
+      ) : null}
+      {ready && onTemplate ? <TemplateGallery templates={templates} design={design} skins={skins} onPick={onTemplate} /> : null}
+      {!ready && shop.length > 0 ? (
         <ShopPicker
           shop={shop}
           design={design}
@@ -911,7 +1033,7 @@ export function BackgroundStep({
         />
       ) : null}
       {/* Without a shop, the visitor's own background has its own card. */}
-      {shop.length === 0 ? (
+      {!ready && shop.length === 0 ? (
       <div className="card space-y-3 p-4">
         <div>
           <h2 className="font-semibold text-ink">รูปพื้นหลังของคุณเอง</h2>
@@ -989,8 +1111,9 @@ export function BackgroundStep({
       />
       {extras}
 
-      <EffectsCard design={design} setDesign={setDesign} />
+      {ready ? null : <EffectsCard design={design} setDesign={setDesign} />}
 
+      {ready ? null : (
       <FoldCard
         id="theme"
         title="ธีมสีและแสงตัวหนังสือ"
@@ -1049,6 +1172,7 @@ export function BackgroundStep({
           </div>
         ))}
       </FoldCard>
+      )}
 
       {cropFile ? (
         <ImageCropper
@@ -1749,7 +1873,7 @@ export function DetailsStep({
   const set = (patch: Partial<BannerInfo>) => setDesign((d) => ({ ...d, info: { ...d.info, ...patch } }));
 
   return (
-    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
+    <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={design.template ? undefined : setDesign} />}>
       <p className="text-xs text-ink-muted">ข้ามช่องที่ไม่อยากแสดงได้ทุกช่อง ช่องที่ว่างจะไม่แสดงบนป้าย</p>
 
       <StickerSection design={design} setDesign={setDesign} />
@@ -1893,7 +2017,8 @@ export function PayStep({
   const onPlan = Boolean(wallet.planUntil);
   const alreadyPaid = paidKeys.includes(bannerKey);
   const picked = itemsOf(design);
-  const itemsCents = picked.reduce((sum, item) => sum + item.priceCents, 0);
+  // Shop items and the ready-made banner's price are paid even on the monthly plan.
+  const itemsCents = picked.reduce((sum, item) => sum + item.priceCents, 0) + (design.template?.priceCents ?? 0);
   const isPaid = isAdmin || (onPlan && itemsCents === 0) || alreadyPaid;
   // Decorations are charged like skins, one item each.
   const decorations = design.decorations ?? [];
@@ -1917,7 +2042,8 @@ export function PayStep({
         noWatermark,
         onPlan,
         picked.map((item) => item.id),
-        decorations.map((d) => d.id)
+        decorations.map((d) => d.id),
+        design.template?.id ?? null
       );
       if (!result.ok) {
         if (result.balanceCents !== undefined) setBalance(result.balanceCents);

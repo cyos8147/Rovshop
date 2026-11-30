@@ -110,7 +110,9 @@ export async function chargeDownloadAction(
   // added to the download, also for monthly members.
   itemIds: string[] = [],
   // Decorations on the banner (kill banners, buttons, ...): charged like skins.
-  decorationIds: string[] = []
+  decorationIds: string[] = [],
+  // A ready-made banner ("ป้ายสำเร็จรูป"): its price is added like a shop item.
+  templateId: string | null = null
 ): Promise<ChargeResult> {
   const session = await getSession();
   if (!session?.user?.id) return { ok: false, reason: "login", message: "กรุณาเข้าสู่ระบบก่อนดาวน์โหลด" };
@@ -138,7 +140,13 @@ export async function chargeDownloadAction(
   if (items.length !== new Set(itemIds).size) {
     return { ok: false, reason: "invalid", message: "มีรูปจากร้านที่ถูกเอาออกแล้ว กรุณาเลือกใหม่" };
   }
-  const itemsCost = items.reduce((sum, item) => sum + item.priceCents, 0);
+  let itemsCost = items.reduce((sum, item) => sum + item.priceCents, 0);
+  if (templateId !== null) {
+    if (typeof templateId !== "string") return { ok: false, reason: "invalid", message: "ข้อมูลไม่ถูกต้อง" };
+    const template = await prisma.bannerTemplate.findFirst({ where: { id: templateId, active: true }, select: { priceCents: true } });
+    if (!template) return { ok: false, reason: "invalid", message: "แบบป้ายนี้ถูกปิดไปแล้ว กรุณาเลือกแบบใหม่" };
+    itemsCost += template.priceCents;
+  }
 
   // Monthly plan active → skins free, unlimited (still logged for the stats); shop items are still paid.
   const member = await prisma.user.findUnique({

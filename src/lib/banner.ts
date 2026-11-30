@@ -1,3 +1,4 @@
+import { drawTemplateGrid, drawTemplateHeader, templateHeaderHeight, type ReadyTemplate } from "@/lib/banner-template";
 import type { ShopPick } from "@/lib/shop";
 import type { DecorationPick } from "@/lib/decorations";
 // Client-side banner renderer for the skin sorter. Everything is drawn on a
@@ -257,7 +258,7 @@ let textGlow = "rgba(0,0,0,0.8)";
 let auraScale = 0;
 
 // A colour moved toward white (amount > 0) or black (amount < 0).
-function tint(hex: string, amount: number) {
+export function tint(hex: string, amount: number) {
   const h = hex.replace("#", "");
   if (!/^[0-9a-f]{6}$/i.test(h)) return hex;
   const target = amount < 0 ? 0 : 255;
@@ -275,6 +276,8 @@ function tint(hex: string, amount: number) {
 export type BannerDesign = {
   info: BannerInfo;
   theme: BannerThemeKey;
+  // A ready-made banner ("ป้ายสำเร็จรูป"): its designed header is drawn instead of the free-form one.
+  template?: ReadyTemplate | null;
   showNames: boolean;
   // Header picture the visitor uploaded (cropped data URL), or null.
   background: string | null;
@@ -342,7 +345,7 @@ function seeded(seed: number) {
 }
 
 // "#rrggbb" + alpha 0-1 -> rgba()
-function rgba(hex: string, a: number) {
+export function rgba(hex: string, a: number) {
   const h = hex.replace("#", "");
   const n = parseInt(h.length === 3 ? h.replace(/(.)/g, "$1$1") : h.slice(0, 6), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
@@ -697,7 +700,7 @@ function sparkle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
 // One showcase card: the skin picture in a rounded card with a glowing
 // gradient border, a thin inner highlight, a gem on top and corner sparkles.
 // (No name plate: the skin card art already shows its name.)
-function drawFeaturedCard(
+export function drawFeaturedCard(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
   skin: BannerSkin,
@@ -851,7 +854,8 @@ export const BANNER_WIDTH = 1080;
 export const BANNER_HEADER_HEIGHT = 600;
 export const MAX_HEADER_EXTRA = 240;
 // The header's height for a design: 600px, plus what AI arrange added.
-export function headerHeight(design: { headerExtra?: number }) {
+export function headerHeight(design: { headerExtra?: number; template?: ReadyTemplate | null }) {
+  if (design.template) return templateHeaderHeight(design.template, BANNER_WIDTH);
   return BANNER_HEADER_HEIGHT + Math.min(MAX_HEADER_EXTRA, Math.max(0, Math.round(design.headerExtra ?? 0)));
 }
 const WIDTH = BANNER_WIDTH;
@@ -901,7 +905,7 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
 
 // --- Drawing helpers -------------------------------------------------------
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -938,7 +942,7 @@ function wrapTwoLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: num
   return rest ? [fitText(ctx, first, maxWidth), fitText(ctx, rest, maxWidth)] : [first];
 }
 
-function drawCover(
+export function drawCover(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
   x: number,
@@ -998,7 +1002,7 @@ function drawChip(
 const digitsOnly = (value: string) => value.replace(/[^0-9]/g, "");
 
 // "1290" -> "1,290"; non-numeric text is left as typed (never "NaN").
-function fmtNum(value: string): string {
+export function fmtNum(value: string): string {
   const d = digitsOnly(value);
   if (!d || d.length > 12) return value.trim();
   return Number(d).toLocaleString("en-US");
@@ -1477,6 +1481,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const decorationImages = Promise.all(decorations.map((d) => loadImage(d.imageUrl)));
   const shopHeroes = design.items?.heroes ?? [];
   const heroImages = Promise.all(shopHeroes.map((h) => loadImage(h.imageUrl)));
+  const templateArt = design.template ? loadImage(design.template.imageUrl) : Promise.resolve(null);
   const [bgImage, frameImage, ...images] = await Promise.all([
     shopBg ? loadImage(shopBg) : design.background ? loadImage(design.background) : null,
     design.items?.frame ? loadImage(design.items.frame.imageUrl) : null,
@@ -1530,8 +1535,18 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     .map((img, i) => ({ d: decorations[i], img }))
     .filter((x): x is { d: DecorationPick; img: HTMLImageElement } => Boolean(x.img));
   const featuredCards = featured.map((i) => ({ skin: skins[i], img: images[i] ?? null }));
-  const boxes = drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras, featuredCards, options.sceneOnly);
-  if (frameImage) drawFrame(ctx, frameImage, headerH);
+  // Ready-made: the highlighted skins fill the card slots first, then the rest in order.
+  const cardList = [...featuredCards, ...skins.map((skin, i) => ({ skin, img: images[i] ?? null })).filter((c) => !featuredCards.some((f) => f.skin.id === c.skin.id))];
+  const boxes = design.template
+    ? (drawTemplateHeader(
+        ctx,
+        design.template,
+        { design, skins, font, art: await templateArt, characters: heroes.map((h) => h.img), decorations: extras, cards: cardList },
+        WIDTH
+      ),
+      [])
+    : drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras, featuredCards, options.sceneOnly);
+  if (frameImage && !design.template) drawFrame(ctx, frameImage, headerH);
 
   // Skin grid
   const nameSize = Math.max(12, Math.min(34, Math.round(tileW * 0.115)));
@@ -1587,6 +1602,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.restore();
     ctx.textAlign = "left";
   });
+  if (design.template) drawTemplateGrid(ctx, skins.length, cols, gridTop, tileH, WIDTH);
 
 
   if (skins.length === 0 && decorations.length === 0) {

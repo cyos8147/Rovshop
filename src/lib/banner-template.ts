@@ -1,0 +1,361 @@
+// Ready-made banners ("ป้ายสำเร็จรูป"): a picture drawn by a designer (or an
+// AI) with empty plates, and "slots" saying what goes on each plate. The
+// customer only fills in their details; nothing is dragged. The skin grid,
+// footer and watermark below are drawn by renderBanner as usual.
+import { drawCover, fmtNum, roundRect, type BannerDesign, type BannerSkin } from "@/lib/banner";
+import type { DecorationPick } from "@/lib/decorations";
+
+// What a slot shows.
+export const SLOT_KINDS = { text: "ข้อความ", card: "การ์ดสกิน", icons: "ไอเทม/อุปกรณ์เสริม", character: "ตัวละคร" } as const;
+export type SlotKind = keyof typeof SLOT_KINDS;
+export const TEXT_FIELDS = {
+  title: "ฮีโร่ + สกิน",
+  heroes: "จำนวนฮีโร่",
+  skins: "จำนวนสกิน",
+  price: "ราคา",
+  stats: "อัตราชนะ + จำนวนเล่น",
+  code: "รหัสไอดี",
+  rank: "แรงค์",
+  vip: "VIP",
+  detail: "รายละเอียดเพิ่มเติม",
+  installment: "ผ่อน",
+  contact: "ติดต่อ",
+  fixed: "ข้อความคงที่",
+} as const;
+export type TextField = keyof typeof TEXT_FIELDS;
+export const TEXT_STYLES = { gold: "ทองเงา", white: "ขาว", neon: "นีออนม่วงฟ้า", fire: "แดงเพลิง", silver: "เงิน" } as const;
+export type TextStyle = keyof typeof TEXT_STYLES;
+export type SlotAlign = "left" | "center" | "right";
+
+// x, y, w, h are fractions (0-1) of the picture, so the same slots work at any size.
+export type TemplateSlot = {
+  id: string;
+  kind: SlotKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  field?: TextField;
+  style?: TextStyle;
+  italic?: boolean;
+  align?: SlotAlign;
+  // For "fixed": the words shown. For other fields: shown when the customer leaves the field empty.
+  text?: string;
+};
+export type ReadyTemplate = { id: string; name: string; imageUrl: string; width: number; height: number; slots: TemplateSlot[]; priceCents: number };
+
+const clamp01 = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+
+// Slots from the database (or the admin's editor), cleaned up.
+export function parseSlots(raw: unknown): TemplateSlot[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 40).flatMap((s, i): TemplateSlot[] => {
+    if (!s || typeof s !== "object") return [];
+    const o = s as Record<string, unknown>;
+    const kind = typeof o.kind === "string" && o.kind in SLOT_KINDS ? (o.kind as SlotKind) : null;
+    if (!kind) return [];
+    const slot: TemplateSlot = {
+      id: typeof o.id === "string" && o.id ? o.id.slice(0, 40) : `s${i}`,
+      kind,
+      x: clamp01(o.x),
+      y: clamp01(o.y),
+      w: Math.max(0.01, clamp01(o.w)),
+      h: Math.max(0.01, clamp01(o.h)),
+    };
+    if (kind === "text") {
+      slot.field = typeof o.field === "string" && o.field in TEXT_FIELDS ? (o.field as TextField) : "fixed";
+      slot.style = typeof o.style === "string" && o.style in TEXT_STYLES ? (o.style as TextStyle) : "gold";
+      slot.italic = o.italic === true;
+      slot.align = o.align === "left" || o.align === "right" ? o.align : "center";
+      if (typeof o.text === "string" && o.text.trim()) slot.text = o.text.trim().slice(0, 60);
+    }
+    return [slot];
+  });
+}
+
+export function templateHeaderHeight(t: Pick<ReadyTemplate, "width" | "height">, W: number) {
+  return Math.round((W * t.height) / Math.max(1, t.width));
+}
+
+export type TemplateParts = {
+  design: BannerDesign;
+  skins: BannerSkin[];
+  font: string;
+  art: HTMLImageElement | null;
+  characters: HTMLImageElement[];
+  decorations: { d: DecorationPick; img: HTMLImageElement }[];
+  // Skins for the card slots, most wanted first (highlighted, then the rest).
+  cards: { skin: BannerSkin; img: HTMLImageElement | null }[];
+};
+
+// --- Drawing helpers -------------------------------------------------------------
+
+type Ctx = CanvasRenderingContext2D;
+const GOLD = { hi: "#fff8d6", light: "#ffe07a", mid: "#f0b43c", deep: "#a8690f", dark: "#5a3405" };
+
+// --- Slots --------------------------------------------------------------------
+
+type Piece = [string, "label" | "value"];
+
+function piecesFor(slot: TemplateSlot, info: BannerDesign["info"], skinCount: number): Piece[] {
+  const t = (v: string) => v.trim();
+  let out: Piece[] = [];
+  switch (slot.field) {
+    case "title": {
+      if (t(info.heroCount)) out.push(["ฮีโร่ ", "label"], [fmtNum(info.heroCount), "value"], ["  ", "label"]);
+      out.push(["สกิน ", "label"], [t(info.skinCount) ? fmtNum(info.skinCount) : String(skinCount), "value"]);
+      break;
+    }
+    case "heroes":
+      if (t(info.heroCount)) out = [["ฮีโร่ ", "label"], [fmtNum(info.heroCount), "value"]];
+      break;
+    case "skins":
+      out = [["สกิน ", "label"], [t(info.skinCount) ? fmtNum(info.skinCount) : String(skinCount), "value"]];
+      break;
+    case "price":
+      if (t(info.price)) out = info.priceOnly ? [[fmtNum(info.price), "value"]] : [["ราคา ", "label"], [fmtNum(info.price), "value"], [" บาท", "label"]];
+      break;
+    case "stats":
+      if (t(info.winRate)) out.push(["อัตราชนะ ", "label"], [`${info.winRate.replace(/%/g, "").trim()}%`, "value"]);
+      if (t(info.matches)) out.push([out.length ? "  เล่น " : "เล่น ", "label"], [fmtNum(info.matches), "value"]);
+      break;
+    case "code":
+      if (t(info.code)) out = [[t(info.code), "value"]];
+      break;
+    case "rank":
+      if (t(info.rank)) out = [["แรงค์ ", "label"], [t(info.rank), "value"]];
+      break;
+    case "vip":
+      if (t(info.vip)) out = [["VIP ", "label"], [t(info.vip).replace(/^vip\s*/i, ""), "value"]];
+      break;
+    case "detail":
+      if (t(info.detail)) out = [[t(info.detail), "label"]];
+      break;
+    case "installment":
+      if (t(info.installment)) out = [[t(info.installment), "label"]];
+      break;
+    case "contact":
+      if (t(info.contact)) out = [[t(info.contact), "label"]];
+      break;
+    default:
+      break;
+  }
+  if (!out.length && slot.text) out = [[slot.text, "value"]];
+  return out;
+}
+
+const STYLE_GLOW: Record<TextStyle, string> = {
+  gold: "rgba(255,170,40,0.75)",
+  white: "rgba(160,120,255,0.7)",
+  neon: "rgba(170,90,255,0.95)",
+  fire: "rgba(255,60,30,0.9)",
+  silver: "rgba(190,220,255,0.7)",
+};
+
+function styleFill(ctx: Ctx, style: TextStyle, top: number, bottom: number) {
+  if (style === "white") return "#ffffff";
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  const stops: Record<Exclude<TextStyle, "white">, string[]> = {
+    gold: [GOLD.hi, GOLD.light, GOLD.mid, GOLD.deep, "#ffd98a"],
+    neon: ["#f4e9ff", "#c59bff", "#8a5cff", "#4fd2ff", "#e3f7ff"],
+    fire: ["#fff2c0", "#ffb347", "#ff5a1f", "#c4101a", "#ff9a5a"],
+    silver: ["#ffffff", "#e6ecf5", "#a9b4c6", "#6d7890", "#dfe6f2"],
+  };
+  const list = stops[style];
+  list.forEach((c, i) => g.addColorStop([0, 0.3, 0.55, 0.75, 1][i], c));
+  return g;
+}
+
+// One text slot: the pieces fitted into the slot (labels white and smaller,
+// values in the slot's style), big, outlined, glowing and optionally slanted.
+function drawTextSlot(ctx: Ctx, font: string, slot: TemplateSlot, pieces: Piece[], r: { x: number; y: number; w: number; h: number }) {
+  const style = slot.style ?? "gold";
+  const valueOnly = pieces.every(([, k]) => k === "value");
+  const labelK = 0.68;
+  let size = r.h * (valueOnly ? 0.78 : 0.9);
+  const widthAt = (s: number) =>
+    pieces.reduce((sum, [text, kind]) => {
+      ctx.font = `900 ${Math.round(kind === "label" ? s * labelK : s)}px ${font}`;
+      return sum + ctx.measureText(text).width;
+    }, 0);
+  const maxW = r.w * 0.92;
+  while (size > 10 && widthAt(size) > maxW) size -= 1;
+  const total = widthAt(size);
+  const align = slot.align ?? "center";
+  let x = align === "left" ? r.x + r.w * 0.05 : align === "right" ? r.x + r.w * 0.95 - total : r.x + (r.w - total) / 2;
+  const base = r.y + r.h / 2 + size * 0.36;
+  ctx.save();
+  if (slot.italic) {
+    // Slant around the slot's middle so it stays in place.
+    const cx = r.x + r.w / 2;
+    ctx.translate(cx, base);
+    ctx.transform(1, 0, -0.2, 1, 0, 0);
+    ctx.translate(-cx, -base);
+  }
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+  for (const [text, kind] of pieces) {
+    const s = Math.round(kind === "label" ? size * labelK : size);
+    ctx.font = `900 ${s}px ${font}`;
+    const w = ctx.measureText(text).width;
+    const isValue = kind === "value";
+    // Glow, outline, fill, then a bright edge on metal.
+    ctx.shadowColor = isValue ? STYLE_GLOW[style] : "rgba(0,0,0,0.85)";
+    ctx.shadowBlur = s * (isValue ? 0.5 : 0.3);
+    ctx.lineWidth = Math.max(3, s * 0.12);
+    ctx.strokeStyle = "rgba(14,6,0,0.95)";
+    ctx.strokeText(text, x, base);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = isValue ? styleFill(ctx, style, base - s * 0.85, base + s * 0.1) : "#ffffff";
+    ctx.fillText(text, x, base);
+    if (isValue && style !== "white") {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(text, x, base - Math.max(1, s * 0.025));
+      ctx.restore();
+    }
+    x += w;
+  }
+  ctx.restore();
+}
+
+function drawCardSlot(ctx: Ctx, font: string, card: TemplateParts["cards"][number] | undefined, r: { x: number; y: number; w: number; h: number }, showName: boolean) {
+  if (!card) return;
+  const rad = Math.max(4, r.w * 0.05);
+  ctx.save();
+  roundRect(ctx, r.x, r.y, r.w, r.h, rad);
+  ctx.clip();
+  if (card.img) drawCover(ctx, card.img, r.x, r.y, r.w, r.h);
+  else {
+    ctx.fillStyle = "#1b1030";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+  }
+  const shine = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+  shine.addColorStop(0, "rgba(255,255,255,0.18)");
+  shine.addColorStop(0.35, "rgba(255,255,255,0)");
+  ctx.fillStyle = shine;
+  ctx.fillRect(r.x, r.y, r.w, r.h);
+  if (showName) {
+    const shade = ctx.createLinearGradient(0, r.y + r.h * 0.7, 0, r.y + r.h);
+    shade.addColorStop(0, "rgba(0,0,0,0)");
+    shade.addColorStop(1, "rgba(0,0,0,0.88)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(r.x, r.y + r.h * 0.7, r.w, r.h * 0.3);
+    let size = Math.max(10, Math.round(r.w * 0.11));
+    ctx.font = `700 ${size}px ${font}`;
+    while (size > 9 && ctx.measureText(card.skin.name).width > r.w * 0.92) ctx.font = `700 ${(size -= 1)}px ${font}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(card.skin.name, r.x + r.w / 2, r.y + r.h - r.h * 0.04);
+  }
+  ctx.restore();
+}
+
+// Accessories in one row (or two when they don't fit), centred in the slot.
+function drawIconsSlot(ctx: Ctx, font: string, list: TemplateParts["decorations"], r: { x: number; y: number; w: number; h: number }) {
+  if (!list.length) return;
+  const ordered = [...list.filter((e) => e.d.kind !== "KILL"), ...list.filter((e) => e.d.kind === "KILL")];
+  // Icons may stand a little taller than a thin strip, so they stay readable.
+  const tall = r.h * 1.3;
+  const gap = r.h * 0.12;
+  const layout = (rows: number) => {
+    const h = (tall - (rows - 1) * gap) / rows;
+    const per = Math.ceil(ordered.length / rows);
+    const widths = ordered.map(({ img }) => (img.naturalWidth / img.naturalHeight) * h);
+    let widest = 0;
+    for (let i = 0; i < rows; i++) widest = Math.max(widest, widths.slice(i * per, (i + 1) * per).reduce((a, b) => a + b + gap, -gap));
+    const k = Math.min(1, (r.w * 0.94) / Math.max(1, widest));
+    return { h: h * k, per, k };
+  };
+  const one = layout(1);
+  const two = ordered.length > 3 ? layout(2) : one;
+  const use = two.h > one.h * 1.15 ? { ...two, rows: 2 } : { ...one, rows: 1 };
+  for (let row = 0; row < use.rows; row++) {
+    const items = ordered.slice(row * use.per, (row + 1) * use.per);
+    const widths = items.map(({ img }) => (img.naturalWidth / img.naturalHeight) * use.h);
+    const rowW = widths.reduce((a, b) => a + b, 0) + gap * use.k * (items.length - 1);
+    let x = r.x + (r.w - rowW) / 2;
+    const y = r.y + (r.h - (use.rows * use.h + (use.rows - 1) * gap)) / 2 + row * (use.h + gap);
+    // (centred on the strip, so taller icons stick out evenly above and below)
+    items.forEach(({ d, img }, i) => {
+      const w = widths[i];
+      ctx.drawImage(img, x, y, w, use.h);
+      if (d.kind === "ITEM") {
+        const label = `×${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
+        ctx.save();
+        ctx.font = `800 ${Math.round(use.h * 0.3)}px ${font}`;
+        const pw = ctx.measureText(label).width + use.h * 0.2;
+        const ph = use.h * 0.36;
+        const px = x + w - pw + use.h * 0.08;
+        const py = y + use.h - ph;
+        roundRect(ctx, px, py, pw, ph, ph / 2);
+        ctx.fillStyle = "rgba(8,6,18,0.92)";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = GOLD.light;
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, px + pw / 2, py + ph / 2 + 1);
+        ctx.restore();
+      }
+      x += w + gap * use.k;
+    });
+  }
+}
+
+function drawCharacterSlot(ctx: Ctx, chars: HTMLImageElement[], r: { x: number; y: number; w: number; h: number }) {
+  const list = chars.slice(0, 3);
+  list.forEach((img, i) => {
+    const n = list.length;
+    const h = r.h * (n === 1 ? 1 : 0.9);
+    const w = Math.min(r.w / (n === 1 ? 1 : 0.75 * n), (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = r.x + r.w / 2 + (n === 1 ? 0 : (i - (n - 1) / 2) * (r.w / n) * 0.8);
+    ctx.save();
+    ctx.shadowColor = "rgba(255,220,160,0.6)";
+    ctx.shadowBlur = 22;
+    ctx.drawImage(img, cx - w / 2, r.y + r.h - hh, w, hh);
+    ctx.restore();
+  });
+}
+
+export function drawTemplateHeader(ctx: Ctx, t: ReadyTemplate, parts: TemplateParts, W: number) {
+  const H = templateHeaderHeight(t, W);
+  if (parts.art) ctx.drawImage(parts.art, 0, 0, W, H);
+  else {
+    ctx.fillStyle = "#120a1f";
+    ctx.fillRect(0, 0, W, H);
+  }
+  const px = (s: TemplateSlot) => ({ x: s.x * W, y: s.y * H, w: s.w * W, h: s.h * H });
+  // Characters first (behind everything), then cards, icons, text.
+  for (const s of t.slots) if (s.kind === "character") drawCharacterSlot(ctx, parts.characters, px(s));
+  let card = 0;
+  // Skin pictures usually carry their name already: write it only when the customer asks (like the grid).
+  for (const s of t.slots) if (s.kind === "card") drawCardSlot(ctx, parts.font, parts.cards[card++], px(s), parts.design.showNames);
+  for (const s of t.slots) if (s.kind === "icons") drawIconsSlot(ctx, parts.font, parts.decorations, px(s));
+  for (const s of t.slots) {
+    if (s.kind !== "text") continue;
+    const pieces = piecesFor(s, parts.design.info, parts.skins.length);
+    if (pieces.length) drawTextSlot(ctx, parts.font, s, pieces, px(s));
+  }
+}
+
+// Thin gold lines between the skins of a ready-made banner.
+export function drawTemplateGrid(ctx: Ctx, count: number, cols: number, top: number, tileH: number, W: number) {
+  if (!count) return;
+  const rows = Math.ceil(count / cols);
+  ctx.save();
+  ctx.fillStyle = "rgba(240,180,60,0.85)";
+  for (let r = 0; r < rows; r++) {
+    const inRow = Math.min(cols, count - r * cols);
+    const y = top + r * tileH;
+    if (r > 0) ctx.fillRect(0, y - 1, W, 2);
+    for (let c = 1; c <= inRow - (inRow === cols ? 1 : 0); c++) ctx.fillRect(Math.round((c * W) / cols) - 1, y, 2, tileH);
+  }
+  ctx.restore();
+}

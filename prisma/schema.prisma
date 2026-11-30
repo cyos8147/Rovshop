@@ -255,3 +255,19 @@ model Expense {
 
   @@index([date])
 }
+
+// A ready-made banner ("ป้ายสำเร็จรูป"): a designed picture with empty plates,
+// and slots (JSON, see TemplateSlot in src/lib/banner-template.ts) saying what
+// goes on each plate. priceCents is added to the download.
+model BannerTemplate {
+  id         String   @id @default(cuid())
+  name       String
+  imageUrl   String
+  width      Int
+  height     Int
+  slots      Json     @default("[]")
+  priceCents Int      @default(0)
+  active     Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+}

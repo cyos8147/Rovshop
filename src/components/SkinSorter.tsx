@@ -20,6 +20,7 @@ import {
   type BannerWatermark,
   type FeaturedFrame,
 } from "@/lib/banner";
+import type { ReadyTemplate } from "@/lib/banner-template";
 import { ArrowLeft, Check, Star, X } from "lucide-react";
 
 
@@ -49,6 +50,7 @@ type Saved = {
   sortMode: SortMode;
   info: Record<string, unknown>;
   theme: string;
+  template?: string | null;
   showNames: boolean;
   skinsPerRow: number;
   bgDim?: number;
@@ -78,12 +80,15 @@ export function SkinSorter({
   wallet,
   shop = [],
   decorations = [],
+  templates = [],
 }: {
   heroes: SorterHero[];
   watermark: BannerWatermark;
   wallet: SorterWallet;
   shop?: ShopPick[];
   decorations?: DecorationPick[];
+  // Ready-made banners ("ป้ายสำเร็จรูป") the customer can pick.
+  templates?: ReadyTemplate[];
 }) {
   // Flat lookup of every skin with its hero name attached.
   const skinById = useMemo(() => {
@@ -120,6 +125,8 @@ export function SkinSorter({
   const [decoCounts, setDecoCounts] = useState<Record<string, number>>({});
   // Skins shown big in the showcase row (ids, in the order picked).
   const [featured, setFeatured] = useState<string[]>([]);
+  // The ready-made banner picked ("ป้ายสำเร็จรูป"), or null for the free-form one.
+  const [templateId, setTemplateId] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("hero");
   const [pickView, setPickView] = useState<PickView>("pick");
   const [design, setDesign] = useState<BannerDesign>(DEFAULT_DESIGN);
@@ -140,6 +147,7 @@ export function SkinSorter({
           Object.fromEntries(Object.entries(saved.decoCounts).filter(([, n]) => typeof n === "number" && n >= 1 && n <= MAX_ITEM_COUNT))
         );
       }
+      if (typeof saved.template === "string") setTemplateId(saved.template);
       if (Array.isArray(saved.featured)) setFeatured(saved.featured.filter((id) => typeof id === "string").slice(0, MAX_FEATURED));
       // (an older "by rarity" choice becomes "by hero name")
       if (saved.sortMode === "manual") setSortMode("manual");
@@ -161,6 +169,9 @@ export function SkinSorter({
           ? { ...EMPTY_INFO, ...Object.fromEntries(Object.entries(saved.info).filter(([k]) => k in EMPTY_INFO)) }
           : d.info,
       }));
+    } else if (templates.length) {
+      // First visit: start with a ready-made banner (switch to "แต่งเอง" any time).
+      setTemplateId(templates[0].id);
     }
     setLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,6 +185,7 @@ export function SkinSorter({
         sortMode,
         info: design.info,
         theme: design.theme,
+        template: templateId,
         showNames: design.showNames,
         skinsPerRow: design.skinsPerRow,
         bgDim: design.bgDim,
@@ -192,7 +204,7 @@ export function SkinSorter({
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, decoSelected, decoCounts, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.featuredSize, design.effects, design.effectAmount, design.effectSeed]);
+  }, [loaded, selected, decoSelected, decoCounts, featured, sortMode, templateId, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.featuredSize, design.effects, design.effectAmount, design.effectSeed]);
 
   // Picked decorations (ones an admin has since deleted are dropped) go onto
   // the design every later step draws from.
@@ -204,8 +216,13 @@ export function SkinSorter({
       .map((d) => (d.kind === "ITEM" ? { ...d, count: decoCounts[d.id] ?? 1 } : d));
   }, [decorations, decoSelected, decoCounts]);
   const bannerDesign = useMemo(
-    () => ({ ...design, decorations: pickedDecorations, featured: featured.filter((id) => selected.includes(id)) }),
-    [design, pickedDecorations, featured, selected]
+    () => ({
+      ...design,
+      decorations: pickedDecorations,
+      featured: featured.filter((id) => selected.includes(id)),
+      template: templates.find((t) => t.id === templateId) ?? null,
+    }),
+    [design, pickedDecorations, featured, selected, templates, templateId]
   );
   const toggleDecoration = useCallback((id: string) => {
     setDecoSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].slice(0, MAX_DECORATIONS)));
@@ -401,6 +418,8 @@ export function SkinSorter({
           skins={ordered}
           watermark={watermark}
           shop={shop}
+          templates={templates}
+          onTemplate={setTemplateId}
           extras={
             <>
             <FeaturedPicker

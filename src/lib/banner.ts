@@ -1117,7 +1117,8 @@ function drawRuns(
   for (const r of runs) {
     const size = Math.round(s * (r.scale ?? 1));
     ctx.font = `${weight} ${size}px ${font}`;
-    ctx.lineWidth = Math.max(3, size * (size < 40 ? 0.17 : 0.14));
+    // Thin edge on big type (it reads by its weight), thicker on small type.
+    ctx.lineWidth = Math.max(3, size * (size < 40 ? 0.15 : 0.07));
     ctx.strokeText(r.text, cx, y);
     cx += ctx.measureText(r.text).width;
   }
@@ -1127,13 +1128,14 @@ function drawRuns(
   for (const r0 of runs) {
     const r = { ...r0, color: vivid(r0.color) };
     ctx.font = `${weight} ${Math.round(s * (r.scale ?? 1))}px ${font}`;
-    if (glow > 0) {
-      // Metallic shine: lighter at the top, deeper at the bottom.
-      const size = s * (r.scale ?? 1);
-      const shine = ctx.createLinearGradient(0, y - size * 0.85, 0, y + size * 0.1);
+    const size = s * (r.scale ?? 1);
+    const coloured = r.color.toLowerCase() !== "#ffffff" && !/^#f[0-9a-f]f[0-9a-f]f[0-9a-f]$/i.test(r.color);
+    if (glow > 0 || (size >= 56 && coloured)) {
+      // Rich metal: bright at the top, deep at the bottom (big coloured numbers always).
+      const shine = ctx.createLinearGradient(0, y - size * 0.8, 0, y + size * 0.05);
       shine.addColorStop(0, tint(r.color, 0.55));
-      shine.addColorStop(0.5, r.color);
-      shine.addColorStop(1, tint(r.color, -0.3));
+      shine.addColorStop(0.45, r.color);
+      shine.addColorStop(1, tint(r.color, -0.45));
       ctx.fillStyle = shine;
     } else {
       ctx.fillStyle = r.color;
@@ -1372,14 +1374,15 @@ function drawHeader(
   // on the right (below the buttons), in one to three rows, no taller than the
   // chosen card size, leaving room for everything else; moved as one part.
   if (featuredCards.length) {
-    const region = { x: Math.round(WIDTH * 0.47), y: smallBottom, w: 0, h: 0 };
+    const region = { x: Math.round(WIDTH * 0.58), y: smallBottom, w: 0, h: 0 };
     region.w = WIDTH - 24 - region.x;
-    region.h = H - 24 - region.y;
+    // Above the price line, so the row of cards never covers it.
+    region.h = Math.max(150, H - 210 - region.y);
     const n = featuredCards.length;
     const gap = 14;
     const aspect = 0.7;
     let best = { rows: 1, cols: n, w: 0 };
-    for (let r = 1; r <= Math.min(3, n); r++) {
+    for (let r = 1; r <= 1; r++) {
       const c = Math.ceil(n / r);
       const w = Math.min(featuredMaxH(design) * aspect, (region.w - (c - 1) * gap) / c, ((region.h - (r - 1) * gap) / r) * aspect);
       if (w > best.w) best = { rows: r, cols: c, w };
@@ -1940,7 +1943,7 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign, opts: Arra
 function cardHeight(b: BannerBox, n: number) {
   const count = Math.max(1, Math.min(MAX_FEATURED, n));
   let best = { err: Infinity, h: b.h };
-  for (let r = 1; r <= Math.min(3, count); r++) {
+  for (let r = 1; r <= 1; r++) {
     const c = Math.ceil(count / r);
     const cw = (b.w - (c - 1) * 14) / c;
     const ch = cw / 0.7;

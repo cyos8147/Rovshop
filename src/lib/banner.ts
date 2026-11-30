@@ -1253,14 +1253,38 @@ function drawHeader(
   const icon = 108;
   const perRow = Math.max(1, Math.floor((right - left + 10) / (icon + 10)));
   small.forEach(({ d, img }, i) => {
-    const k = Math.min(icon / img.naturalWidth, icon / img.naturalHeight);
+    // Items (orb, name card, coupon) fill their whole square, so they are drawn a little
+    // smaller than the buttons, with their quantity ("×2,821") on a pill at the corner.
+    const box = d.kind === "ITEM" ? 92 : icon;
+    const k = Math.min(box / img.naturalWidth, box / img.naturalHeight);
     const w = img.naturalWidth * k;
     const h = img.naturalHeight * k;
     const x = left + (i % perRow) * (icon + 10) + (icon - w) / 2;
     const y = 24 + Math.floor(i / perRow) * (icon + 10) + (icon - h) / 2;
     place(`deco-${d.id}`, x, y, () => {
       ctx.drawImage(img, x, y, w, h);
-      return { x, y, w, h };
+      if (d.kind !== "ITEM") return { x, y, w, h };
+      const label = `×${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
+      ctx.save();
+      ctx.font = `800 ${Math.round(box * 0.32)}px ${font}`;
+      const pw = ctx.measureText(label).width + 20;
+      const ph = box * 0.38;
+      const px = x + w - pw + 10;
+      const py = y + h - ph + 6;
+      roundRect(ctx, px, py, pw, ph, ph / 2);
+      ctx.fillStyle = "rgba(8,8,22,0.88)";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = theme.accent;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, px + pw / 2, py + ph / 2 + 1);
+      ctx.restore();
+      const x0 = Math.min(x, px);
+      const y0 = Math.min(y, py);
+      return { x: x0, y: y0, w: Math.max(x + w, px + pw) - x0, h: Math.max(y + h, py + ph) - y0 };
     });
   });
   const smallBottom = small.length ? 24 + Math.ceil(small.length / perRow) * (icon + 10) + 4 : 24;

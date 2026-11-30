@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ShopPick } from "@/lib/shop";
-import { DECORATION_KINDS, MAX_DECORATIONS, type DecorationKind, type DecorationPick } from "@/lib/decorations";
+import { DECORATION_KINDS, MAX_DECORATIONS, MAX_ITEM_COUNT, type DecorationKind, type DecorationPick } from "@/lib/decorations";
 import { SkinOrderGrid } from "@/components/SkinOrderGrid";
 import { BACKGROUND_KEY, STICKER_PREFIX, BackgroundStep, DetailsStep, FoldCard, PayStep, type SorterWallet } from "@/components/BannerBuilder";
 import { loadUserImages } from "@/lib/user-images";
@@ -54,6 +54,7 @@ type Saved = {
   bgDim?: number;
   auraLevel?: number;
   decorations?: string[];
+  decoCounts?: Record<string, number>;
   featured?: string[];
   featuredFrame?: string;
   featuredSize?: number;
@@ -115,6 +116,8 @@ export function SkinSorter({
   const [selected, setSelected] = useState<string[]>([]);
   // Decorations picked, in the order they were tapped.
   const [decoSelected, setDecoSelected] = useState<string[]>([]);
+  // How many of each ITEM accessory the customer has (default 1).
+  const [decoCounts, setDecoCounts] = useState<Record<string, number>>({});
   // Skins shown big in the showcase row (ids, in the order picked).
   const [featured, setFeatured] = useState<string[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>("hero");
@@ -132,6 +135,11 @@ export function SkinSorter({
     if (saved) {
       if (Array.isArray(saved.selected)) setSelected(saved.selected.filter((id) => typeof id === "string"));
       if (Array.isArray(saved.decorations)) setDecoSelected(saved.decorations.filter((id) => typeof id === "string"));
+      if (saved.decoCounts && typeof saved.decoCounts === "object") {
+        setDecoCounts(
+          Object.fromEntries(Object.entries(saved.decoCounts).filter(([, n]) => typeof n === "number" && n >= 1 && n <= MAX_ITEM_COUNT))
+        );
+      }
       if (Array.isArray(saved.featured)) setFeatured(saved.featured.filter((id) => typeof id === "string").slice(0, MAX_FEATURED));
       // (an older "by rarity" choice becomes "by hero name")
       if (saved.sortMode === "manual") setSortMode("manual");
@@ -171,6 +179,7 @@ export function SkinSorter({
         bgDim: design.bgDim,
         auraLevel: design.auraLevel,
         decorations: decoSelected,
+        decoCounts,
         featured,
         featuredFrame: design.featuredFrame,
         featuredSize: design.featuredSize,
@@ -183,14 +192,17 @@ export function SkinSorter({
       // Private mode / storage full: the sorter still works, it just won't
       // remember the selection.
     }
-  }, [loaded, selected, decoSelected, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.featuredSize, design.effects, design.effectAmount, design.effectSeed]);
+  }, [loaded, selected, decoSelected, decoCounts, featured, sortMode, design.info, design.theme, design.showNames, design.skinsPerRow, design.bgDim, design.auraLevel, design.featuredFrame, design.featuredSize, design.effects, design.effectAmount, design.effectSeed]);
 
   // Picked decorations (ones an admin has since deleted are dropped) go onto
   // the design every later step draws from.
   const pickedDecorations = useMemo(() => {
     const byId = new Map(decorations.map((d) => [d.id, d]));
-    return decoSelected.map((id) => byId.get(id)).filter((d): d is DecorationPick => Boolean(d));
-  }, [decorations, decoSelected]);
+    return decoSelected
+      .map((id) => byId.get(id))
+      .filter((d): d is DecorationPick => Boolean(d))
+      .map((d) => (d.kind === "ITEM" ? { ...d, count: decoCounts[d.id] ?? 1 } : d));
+  }, [decorations, decoSelected, decoCounts]);
   const bannerDesign = useMemo(
     () => ({ ...design, decorations: pickedDecorations, featured: featured.filter((id) => selected.includes(id)) }),
     [design, pickedDecorations, featured, selected]
@@ -408,6 +420,8 @@ export function SkinSorter({
             <DecorationPicker
               items={decorations}
               selected={decoSelected}
+              counts={decoCounts}
+              onCount={(id, n) => setDecoCounts((prev) => ({ ...prev, [id]: n }))}
               onToggle={toggleDecoration}
               onClear={(ids) => setDecoSelected((prev) => prev.filter((id) => !ids.includes(id)))}
             />
@@ -765,11 +779,15 @@ function FeaturedPicker({
 function DecorationPicker({
   items,
   selected,
+  counts,
+  onCount,
   onToggle,
   onClear,
 }: {
   items: DecorationPick[];
   selected: string[];
+  counts: Record<string, number>;
+  onCount: (id: string, n: number) => void;
   onToggle: (id: string) => void;
   onClear: (ids: string[]) => void;
 }) {
@@ -791,7 +809,7 @@ function DecorationPicker({
       hint="ป้ายคิล ปุ่ม และอื่นๆ ที่ไอดีนี้มี แตะเลือกได้หลายชิ้น จะไปอยู่ส่วนบนของป้าย ลากย้าย ย่อ ขยายได้ คิดราคาเท่าสกินชิ้นละ 1 รายการ"
     >
       <div className="space-y-3">
-        <div className="grid grid-cols-5 gap-1 rounded-xl border border-border p-1 text-sm" role="tablist" aria-label="หมวดอุปกรณ์เสริม">
+        <div className="grid grid-cols-6 gap-1 rounded-xl border border-border p-1 text-xs sm:text-sm" role="tablist" aria-label="หมวดอุปกรณ์เสริม">
           {DECORATION_KINDS.map((k) => {
             const n = items.filter((d) => d.kind === k.key && chosen.has(d.id)).length;
             return (
@@ -801,10 +819,12 @@ function DecorationPicker({
                 role="tab"
                 aria-selected={kind === k.key}
                 onClick={() => setKind(k.key)}
-                className={`rounded-lg px-1 py-2 transition ${kind === k.key ? "bg-violet font-semibold text-on-accent" : "text-ink-muted hover:text-ink"}`}
+                className={`relative whitespace-nowrap rounded-lg px-0.5 py-2 transition ${kind === k.key ? "bg-violet font-semibold text-on-accent" : "text-ink-muted hover:text-ink"}`}
               >
                 {k.label}
-                {n ? <span className="ml-1 text-xs">({n})</span> : null}
+                {n ? (
+                  <span className="absolute -right-0.5 -top-1 min-w-4 rounded-full bg-gold px-1 text-[10px] font-bold leading-4 text-on-gold">{n}</span>
+                ) : null}
               </button>
             );
           })}
@@ -824,6 +844,51 @@ function DecorationPicker({
           ) : null}
         </div>
       </div>
+
+      {/* Items with a quantity: set how many of each chosen item you have. */}
+      {kind === "ITEM" && pickedHere.length ? (
+        <div className="space-y-2 rounded-xl border border-violet/30 bg-violet/5 p-3">
+          <p className="text-xs font-semibold text-ink-muted">ระบุจำนวนที่มี (แสดงเป็น ×จำนวน ข้างไอคอนบนป้าย)</p>
+          {inKind
+            .filter((d) => chosen.has(d.id))
+            .map((d) => (
+              <div key={d.id} className="flex items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={d.imageUrl} alt="" className="h-9 w-9 shrink-0 object-contain" />
+                <span className="min-w-0 flex-1 truncate font-names text-sm font-semibold text-ink">{d.name}</span>
+                <button
+                  type="button"
+                  aria-label={`ลดจำนวน ${d.name}`}
+                  onClick={() => onCount(d.id, Math.max(1, (counts[d.id] ?? 1) - 1))}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-violet-soft"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_ITEM_COUNT}
+                  value={counts[d.id] ?? 1}
+                  aria-label={`จำนวน ${d.name}`}
+                  onChange={(e) => {
+                    const n = Math.floor(Number(e.target.value));
+                    if (Number.isFinite(n)) onCount(d.id, Math.min(MAX_ITEM_COUNT, Math.max(1, n)));
+                  }}
+                  className="input w-20 py-1 text-center tabular-nums"
+                />
+                <button
+                  type="button"
+                  aria-label={`เพิ่มจำนวน ${d.name}`}
+                  onClick={() => onCount(d.id, Math.min(MAX_ITEM_COUNT, (counts[d.id] ?? 1) + 1))}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card text-ink hover:border-violet-soft"
+                >
+                  +
+                </button>
+              </div>
+            ))}
+        </div>
+      ) : null}
 
       {/* The pictures scroll inside the card, so the background controls below stay close. */}
       <div className="max-h-[26rem] overflow-y-auto overscroll-contain pr-1">
@@ -854,6 +919,11 @@ function DecorationPicker({
                   className={`w-full object-contain p-2 ${wide ? "aspect-[12/5]" : "aspect-square"}`}
                 />
                 <span className="block truncate border-t border-border px-2 py-1.5 text-center font-names text-xs font-semibold tracking-wide text-ink">{d.name}</span>
+                {on && d.kind === "ITEM" ? (
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-bg/90 px-1.5 text-[11px] font-bold tabular-nums text-ink ring-1 ring-gold">
+                    ×{counts[d.id] ?? 1}
+                  </span>
+                ) : null}
                 {on ? (
                   <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-gold">
                     <Check className="h-4 w-4" strokeWidth={3} aria-hidden />

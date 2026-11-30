@@ -7,6 +7,7 @@ import type { TemplateParts } from "@/lib/banner-template";
 
 // light: a picture of light lines (black background) laid over the hero picture with "screen".
 export const CODE_TEMPLATES = {
+  showcase: { name: "โชว์สกิน", desc: "ภาพฮีโร่เต็มป้าย ตัวหนังสือขาวขอบดำตัวเลขเหลือง การ์ดสกินเด่นเรียงเต็มแถว", width: 1080, height: 900, light: "" },
   lumen: { name: "แสงทอง", desc: "เส้นแสงทองเรืองบนภาพฮีโร่ การ์ดสกินห้อยใต้จุดแสง", width: 1080, height: 720, light: "/templates/gold-light.webp" },
 } as const;
 export type CodeTemplateKey = keyof typeof CODE_TEMPLATES;
@@ -610,8 +611,140 @@ function drawLumen(ctx: Ctx, p: TemplateParts, W: number, H: number) {
   }
 }
 
+// --- โชว์สกิน (hero picture + highlighted skins + bold outlined type) ------------------
+
+// Crisp game-poster type: white letters with a thick black outline, numbers in
+// yellow, slanted, no soft shadow. Pieces are [text, highlighted?].
+function poster(ctx: Ctx, face: string, pieces: [string, boolean][], cx: number, y: number, size: number, maxW: number) {
+  let s = size;
+  const measure = () => {
+    ctx.font = `800 ${s}px ${face}`;
+    return pieces.reduce((a, [t]) => a + ctx.measureText(t).width, 0);
+  };
+  while (s > 14 && measure() > maxW) s -= 2;
+  const total = measure();
+  ctx.save();
+  ctx.font = `800 ${s}px ${face}`;
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.translate(cx, y);
+  ctx.transform(1, 0, -0.2, 1, 0, 0);
+  ctx.translate(-cx, -y);
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  let x = cx - total / 2;
+  const xs = pieces.map(([t]) => {
+    const at = x;
+    x += ctx.measureText(t).width;
+    return at;
+  });
+  // Outline first for every piece (so neighbours never cover each other's edge), then the fill.
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = Math.max(4, s * 0.17);
+  pieces.forEach(([t], i) => ctx.strokeText(t, xs[i], y));
+  pieces.forEach(([t, hi], i) => {
+    ctx.fillStyle = hi ? "#ffe81a" : "#ffffff";
+    ctx.fillText(t, xs[i], y);
+  });
+  ctx.restore();
+  return s;
+}
+
+function drawShowcase(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  ctx.fillStyle = "#0b0a14";
+  ctx.fillRect(0, 0, W, H);
+  // Highlighted skins: one full-width row along the bottom, edge to edge.
+  const cards = p.cards.slice(0, 8);
+  const cardH = cards.length ? Math.min(330, H * 0.37) : 0;
+  const top = H - cardH;
+  // The hero picture fills the space above the cards (so less of it is cut off).
+  const bg = p.background ?? null;
+  if (bg) drawCover(ctx, bg, 0, 0, W, top + 40);
+  chars(ctx, p, W, top + 40);
+  if (cards.length) {
+    const gap = 6;
+    const cw = (W - gap * (cards.length + 1)) / cards.length;
+    // A soft dark floor under the row.
+    const floor = ctx.createLinearGradient(0, top - 60, 0, H);
+    floor.addColorStop(0, "rgba(8,6,16,0)");
+    floor.addColorStop(0.3, "rgba(8,6,16,0.75)");
+    floor.addColorStop(1, "rgba(8,6,16,0.9)");
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, top - 60, W, cardH + 60);
+    cards.forEach(({ img }, i) => {
+      const x = gap + i * (cw + gap);
+      const y = top + 6;
+      const h = cardH - 12;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, cw, h);
+      ctx.clip();
+      ctx.fillStyle = "#1a1530";
+      ctx.fillRect(x, y, cw, h);
+      if (img) {
+        // Skin cards carry their name in a strip at the bottom: leave it out, show the art.
+        const sh = img.naturalHeight * 0.84;
+        const k = Math.max(cw / img.naturalWidth, h / sh);
+        const sw = cw / k;
+        const sy = Math.max(0, (sh - h / k) * 0.25);
+        ctx.drawImage(img, (img.naturalWidth - sw) / 2, sy, sw, h / k, x, y, cw, h);
+      }
+      ctx.restore();
+      // Thin light frame with a coloured inner edge.
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.strokeRect(x + 1, y + 1, cw - 2, h - 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(150,120,255,0.8)";
+      ctx.strokeRect(x + 4, y + 4, cw - 8, h - 8);
+      ctx.restore();
+    });
+  }
+  // The text block, centred above the cards.
+  const lines: { pieces: [string, boolean][]; size: number }[] = [];
+  if (t0(info.price)) {
+    const pieces: [string, boolean][] = info.priceOnly ? [[fmtNum(info.price), true]] : [["ราคา ", false], [fmtNum(info.price), true], [" บาท", false]];
+    if (t0(info.installment)) pieces.push([`  ${t0(info.installment)}`, false]);
+    lines.push({ pieces, size: 66 });
+  }
+  const count: [string, boolean][] = [];
+  if (t0(info.heroCount)) count.push(["ฮีโร่ ", false], [fmtNum(info.heroCount), true], ["  |  ", false]);
+  count.push(["สกิน ", false], [skinTotal(info, p.skins.length), true]);
+  lines.push({ pieces: count, size: 66 });
+  const stats: [string, boolean][] = [];
+  if (t0(info.winRate)) stats.push(["อัตราชนะ ", false], [`${info.winRate.replace(/%/g, "").trim()}%`, true]);
+  if (t0(info.matches)) stats.push([stats.length ? "  เล่น " : "เล่น ", false], [fmtNum(info.matches), true]);
+  if (stats.length) lines.push({ pieces: stats, size: 46 });
+  if (t0(info.detail)) lines.push({ pieces: [[t0(info.detail), false]], size: 50 });
+  const gapY = 14;
+  const blockH = lines.reduce((a, l) => a + l.size + gapY, -gapY);
+  let y = (cards.length ? top - 40 : H - 60) - blockH;
+  for (const l of lines) {
+    y += l.size;
+    poster(ctx, f, l.pieces, W / 2, y, l.size, W - 120);
+    y += gapY;
+  }
+  // The ID code big at the top left.
+  if (t0(info.code)) poster(ctx, f, [[t0(info.code), false]], 60 + Math.min(420, width(ctx, f, t0(info.code), { size: 78, weight: 800 })) / 2, 120, 78, 460);
+}
+
+function chars(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const list = p.characters.slice(0, 2);
+  list.forEach((img, i) => {
+    const h = H * 0.9;
+    const w = Math.min(W * 0.55, (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = list.length === 1 ? W * 0.62 : i === 0 ? W * 0.3 : W * 0.72;
+    ctx.drawImage(img, cx - w / 2, H * 0.72 - hh, w, hh);
+  });
+}
+
 export function drawCodeTemplate(ctx: Ctx, key: CodeTemplateKey, p: TemplateParts, W: number, H: number) {
   if (key === "lumen") drawLumen(ctx, p, W, H);
+  else drawShowcase(ctx, p, W, H);
 }
 
 // (earlier experiments, kept for reference but not offered)

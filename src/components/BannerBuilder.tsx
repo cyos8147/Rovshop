@@ -5,10 +5,12 @@ import { chargeDownloadAction, saveBannerImageAction } from "@/lib/actions/membe
 import { ImageCropper } from "@/components/ImageCropper";
 import {
   BANNER_HEADER_HEIGHT,
+  headerHeight,
   BANNER_THEMES,
   BANNER_WIDTH,
+  planArrangement,
   renderBanner,
-  smartLayout,
+  type ArrangeOption,
   type BannerDesign,
   type BannerInfo,
   type BannerSkin,
@@ -32,7 +34,7 @@ import type { ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, SlidersHorizontal, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -63,6 +65,7 @@ type SetDesign = (update: (design: BannerDesign) => BannerDesign) => void;
 
 // --- Preview --------------------------------------------------------------------
 
+type Snapshot = { layout: NonNullable<BannerDesign["layout"]>; headerExtra: number; bgDim?: number };
 const TOOLS_KEY = "oscar-tools-open";
 const AI_TIP_KEY = "oscar-ai-tip-seen";
 
@@ -138,6 +141,7 @@ export function BannerPreview({
   // Given: the header's text and hero picture can be dragged and resized.
   setDesign?: SetDesign;
 }) {
+  const hh = headerHeight(design);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [rendering, setRendering] = useState(false);
@@ -153,7 +157,7 @@ export function BannerPreview({
     base: Placement;
     box: BannerBox;
     frame: number;
-    before: BannerDesign["layout"];
+    before: Snapshot;
     moved: boolean;
   } | null>(null);
   // Fingers on the header, and a two-finger pinch that resizes one part.
@@ -163,7 +167,7 @@ export function BannerPreview({
   // lines up with the middle of the header or with another part's edge or centre.
   const [guides, setGuides] = useState<{ xs: number[]; ys: number[] }>({ xs: [], ys: [] });
   // Undo: earlier header layouts, newest last (each drag, pinch, button press or reset adds one).
-  const history = useRef<BannerDesign["layout"][]>([]);
+  const history = useRef<Snapshot[]>([]);
   const [undoCount, setUndoCount] = useState(0);
   const lastWheel = useRef(0);
 
@@ -215,18 +219,24 @@ export function BannerPreview({
       return { ...d, layout };
     });
   // Keep the layout as it is now so the next change can be undone.
-  const remember = (layout: BannerDesign["layout"] = design.layout) => {
-    history.current = [...history.current.slice(-49), { ...(layout ?? {}) }];
+  const snapshot = (): Snapshot => ({ layout: { ...(design.layout ?? {}) }, headerExtra: design.headerExtra ?? 0, bgDim: design.bgDim });
+  const remember = (snap: Snapshot = snapshot()) => {
+    history.current = [...history.current.slice(-49), snap];
     setUndoCount(history.current.length);
   };
   const undo = () => {
     const prev = history.current.pop();
     setUndoCount(history.current.length);
-    if (prev) setDesign?.((d) => ({ ...d, layout: prev }));
+    if (prev) {
+      setDesign?.((d) => ({ ...d, layout: prev.layout, headerExtra: prev.headerExtra, bgDim: prev.bgDim }));
+      plan.current = null;
+      setVariant(null);
+    }
   };
-  // "AI จัดเรียงให้อัตโนมัติ": measure every part in the automatic layout, then
-  // place them neatly (see smartLayout). Takes a short moment on purpose so the
-  // change reads as the arrangement being worked out.
+  // "AI จัดเรียงให้อัตโนมัติ": looks at the picture, tries the header at a few heights
+  // and in a few arrangements (see planArrangement) and applies the best one;
+  // "ลองแบบอื่น" steps through the others. Takes a moment on purpose so the change
+  // reads as the arrangement being worked out.
   const [arranging, setArranging] = useState(false);
   // First visit: a small tip points at the AI button until it is used or closed.
   const [aiTip, setAiTip] = useState(false);
@@ -263,29 +273,44 @@ export function BannerPreview({
       // storage blocked: the choice lasts until the page is left
     }
   };
+  const plan = useRef<{ options: ArrangeOption[]; i: number; notes: string[] } | null>(null);
+  const [variant, setVariant] = useState<{ i: number; n: number; label: string } | null>(null);
+  const [aiNote, setAiNote] = useState("");
+  const applyOption = (i: number, opt: ArrangeOption) => {
+    remember();
+    setSelected(null);
+    setDesign?.((d) => ({ ...d, layout: opt.layout, headerExtra: opt.headerExtra, bgDim: opt.bgDim ?? d.bgDim }));
+    setVariant({ i, n: plan.current?.options.length ?? 1, label: opt.label });
+  };
   const autoArrange = async () => {
     if (!setDesign) return;
     setArranging(true);
     try {
       const started = Date.now();
-      const offscreen = document.createElement("canvas");
-      const found = await renderBanner(offscreen, {
-        design: { ...design, layout: {} },
+      const result = await planArrangement({
+        design,
         skins,
         fontFamily: getComputedStyle(document.body).fontFamily || "sans-serif",
-        watermark: null,
-        preview: true,
       });
-      const next = smartLayout(found, design);
       await new Promise((resolve) => window.setTimeout(resolve, Math.max(0, 700 - (Date.now() - started))));
-      remember();
-      setSelected(null);
-      setDesign((d) => ({ ...d, layout: next }));
+      plan.current = { options: result.options, i: 0, notes: result.notes };
+      applyOption(0, result.options[0]);
+      setAiNote(result.notes.length ? result.notes.join(" · ") : "");
       setAiDone(true);
-      window.setTimeout(() => setAiDone(false), 2600);
+      window.setTimeout(() => setAiDone(false), 3200);
     } finally {
       setArranging(false);
     }
+  };
+  const nextVariant = () => {
+    const cur = plan.current;
+    if (!cur || cur.options.length < 2) return;
+    const i = (cur.i + 1) % cur.options.length;
+    cur.i = i;
+    applyOption(i, cur.options[i]);
+    setAiNote("");
+    setAiDone(true);
+    window.setTimeout(() => setAiDone(false), 2200);
   };
   // Move the chosen part a few banner pixels (arrow buttons and arrow keys).
   const nudge = (key: LayoutKey, dx: number, dy: number) =>
@@ -316,7 +341,7 @@ export function BannerPreview({
     const rect = overlayRef.current!.getBoundingClientRect();
     return {
       x: ((event.clientX - rect.left) / rect.width) * BANNER_WIDTH,
-      y: ((event.clientY - rect.top) / rect.height) * BANNER_HEADER_HEIGHT,
+      y: ((event.clientY - rect.top) / rect.height) * hh,
     };
   };
   // The part under the finger: one it is really inside beats one it is only near;
@@ -357,7 +382,7 @@ export function BannerPreview({
       event.preventDefault();
       const rect = el.getBoundingClientRect();
       const x = ((event.clientX - rect.left) / rect.width) * BANNER_WIDTH;
-      const y = ((event.clientY - rect.top) / rect.height) * BANNER_HEADER_HEIGHT;
+      const y = ((event.clientY - rect.top) / rect.height) * hh;
       const box = (selected && boxes.find((b) => b.key === selected)) || hit(x, y);
       if (!box) return;
       setSelected(box.key);
@@ -371,7 +396,7 @@ export function BannerPreview({
   });
 
   const editable = Boolean(setDesign) && height > 0;
-  const moved = Object.keys(design.layout ?? {}).length > 0;
+  const moved = Object.keys(design.layout ?? {}).length > 0 || (design.headerExtra ?? 0) > 0;
 
   return (
     <div className="card relative overflow-hidden p-2">
@@ -407,8 +432,10 @@ export function BannerPreview({
               disabled={!moved}
               onClick={() => {
                 remember();
-                setDesign?.((d) => ({ ...d, layout: {} }));
+                setDesign?.((d) => ({ ...d, layout: {}, headerExtra: 0 }));
                 setSelected(null);
+                plan.current = null;
+                setVariant(null);
               }}
               aria-label="คืนค่าเริ่มต้น"
               title="คืนทุกชิ้นกลับตำแหน่งเริ่มต้น"
@@ -417,7 +444,20 @@ export function BannerPreview({
               <RotateCcw className="h-4 w-4" strokeWidth={2} aria-hidden />
               <span>รีเซ็ต</span>
             </button>
-            <span className="relative ml-auto">
+            {variant && variant.n > 1 ? (
+              <button
+                type="button"
+                onClick={nextVariant}
+                title={`ตอนนี้: ${variant.label} · กดเพื่อลองแบบถัดไป`}
+                className={`${TOOL_BTN} ml-auto border border-violet/30 text-violet-soft`}
+              >
+                <Shuffle className="h-4 w-4" strokeWidth={2} aria-hidden />
+                <span>
+                  ลองแบบอื่น <span className="tabular-nums opacity-80">{variant.i + 1}/{variant.n}</span>
+                </span>
+              </button>
+            ) : null}
+            <span className={`relative ${variant && variant.n > 1 ? "" : "ml-auto"}`}>
               <button
                 type="button"
                 disabled={arranging}
@@ -549,9 +589,10 @@ export function BannerPreview({
       ) : null}
       <div className="relative">
         {aiDone ? (
-          <span className="pointer-events-none absolute left-1/2 top-3 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5b2fe0] to-[#b05cff] px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg">
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-            AI จัดเรียงให้แล้ว · ไม่ชอบกด &quot;ย้อน&quot;
+          <span className="pointer-events-none absolute left-1/2 top-3 z-10 inline-flex w-max max-w-[92%] -translate-x-1/2 items-start gap-1.5 rounded-2xl bg-gradient-to-r from-[#5b2fe0] to-[#b05cff] px-3.5 py-1.5 text-xs font-semibold leading-snug text-white shadow-lg">
+            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden />
+            <span>{variant ? `แบบ ${variant.i + 1}/${variant.n}: ${variant.label}` : "AI จัดเรียงให้แล้ว"}
+            {aiNote ? ` · ${aiNote}` : ""} · ไม่ชอบกด &quot;ย้อน&quot;</span>
           </span>
         ) : null}
         <canvas ref={canvasRef} className="block h-auto w-full rounded-lg" />
@@ -561,7 +602,7 @@ export function BannerPreview({
             ref={overlayRef}
             // Nothing chosen: a swipe over the banner scrolls the page (phones).
             className={`absolute left-0 right-0 top-0 overflow-hidden ${selected ? "touch-none" : "touch-pan-y"}`}
-            style={{ height: `${(BANNER_HEADER_HEIGHT / height) * 100}%` }}
+            style={{ height: `${(hh / height) * 100}%` }}
             onPointerDown={(event) => {
               const { x, y } = pointAt(event);
               pointers.current.set(event.pointerId, { x, y });
@@ -590,7 +631,7 @@ export function BannerPreview({
               setSelected(box?.key ?? null);
               if (!box) return;
               event.currentTarget.setPointerCapture(event.pointerId);
-              drag.current = { key: box.key, x, y, base: placementOf(box.key), box, frame: 0, before: design.layout, moved: false };
+              drag.current = { key: box.key, x, y, base: placementOf(box.key), box, frame: 0, before: snapshot(), moved: false };
             }}
             onPointerMove={(event) => {
               if (pointers.current.has(event.pointerId)) pointers.current.set(event.pointerId, pointAt(event));
@@ -612,12 +653,12 @@ export function BannerPreview({
               }
               // Keep at least part of it inside the header.
               let left = Math.min(BANNER_WIDTH - 60, Math.max(60 - d.box.w, d.box.x + x - d.x));
-              let top = Math.min(BANNER_HEADER_HEIGHT - 40, Math.max(40 - d.box.h, d.box.y + y - d.y));
+              let top = Math.min(hh - 40, Math.max(40 - d.box.h, d.box.y + y - d.y));
               // Snap to the nearest alignment within a few screen pixels, and show the lines.
               const reach = 7 * (BANNER_WIDTH / overlayRef.current!.getBoundingClientRect().width);
               const others = boxes.filter((b) => b.key !== d.key);
               const xs = [BANNER_WIDTH / 2, ...others.flatMap((b) => [b.x, b.x + b.w / 2, b.x + b.w])];
-              const ys = [BANNER_HEADER_HEIGHT / 2, ...others.flatMap((b) => [b.y, b.y + b.h / 2, b.y + b.h])];
+              const ys = [hh / 2, ...others.flatMap((b) => [b.y, b.y + b.h / 2, b.y + b.h])];
               left += snapShift([left, left + d.box.w / 2, left + d.box.w], xs, reach);
               top += snapShift([top, top + d.box.h / 2, top + d.box.h], ys, reach);
               const lines = {
@@ -648,6 +689,7 @@ export function BannerPreview({
             {boxes.map((b) => (
               <span
                 key={b.key}
+                data-box={b.key}
                 className={`pointer-events-none absolute rounded ${
                   selected === b.key
                     ? "border-2 border-violet-soft shadow-[0_0_0_1px_rgba(255,255,255,0.35),0_0_14px_rgb(var(--violet)/0.6)]"
@@ -655,9 +697,9 @@ export function BannerPreview({
                 }`}
                 style={{
                   left: `${(b.x / BANNER_WIDTH) * 100}%`,
-                  top: `${(b.y / BANNER_HEADER_HEIGHT) * 100}%`,
+                  top: `${(b.y / hh) * 100}%`,
                   width: `${(b.w / BANNER_WIDTH) * 100}%`,
-                  height: `${(b.h / BANNER_HEADER_HEIGHT) * 100}%`,
+                  height: `${(b.h / hh) * 100}%`,
                 }}
               >
                 {selected === b.key
@@ -680,7 +722,7 @@ export function BannerPreview({
                 key={`gy-${gy}`}
                 data-guide="y"
                 className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 bg-[#ff4fd8] shadow-[0_0_6px_#ff4fd8]"
-                style={{ top: `${(gy / BANNER_HEADER_HEIGHT) * 100}%` }}
+                style={{ top: `${(gy / hh) * 100}%` }}
               />
             ))}
           </div>

@@ -32,7 +32,6 @@ import {
 } from "@/lib/banner";
 import type { ShopPick } from "@/lib/shop";
 import type { ReadyTemplate } from "@/lib/banner-template";
-import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
 import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, Upload, X } from "lucide-react";
@@ -1950,21 +1949,6 @@ export function DetailsStep({
           placeholder="เช่น ผูก Facebook เปลี่ยนเมลได้"
           maxLength={80}
         />
-      </Section>
-
-      <Section title="แรงค์และไอเทม" hint={info.rank || "ยังไม่ใส่"}>
-        <datalist id="rank-options">
-          {RANK_TIERS.map((rank) => (
-            <option key={rank} value={rank} />
-          ))}
-        </datalist>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="แรงค์" value={info.rank} onChange={(v) => set({ rank: v })} placeholder="เซียน" list="rank-options" maxLength={30} />
-          <Field label="VIP" value={info.vip} onChange={(v) => set({ vip: v })} placeholder="10" maxLength={10} />
-          <Field label="บัตรเปลี่ยนชื่อ" value={info.nameCards} onChange={(v) => set({ nameCards: v })} numeric suffix="ใบ" maxLength={4} />
-          <Field label="คูปอง" value={info.coupons} onChange={(v) => set({ coupons: v })} numeric suffix="ใบ" maxLength={4} />
-        </div>
-        <Field label="ไอเทมอื่น ๆ" value={info.extraItem} onChange={(v) => set({ extraItem: v })} placeholder="เช่น Championship" maxLength={40} />
       </Section>
 
       <Section title="ช่องทางติดต่อ" hint={info.contact || "ยังไม่ใส่"}>

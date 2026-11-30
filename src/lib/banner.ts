@@ -1436,13 +1436,15 @@ function drawHeader(
   }
   if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 800, 0.45));
 
-  // Rank / VIP / items as chips, wrapping onto more rows within the left 62%
+  // Rank / VIP / items as chips: no longer asked for in the details form (items are
+  // picked as accessories), so details saved by older versions are not drawn.
   const chips: [string, string][] = [];
-  if (info.rank.trim()) chips.push(["แรงค์", info.rank.trim()]);
-  if (info.vip.trim()) chips.push(["VIP", info.vip.trim()]);
-  if (info.nameCards.trim()) chips.push(["บัตรเปลี่ยนชื่อ", `${fmtNum(info.nameCards)} ใบ`]);
-  if (info.coupons.trim()) chips.push(["คูปอง", `${fmtNum(info.coupons)} ใบ`]);
-  if (info.extraItem.trim()) chips.push(["", info.extraItem.trim()]);
+  const showChips = false;
+  if (showChips && info.rank.trim()) chips.push(["แรงค์", info.rank.trim()]);
+  if (showChips && info.vip.trim()) chips.push(["VIP", info.vip.trim()]);
+  if (showChips && info.nameCards.trim()) chips.push(["บัตรเปลี่ยนชื่อ", `${fmtNum(info.nameCards)} ใบ`]);
+  if (showChips && info.coupons.trim()) chips.push(["คูปอง", `${fmtNum(info.coupons)} ใบ`]);
+  if (showChips && info.extraItem.trim()) chips.push(["", info.extraItem.trim()]);
   if (chips.length) {
     place("chips", PAD, 250, () => {
       let cx = PAD;

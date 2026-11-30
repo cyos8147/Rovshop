@@ -866,7 +866,7 @@ export type BannerWatermark = { text: string; brand: string; suffix: string };
 export const BANNER_WIDTH = 1080;
 // Header is a fixed 1080x600 so the background cropper can match it exactly.
 export const BANNER_HEADER_HEIGHT = 600;
-export const MAX_HEADER_EXTRA = 320;
+export const MAX_HEADER_EXTRA = 240;
 // The header's height for a design: 600px, plus what AI arrange added.
 export function headerHeight(design: { headerExtra?: number }) {
   return BANNER_HEADER_HEIGHT + Math.min(MAX_HEADER_EXTRA, Math.max(0, Math.round(design.headerExtra ?? 0)));
@@ -1284,66 +1284,57 @@ function stackIn(layout: LayoutMap, parts: (BannerBox | undefined)[], r: Rect, a
   });
   return { top, bottom: top + total };
 }
-// Accessories and pasted pictures in rows inside a rect, as big as fit (up to
-// maxH tall each), each row centred or from the left.
-function packDecos(layout: LayoutMap, boxes: BannerBox[], r: Rect, align: "left" | "center" = "left", maxH = 120) {
+// Accessories and pasted pictures in rows inside a rect, as big as fit (up to their own size).
+function packDecos(layout: LayoutMap, boxes: BannerBox[], r: Rect) {
   const bs = boxes.filter((b) => b.key.startsWith("deco-") || b.key.startsWith("pic-"));
   if (!bs.length || r.w < 40 || r.h < 30) return;
-  const gap = 10;
-  const rowsAt = (h: number) => {
-    const rows: { b: BannerBox; w: number }[][] = [[]];
+  const gap = 8;
+  const fits = (h: number) => {
     let x = 0;
+    let rows = 1;
     for (const b of bs) {
-      const w = Math.min(b.w * 1.4, (b.w / b.h) * h);
+      const w = (b.w / b.h) * h;
       if (x > 0 && x + w > r.w) {
-        rows.push([]);
+        rows++;
         x = 0;
       }
-      rows[rows.length - 1].push({ b, w });
       x += w + gap;
     }
-    return rows;
+    return rows * h + (rows - 1) * gap <= r.h;
   };
-  let h = Math.min(r.h, maxH);
-  while (h > 26) {
-    const n = rowsAt(h).length;
-    if (n * h + (n - 1) * gap <= r.h) break;
-    h -= 4;
-  }
-  const rows = rowsAt(h);
-  const total = rows.length * h + (rows.length - 1) * gap;
-  let y = r.y + (r.h - total) / 2;
-  for (const row of rows) {
-    const rowW = row.reduce((sum, c) => sum + c.w, 0) + gap * (row.length - 1);
-    let x = align === "center" ? r.x + (r.w - rowW) / 2 : r.x;
-    for (const { b, w } of row) {
-      const s = w / b.w;
-      putIn(layout, b, { x, y: y + (h - b.h * s) / 2, w, h: b.h * s }, "left", "top", s);
-      x += w + gap;
+  let h = Math.min(r.h, 130);
+  while (h > 26 && !fits(h)) h -= 4;
+  let x = r.x;
+  let y = r.y;
+  for (const b of bs) {
+    const s = Math.min(1.4, h / b.h);
+    const w = b.w * s;
+    if (x > r.x && x + w > r.x + r.w) {
+      x = r.x;
+      y += h + gap;
     }
-    y += h + gap;
+    putIn(layout, b, { x, y: y + (h - b.h * s) / 2, w, h: b.h * s }, "left", "top", s);
+    x += w + gap;
   }
 }
 
 type TemplateDef = {
   label: string;
   desc: string;
-  // Extra header height (the header is 600px + this), and more when there are accessories.
+  // Extra header height (the header is 600px + this).
   extra: number;
-  decoExtra: number;
-  // Highlighted skins shown when the customer has not picked any, and the most it shows.
+  // Highlighted skins shown when the customer has not picked any.
   cards: number;
-  maxCards: number;
   plate: { title: PlateKind | null; price: PlateKind | null };
   gray?: boolean;
   // Where the highlighted cards go, and in at most how many rows.
-  featured: (W: number, H: number, decos: boolean) => Rect & { rows: number };
+  featured: (W: number, H: number) => Rect & { rows: number };
   // Drawn over the picture, under everything else.
   panel?: (ctx: CanvasRenderingContext2D, theme: Theme, W: number, H: number) => void;
   // Drawn over the whole header at the end.
   frame?: (ctx: CanvasRenderingContext2D, theme: Theme, W: number, H: number) => void;
   grid: { color: (t: Theme) => string; width: number; under: number } | null;
-  arrange: (byKey: Map<string, BannerBox>, boxes: BannerBox[], W: number, H: number, decos: boolean) => LayoutMap;
+  arrange: (byKey: Map<string, BannerBox>, boxes: BannerBox[], W: number, H: number) => LayoutMap;
   // Colours and effects the template starts with.
   preset: Pick<BannerDesign, "theme" | "featuredFrame" | "effects" | "effectAmount" | "auraLevel">;
 };
@@ -1355,11 +1346,9 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
     label: "โชว์เคส",
     desc: "การ์ดสกินแถวใหญ่เต็มด้านบน แถบตัวเลขและราคาด้านล่าง",
     extra: 140,
-    decoExtra: 130,
     cards: 5,
-    maxCards: 6,
     plate: { title: null, price: null },
-    featured: (W, H, decos) => ({ x: 34, y: 74, w: W - 68, h: H - 74 - 266 - (decos ? 136 : 0), rows: 2 }),
+    featured: (W) => ({ x: 34, y: 74, w: W - 68, h: 390, rows: 2 }),
     panel: (ctx, theme, W, H) => {
       const r = { x: 22, y: H - 252, w: W - 44, h: 230 };
       ctx.save();
@@ -1395,7 +1384,7 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
       stackIn(L, [T_(byKey, "title"), T_(byKey, "stats"), T_(byKey, "chips")], { x: 54, y: y0, w: W * 0.56 - 80, h: 200 }, "left", "top", 8);
       const right = { x: W * 0.56 + 26, w: W - 54 - (W * 0.56 + 26) };
       stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: right.x, y: y0, w: right.w, h: 200 }, "center", "top", 6, 1.1);
-      packDecos(L, boxes, { x: 40, y: H - 266 - 128, w: W - 80, h: 118 }, "center", 110);
+      packDecos(L, boxes, { x: W - 460, y: 14, w: 430, h: 54 });
       return L;
     },
     preset: { theme: "blackGold", featuredFrame: "gold", effects: ["sparkles", "glitter"], effectAmount: 2, auraLevel: 0.6 },
@@ -1404,11 +1393,9 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
     label: "สปอตไลต์",
     desc: "ทุกอย่างอยู่กลาง ตัวเลขใหญ่ด้านบน การ์ดกลางป้าย ราคาเด่นด้านล่าง",
     extra: 170,
-    decoExtra: 120,
     cards: 3,
-    maxCards: 5,
     plate: { title: null, price: "plaque" },
-    featured: (W, H, decos) => ({ x: 70, y: 300 + (decos ? 124 : 0), w: W - 140, h: H - 300 - 210 - (decos ? 124 : 0), rows: 1 }),
+    featured: (W, H) => ({ x: 70, y: 300, w: W - 140, h: H - 300 - 210, rows: 1 }),
     panel: (ctx, theme, W, H) => {
       ctx.save();
       const v = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.45, W * 0.75);
@@ -1446,7 +1433,7 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
       const L: LayoutMap = {};
       stackIn(L, [T_(byKey, "code"), T_(byKey, "title"), T_(byKey, "stats"), T_(byKey, "chips")], { x: 110, y: 26, w: W - 220, h: 262 }, "center", "top", 8, 1.15);
       stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: 150, y: H - 200, w: W - 300, h: 180 }, "center", "bottom", 6, 1.1);
-      packDecos(L, boxes, { x: 70, y: 302, w: W - 140, h: 112 }, "center", 104);
+      packDecos(L, boxes, { x: 30, y: H - 196, w: 120, h: 170 });
       return L;
     },
     preset: { theme: "blackPurple", featuredFrame: "violet", effects: ["rays", "glitter"], effectAmount: 2, auraLevel: 0.7 },
@@ -1455,9 +1442,7 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
     label: "แบ่งข้าง",
     desc: "แผงทึบด้านซ้ายรวมข้อมูลทั้งหมด การ์ดสกินเต็มด้านขวา",
     extra: 100,
-    decoExtra: 40,
     cards: 4,
-    maxCards: 6,
     plate: { title: null, price: null },
     featured: (W, H) => ({ x: 560, y: 36, w: W - 590, h: H - 72, rows: 2 }),
     panel: (ctx, theme, W, H) => {
@@ -1501,9 +1486,7 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
     label: "นิตยสาร",
     desc: "รหัสไอดีตัวโตเต็มหัวแบบปกนิตยสาร ราคาบนป้ายขาว การ์ดเรียงด้านขวา",
     extra: 130,
-    decoExtra: 60,
     cards: 3,
-    maxCards: 3,
     plate: { title: null, price: "white" },
     featured: (W, H) => ({ x: W - 400, y: 176, w: 366, h: H - 206, rows: 3 }),
     panel: (ctx, theme, W, H) => {
@@ -1538,11 +1521,9 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
     label: "สกอร์บอร์ด",
     desc: "แถบตัวเลขเต็มความกว้างด้านบน การ์ดแถวกลาง ราคาในป้ายเฉียงมุมขวา",
     extra: 130,
-    decoExtra: 120,
     cards: 5,
-    maxCards: 6,
     plate: { title: null, price: "slant" },
-    featured: (W, H, decos) => ({ x: 40, y: 176, w: W - 80, h: H - 176 - 270 - (decos ? 120 : 0), rows: 1 }),
+    featured: (W, H) => ({ x: 40, y: 176, w: W - 80, h: H - 176 - 270, rows: 1 }),
     panel: (ctx, theme, W) => {
       ctx.save();
       slantPath(ctx, -40, 20, W + 40, 136, 30);
@@ -1570,9 +1551,9 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
     arrange: (byKey, boxes, W, H) => {
       const L: LayoutMap = {};
       putIn(L, T_(byKey, "title"), { x: 140, y: 30, w: W - 280, h: 116 }, "center", "middle", 1.2);
-      stackIn(L, [T_(byKey, "stats"), T_(byKey, "chips"), T_(byKey, "code")], { x: 40, y: H - 250, w: 470, h: 230 }, "left", "bottom", 10);
+      const left = stackIn(L, [T_(byKey, "stats"), T_(byKey, "chips"), T_(byKey, "code")], { x: 40, y: H - 250, w: 470, h: 230 }, "left", "bottom", 10);
       stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: W - 520, y: H - 250, w: 480, h: 230 }, "right", "bottom", 10);
-      packDecos(L, boxes, { x: 40, y: H - 270 - 112, w: W - 80, h: 104 }, "center", 100);
+      packDecos(L, boxes, { x: 40, y: H - 262, w: 470, h: left.top - (H - 262) - 10 });
       return L;
     },
     preset: { theme: "blackRed", featuredFrame: "fire", effects: ["embers", "flare"], effectAmount: 2, auraLevel: 0.7 },
@@ -1581,9 +1562,7 @@ export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
     label: "มินิมอล",
     desc: "ภาพขาวดำ เส้นทองบาง ราคากลางป้าย ชื่อใหญ่ด้านล่าง การ์ดเรียงขวา",
     extra: 60,
-    decoExtra: 110,
     cards: 3,
-    maxCards: 3,
     gray: true,
     plate: { title: null, price: "rule" },
     featured: (W, H) => ({ x: W - 320, y: 44, w: 276, h: H - 88, rows: 3 }),
@@ -1636,10 +1615,9 @@ export async function templateLayout(design: BannerDesign, skins: BannerSkin[], 
   const key = design.style;
   if (!key || key === "classic" || !(key in TEMPLATES)) return design;
   const def = TEMPLATES[key];
-  const decos = (design.decorations ?? []).length + (design.stickers ?? []).length > 0;
-  const base: BannerDesign = { ...design, layout: {}, headerExtra: def.extra + (decos ? def.decoExtra : 0) };
+  const base: BannerDesign = { ...design, layout: {}, headerExtra: def.extra };
   const boxes = await renderBanner(document.createElement("canvas"), { design: base, skins, fontFamily, watermark: null, preview: false });
-  const layout = def.arrange(new Map(boxes.map((b) => [b.key, b])), boxes, BANNER_WIDTH, headerHeight(base), decos);
+  const layout = def.arrange(new Map(boxes.map((b) => [b.key, b])), boxes, BANNER_WIDTH, headerHeight(base));
   return { ...base, layout };
 }
 
@@ -1897,11 +1875,9 @@ function drawHeader(
   // Highlighted skins: framed cards in the bottom-right corner of the free space
   // on the right (below the buttons), in one to three rows, no taller than the
   // chosen card size, leaving room for everything else; moved as one part.
-  // A template shows only as many cards as its place holds well.
-  if (tpl) featuredCards = featuredCards.slice(0, tpl.maxCards);
   if (featuredCards.length) {
     // A template has its own place for the cards (centred there, as big as fit).
-    const spot = tpl ? tpl.featured(WIDTH, H, extras.length + stickers.length > 0) : null;
+    const spot = tpl ? tpl.featured(WIDTH, H) : null;
     const region = spot ?? { x: Math.round(WIDTH * 0.47), y: smallBottom, w: 0, h: 0 };
     if (!spot) {
       region.w = WIDTH - 24 - region.x;

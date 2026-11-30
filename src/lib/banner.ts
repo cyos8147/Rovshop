@@ -270,8 +270,14 @@ function vivid(hex: string) {
   const sat = d / (1 - Math.abs(2 * l - 1));
   let hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   hue = (hue * 60 + 360) % 360;
-  const S = Math.min(1, sat * 1.35 + 0.1);
-  const L = Math.min(0.6, Math.max(0.5, l));
+  let S = Math.min(1, sat * 1.35 + 0.1);
+  let L = Math.min(0.6, Math.max(0.5, l));
+  // Golds and yellows become a deep, full yellow.
+  if (hue >= 30 && hue <= 62) {
+    hue = 45;
+    S = 1;
+    L = 0.5;
+  }
   const C = (1 - Math.abs(2 * L - 1)) * S;
   const X = C * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = L - C / 2;
@@ -1135,9 +1141,9 @@ function drawRuns(
     if (glow > 0 || (size >= 56 && coloured)) {
       // Rich metal: bright at the top, deep at the bottom (big coloured numbers always).
       const shine = ctx.createLinearGradient(0, y - size * 0.8, 0, y + size * 0.05);
-      shine.addColorStop(0, tint(r.color, 0.55));
-      shine.addColorStop(0.45, r.color);
-      shine.addColorStop(1, tint(r.color, -0.45));
+      shine.addColorStop(0, tint(r.color, 0.3));
+      shine.addColorStop(0.5, r.color);
+      shine.addColorStop(1, tint(r.color, -0.35));
       ctx.fillStyle = shine;
     } else {
       ctx.fillStyle = r.color;

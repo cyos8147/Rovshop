@@ -251,12 +251,134 @@ function drawTextSlot(ctx: Ctx, font: string, slot: TemplateSlot, pieces: Piece[
   ctx.restore();
 }
 
-function drawCardSlot(ctx: Ctx, font: string, card: TemplateParts["cards"][number] | undefined, r: { x: number; y: number; w: number; h: number }, showName: boolean) {
+// The dark glass inside a card frame, found from the middle of the slot outwards
+// (dark, solid pixels, stopping at the bright border), made see-through on the
+// template copy. Returns the box it covered, or null if it found no glass.
+function cutGlass(c2: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }, W: number, H: number) {
+  const pad = Math.round(Math.min(r.w, r.h) * 0.12);
+  const x0 = Math.max(0, Math.floor(r.x - pad));
+  const y0 = Math.max(0, Math.floor(r.y - pad));
+  const x1 = Math.min(W, Math.ceil(r.x + r.w + pad));
+  const y1 = Math.min(H, Math.ceil(r.y + r.h + pad));
+  const w = x1 - x0;
+  const h = y1 - y0;
+  if (w < 4 || h < 4) return null;
+  let data: ImageData;
+  try {
+    data = c2.getImageData(x0, y0, w, h);
+  } catch {
+    return null;
+  }
+  const p = data.data;
+  // The glass from the middle outwards, stopping at the bright border. Glass often
+  // gets lighter towards its edges, so try a generous limit first and a stricter
+  // one if that leaks out of the frame.
+  const seen = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+  const start = Math.floor(h / 2) * w + Math.floor(w / 2);
+  let found = false;
+  for (const limit of [215, 185, 150, 125]) {
+    const glass = (i: number) => p[i * 4 + 3] > 150 && Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) < limit;
+    seen.fill(0);
+    head = 0;
+    tail = 0;
+    if (!glass(start)) continue;
+    queue[tail++] = start;
+    seen[start] = 1;
+    let leak = false;
+    while (head < tail) {
+      const i = queue[head++];
+      const x = i % w;
+      const y = (i - x) / w;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) leak = true;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j >= 0 && j < w * h && !seen[j] && glass(j)) {
+          seen[j] = 1;
+          queue[tail++] = j;
+        }
+      }
+    }
+    if (!leak && tail >= r.w * r.h * 0.4) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) return null;
+  let bx0 = w, by0 = h, bx1 = 0, by1 = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (!seen[i]) continue;
+    const x = i % w;
+    const y = (i - x) / w;
+    if (x < bx0) bx0 = x;
+    if (x > bx1) bx1 = x;
+    if (y < by0) by0 = y;
+    if (y > by1) by1 = y;
+  }
+  // Shine streaks on the glass are lighter than the glass: anything the outside
+  // can't reach without crossing the glass is inside the frame too.
+  const outside = new Uint8Array(w * h);
+  head = 0;
+  tail = 0;
+  for (let x = 0; x < w; x++)
+    for (const y of [0, h - 1]) {
+      const i = y * w + x;
+      if (!seen[i] && !outside[i]) {
+        outside[i] = 1;
+        queue[tail++] = i;
+      }
+    }
+  for (let y = 0; y < h; y++)
+    for (const x of [0, w - 1]) {
+      const i = y * w + x;
+      if (!seen[i] && !outside[i]) {
+        outside[i] = 1;
+        queue[tail++] = i;
+      }
+    }
+  while (head < tail) {
+    const i = queue[head++];
+    const x = i % w;
+    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+      if (j >= 0 && j < w * h && !seen[j] && !outside[j]) {
+        outside[j] = 1;
+        queue[tail++] = j;
+      }
+    }
+  }
+  // Glass, or a bright bit inside it that is not part of the frame's own border.
+  const bright = (i: number) => Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) > 200;
+  for (let i = 0; i < w * h; i++) {
+    if (seen[i] || (!outside[i] && !bright(i))) {
+      seen[i] = 1;
+      p[i * 4 + 3] = 0;
+    }
+  }
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (!seen[i] && (seen[i - 1] || seen[i + 1] || seen[i - w] || seen[i + w]) && Math.max(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]) < 160) p[i * 4 + 3] = 0;
+    }
+  c2.putImageData(data, x0, y0);
+  return { x: x0 + bx0 - 1, y: y0 + by0 - 1, w: bx1 - bx0 + 3, h: by1 - by0 + 3 };
+}
+
+function drawCardSlot(
+  ctx: Ctx,
+  font: string,
+  card: TemplateParts["cards"][number] | undefined,
+  r: { x: number; y: number; w: number; h: number },
+  showName: boolean,
+  radius?: number
+) {
   if (!card) return;
-  const rad = Math.max(4, r.w * 0.05);
+  const rad = radius ?? Math.max(4, r.w * 0.05);
   ctx.save();
-  roundRect(ctx, r.x, r.y, r.w, r.h, rad);
-  ctx.clip();
+  if (rad > 0) {
+    roundRect(ctx, r.x, r.y, r.w, r.h, rad);
+    ctx.clip();
+  }
   if (card.img) drawCover(ctx, card.img, r.x, r.y, r.w, r.h);
   else {
     ctx.fillStyle = "#1b1030";
@@ -285,12 +407,44 @@ function drawCardSlot(ctx: Ctx, font: string, card: TemplateParts["cards"][numbe
 }
 
 // Accessories in one row (or two when they don't fit), centred in the slot.
-function drawIconsSlot(ctx: Ctx, font: string, list: TemplateParts["decorations"], r: { x: number; y: number; w: number; h: number }) {
+// The template's own border colour around a slot: the average of the bright,
+// colourful pixels just outside it (red on a red design, gold on a gold one).
+function accentNear(c2: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }, W: number, H: number) {
+  const pad = Math.max(6, r.h * 0.4);
+  const x0 = Math.max(0, Math.floor(r.x - pad));
+  const y0 = Math.max(0, Math.floor(r.y - pad));
+  const w = Math.min(W, Math.ceil(r.x + r.w + pad)) - x0;
+  const h = Math.min(H, Math.ceil(r.y + r.h + pad)) - y0;
+  if (w < 2 || h < 2) return null;
+  let p: Uint8ClampedArray;
+  try {
+    p = c2.getImageData(x0, y0, w, h).data;
+  } catch {
+    return null;
+  }
+  let R = 0, G = 0, B = 0, n = 0;
+  for (let i = 0; i < p.length; i += 4) {
+    const mx = Math.max(p[i], p[i + 1], p[i + 2]);
+    const mn = Math.min(p[i], p[i + 1], p[i + 2]);
+    if (p[i + 3] > 200 && mx > 150 && mx - mn > 70) {
+      R += p[i];
+      G += p[i + 1];
+      B += p[i + 2];
+      n++;
+    }
+  }
+  if (n < 20) return null;
+  return `rgb(${Math.round(R / n)},${Math.round(G / n)},${Math.round(B / n)})`;
+}
+
+function drawIconsSlot(ctx: Ctx, font: string, list: TemplateParts["decorations"], r: { x: number; y: number; w: number; h: number }, accent = GOLD.light) {
   if (!list.length) return;
   const ordered = [...list.filter((e) => e.d.kind !== "KILL"), ...list.filter((e) => e.d.kind === "KILL")];
   // Icons may stand a little taller than a thin strip, so they stay readable.
-  const tall = r.h * 1.3;
-  const gap = r.h * 0.12;
+  // Icons fill the strip but stay inside its border.
+  // Tiles a bit taller than a thin strip (as on sale banners), centred on it.
+  const tall = r.h * (r.h < 70 ? 1.45 : 0.9);
+  const gap = r.h * 0.22;
   const layout = (rows: number) => {
     const h = (tall - (rows - 1) * gap) / rows;
     const per = Math.ceil(ordered.length / rows);
@@ -312,7 +466,27 @@ function drawIconsSlot(ctx: Ctx, font: string, list: TemplateParts["decorations"
     // (centred on the strip, so taller icons stick out evenly above and below)
     items.forEach(({ d, img }, i) => {
       const w = widths[i];
-      ctx.drawImage(img, x, y, w, use.h);
+      if (d.kind !== "KILL") {
+        // Each item and button in its own small framed tile, in the template's colour.
+        const t = Math.max(1.5, use.h * 0.06);
+        ctx.save();
+        roundRect(ctx, x - t, y - t, w + t * 2, use.h + t * 2, use.h * 0.18);
+        const g = ctx.createLinearGradient(0, y, 0, y + use.h);
+        g.addColorStop(0, "rgba(40,36,52,0.95)");
+        g.addColorStop(1, "rgba(8,8,14,0.95)");
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = t;
+        ctx.strokeStyle = accent;
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = use.h * 0.25;
+        ctx.stroke();
+        ctx.restore();
+        const inset = use.h * 0.08;
+        ctx.drawImage(img, x + inset, y + inset, w - inset * 2, use.h - inset * 2);
+      } else {
+        ctx.drawImage(img, x, y, w, use.h);
+      }
       if (d.kind === "ITEM") {
         const label = `×${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
         ctx.save();
@@ -325,7 +499,7 @@ function drawIconsSlot(ctx: Ctx, font: string, list: TemplateParts["decorations"
         ctx.fillStyle = "rgba(8,6,18,0.92)";
         ctx.fill();
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = GOLD.light;
+        ctx.strokeStyle = accent;
         ctx.stroke();
         ctx.fillStyle = "#fff";
         ctx.textAlign = "center";
@@ -380,34 +554,52 @@ export function drawTemplateHeader(ctx: Ctx, t: ReadyTemplate, parts: TemplatePa
   const charSlots = t.slots.filter((s) => s.kind === "character");
   if (charSlots.length) for (const s of charSlots) drawCharacterSlot(ctx, parts.characters, px(s));
   else if (t.overlay) drawCharacterSlot(ctx, parts.characters, { x: W * 0.42, y: 0, w: W * 0.58, h: H });
+  const cardSlots = t.slots.filter((s) => s.kind === "card");
+  const accents = new Map<string, string>();
   if (parts.art) {
-    // Overlay templates: plates with nothing to show are left out (cut from the picture
-    // with a margin for their border), so only the frame and the used plates appear.
-    const unused = t.overlay ? t.slots.filter((s) => isEmptySlot(s, parts)) : [];
-    if (unused.length) {
-      // Erase them from a copy of the picture (overlapping margins stay erased).
-      const copy = document.createElement("canvas");
-      copy.width = W;
-      copy.height = H;
-      const c2 = copy.getContext("2d");
-      if (c2) {
-        c2.drawImage(parts.art, 0, 0, W, H);
-        for (const s of unused) {
+    const copy = document.createElement("canvas");
+    copy.width = W;
+    copy.height = H;
+    const c2 = copy.getContext("2d", { willReadFrequently: true });
+    if (c2) {
+      c2.drawImage(parts.art, 0, 0, W, H);
+      // Overlay templates: plates with nothing to show are left out (erased with a
+      // margin for their border; overlapping margins stay erased).
+      if (t.overlay) {
+        for (const s of t.slots.filter((x) => isEmptySlot(x, parts))) {
           const r = px(s);
           const pad = Math.max(16, Math.min(r.w, r.h) * 0.32);
           c2.clearRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
         }
-        ctx.drawImage(copy, 0, 0);
       }
+      // Skin cards go UNDER the template: the dark glass inside each card frame is
+      // cut out, so the frame's own border (and its corners) overlap the picture.
+      cardSlots.forEach((s, i) => {
+        const card = parts.cards[i];
+        if (!card) return;
+        const r = px(s);
+        const hole = cutGlass(c2, r, W, H);
+        ctx.save();
+        if (hole) {
+          ctx.beginPath();
+          ctx.rect(hole.x, hole.y, hole.w, hole.h);
+          ctx.clip();
+          drawCardSlot(ctx, parts.font, card, hole, parts.design.showNames, 0);
+        } else {
+          drawCardSlot(ctx, parts.font, card, r, parts.design.showNames);
+        }
+        ctx.restore();
+      });
+      ctx.drawImage(copy, 0, 0);
+      for (const s of t.slots) if (s.kind === "icons") accents.set(s.id, accentNear(c2, px(s), W, H) ?? GOLD.light);
     } else {
       ctx.drawImage(parts.art, 0, 0, W, H);
     }
+  } else {
+    cardSlots.forEach((s, i) => drawCardSlot(ctx, parts.font, parts.cards[i], px(s), parts.design.showNames));
   }
-  // Then the cards, the accessories and the text on the plates.
-  let card = 0;
-  // Skin pictures usually carry their name already: write it only when the customer asks (like the grid).
-  for (const s of t.slots) if (s.kind === "card") drawCardSlot(ctx, parts.font, parts.cards[card++], px(s), parts.design.showNames);
-  for (const s of t.slots) if (s.kind === "icons") drawIconsSlot(ctx, parts.font, parts.decorations, px(s));
+  // Then the accessories and the text on the plates.
+  for (const s of t.slots) if (s.kind === "icons") drawIconsSlot(ctx, parts.font, parts.decorations, px(s), accents.get(s.id));
   for (const s of t.slots) {
     if (s.kind !== "text") continue;
     const pieces = piecesFor(s, parts.design.info, parts.skins.length);

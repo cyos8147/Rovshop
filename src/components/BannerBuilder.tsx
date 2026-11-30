@@ -65,7 +65,7 @@ type SetDesign = (update: (design: BannerDesign) => BannerDesign) => void;
 
 // --- Preview --------------------------------------------------------------------
 
-type Snapshot = { layout: NonNullable<BannerDesign["layout"]>; headerExtra: number; bgDim?: number };
+type Snapshot = { layout: NonNullable<BannerDesign["layout"]>; headerExtra: number | undefined; bgDim?: number };
 const TOOLS_KEY = "oscar-tools-open";
 const AI_TIP_KEY = "oscar-ai-tip-seen";
 
@@ -219,7 +219,7 @@ export function BannerPreview({
       return { ...d, layout };
     });
   // Keep the layout as it is now so the next change can be undone.
-  const snapshot = (): Snapshot => ({ layout: { ...(design.layout ?? {}) }, headerExtra: design.headerExtra ?? 0, bgDim: design.bgDim });
+  const snapshot = (): Snapshot => ({ layout: { ...(design.layout ?? {}) }, headerExtra: design.headerExtra, bgDim: design.bgDim });
   const remember = (snap: Snapshot = snapshot()) => {
     history.current = [...history.current.slice(-49), snap];
     setUndoCount(history.current.length);
@@ -432,7 +432,7 @@ export function BannerPreview({
               disabled={!moved}
               onClick={() => {
                 remember();
-                setDesign?.((d) => ({ ...d, layout: {}, headerExtra: 0 }));
+                setDesign?.((d) => ({ ...d, layout: {}, headerExtra: undefined }));
                 setSelected(null);
                 plan.current = null;
                 setVariant(null);

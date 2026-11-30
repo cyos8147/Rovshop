@@ -1002,7 +1002,7 @@ export function BackgroundStep({
 }) {
   const ready = Boolean(design.template);
   // A ready-made banner with a window for the hero picture still takes a background and characters.
-  const needsArt = Boolean(design.template?.slots.some((s) => s.kind === "character"));
+  const needsArt = Boolean(design.template?.code || design.template?.overlay || design.template?.slots.some((s) => s.kind === "character"));
   const chooserRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

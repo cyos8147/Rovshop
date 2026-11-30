@@ -4,6 +4,18 @@
 // footer and watermark below are drawn by renderBanner as usual.
 import { drawCover, fmtNum, roundRect, type BannerDesign, type BannerSkin } from "@/lib/banner";
 import type { DecorationPick } from "@/lib/decorations";
+import { CODE_TEMPLATES, CODE_TEMPLATE_SIZE, drawCodeTemplate, type CodeTemplateKey } from "@/lib/banner-code-templates";
+
+// The built-in, code-drawn ready-made banners (offered before the uploaded ones).
+export const BUILT_IN_TEMPLATES: ReadyTemplate[] = (Object.keys(CODE_TEMPLATES) as CodeTemplateKey[]).map((key) => ({
+  id: `code-${key}`,
+  name: CODE_TEMPLATES[key].name,
+  imageUrl: "",
+  ...CODE_TEMPLATE_SIZE,
+  slots: [],
+  priceCents: 0,
+  code: key,
+}));
 
 // What a slot shows.
 export const SLOT_KINDS = { text: "ข้อความ", card: "การ์ดสกิน", icons: "ไอเทม/อุปกรณ์เสริม", character: "ตัวละคร" } as const;
@@ -52,7 +64,18 @@ export type TemplateSlot = {
 // overlay: the picture is only the frame and the plates on a see-through background
 // (made from a green-screen picture): the customer's hero picture shows behind it,
 // and a plate is shown only when the customer has something to put on it.
-export type ReadyTemplate = { id: string; name: string; imageUrl: string; width: number; height: number; slots: TemplateSlot[]; priceCents: number; overlay?: boolean };
+export type ReadyTemplate = {
+  id: string;
+  name: string;
+  imageUrl: string;
+  width: number;
+  height: number;
+  slots: TemplateSlot[];
+  priceCents: number;
+  overlay?: boolean;
+  // A layout drawn in code (no picture): see src/lib/banner-code-templates.ts.
+  code?: CodeTemplateKey;
+};
 
 const clamp01 = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
 
@@ -540,6 +563,10 @@ function isEmptySlot(s: TemplateSlot, parts: TemplateParts) {
 
 export function drawTemplateHeader(ctx: Ctx, t: ReadyTemplate, parts: TemplateParts, W: number) {
   const H = templateHeaderHeight(t, W);
+  if (t.code) {
+    drawCodeTemplate(ctx, t.code, parts, W, H);
+    return;
+  }
   const px = (s: TemplateSlot) => ({ x: s.x * W, y: s.y * H, w: s.w * W, h: s.h * H });
   // Under the template: the hero background (or a dark glow), then the characters,
   // so they show through the template's see-through window; the frame and plates go on top.

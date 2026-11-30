@@ -1481,7 +1481,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const decorationImages = Promise.all(decorations.map((d) => loadImage(d.imageUrl)));
   const shopHeroes = design.items?.heroes ?? [];
   const heroImages = Promise.all(shopHeroes.map((h) => loadImage(h.imageUrl)));
-  const templateArt = design.template ? loadImage(design.template.imageUrl) : Promise.resolve(null);
+  const templateArt = design.template?.imageUrl ? loadImage(design.template.imageUrl) : Promise.resolve(null);
   const [bgImage, frameImage, ...images] = await Promise.all([
     shopBg ? loadImage(shopBg) : design.background ? loadImage(design.background) : null,
     design.items?.frame ? loadImage(design.items.frame.imageUrl) : null,

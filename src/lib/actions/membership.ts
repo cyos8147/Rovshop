@@ -141,7 +141,8 @@ export async function chargeDownloadAction(
     return { ok: false, reason: "invalid", message: "มีรูปจากร้านที่ถูกเอาออกแล้ว กรุณาเลือกใหม่" };
   }
   let itemsCost = items.reduce((sum, item) => sum + item.priceCents, 0);
-  if (templateId !== null) {
+  // Built-in ("code-...") templates are free.
+  if (templateId !== null && !(typeof templateId === "string" && templateId.startsWith("code-"))) {
     if (typeof templateId !== "string") return { ok: false, reason: "invalid", message: "ข้อมูลไม่ถูกต้อง" };
     const template = await prisma.bannerTemplate.findFirst({ where: { id: templateId, active: true }, select: { priceCents: true } });
     if (!template) return { ok: false, reason: "invalid", message: "แบบป้ายนี้ถูกปิดไปแล้ว กรุณาเลือกแบบใหม่" };

@@ -1701,6 +1701,7 @@ export type ArrangeResult = {
   f: number; // text scale (1 = natural size)
   killMinW: number; // narrowest kill banner, px
   cardScale: number; // highlight cards' scale (1 = natural)
+  cardH: number; // height of one highlight card as placed, px (999 = none)
   invalid?: boolean; // this arrangement cannot work for this content (skip it)
 };
 
@@ -1783,7 +1784,7 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign, opts: Arra
   let invalid = false;
   if (cardsLeft && featuredBox) {
     const bh = bandBottom - bandTop;
-    const s = Math.min(1, maxW / featuredBox.w, bh / featuredBox.h);
+    const s = Math.min(1.8, maxW / featuredBox.w, bh / featuredBox.h);
     if (s < 0.5) invalid = true; // too little room under the text for cards worth showing
     put(featuredBox, L, bandTop + (bh - featuredBox.h * s) / 2, Math.max(0.2, s));
     leftGapUsed = true;
@@ -1827,8 +1828,10 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign, opts: Arra
   const sideStuff = (smalls.length && !buttonsLeft ? 1 : 0) + (killsR.length ? 1 : 0);
   if (featuredBox && !cardsLeft) {
     const room = B - T;
-    const maxFH = sideStuff ? room * 0.5 : room;
-    const s = Math.min(1, colW / featuredBox.w, maxFH / featuredBox.h);
+    // The cards come first: other things on this side get what is left.
+    const maxFH = sideStuff ? room * 0.66 : room;
+    // Cards may grow past their drawn size to fill the room (the pictures are large).
+    const s = Math.min(1.8, colW / featuredBox.w, maxFH / featuredBox.h);
     if (opts.cardsTop) {
       put(featuredBox, R - featuredBox.w * s, T, s);
       rTop = T + featuredBox.h * s + GAP;
@@ -1877,9 +1880,28 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign, opts: Arra
     f,
     killMinW: killScales.length ? Math.min(...killScales) : 999,
     cardScale: featuredBox ? (layout.featured?.scale ?? 1) : 1,
+    cardH: featuredBox ? cardHeight(featuredBox, (design.featured ?? []).length) * (layout.featured?.scale ?? 1) : 999,
     invalid,
   };
 }
+
+// Height of one card in the highlight grid drawn as box b (n cards, 0.7 wide
+// per 1 tall, 14px apart): the row count that matches the box's shape.
+function cardHeight(b: BannerBox, n: number) {
+  const count = Math.max(1, Math.min(MAX_FEATURED, n));
+  let best = { err: Infinity, h: b.h };
+  for (let r = 1; r <= Math.min(3, count); r++) {
+    const c = Math.ceil(count / r);
+    const cw = (b.w - (c - 1) * 14) / c;
+    const ch = cw / 0.7;
+    const err = Math.abs(r * ch + (r - 1) * 14 - b.h);
+    if (err < best.err) best = { err, h: ch };
+  }
+  return best.h;
+}
+
+// Smallest a highlight card should end up at each card size before the header grows.
+const MIN_CARD_H: Record<number, number> = { 1: 130, 2: 175, 3: 230 };
 
 // --- Looking at the picture ------------------------------------------------------------
 
@@ -1990,6 +2012,7 @@ function scoreLayout(res: ArrangeResult, boxes: BannerBox[], scene: SceneMap | n
   cost += (1 - res.f) * 6;
   cost += Math.max(0, (220 - res.killMinW) / 220) * 8;
   cost += Math.max(0, 0.9 - res.cardScale) * 20;
+  cost += Math.max(0, 175 - res.cardH) / 10;
   return cost;
 }
 
@@ -1997,7 +2020,7 @@ export type ArrangeOption = { layout: Layout; headerExtra: number; bgDim?: numbe
 export type ArrangePlan = { options: ArrangeOption[]; notes: string[] };
 
 const VARIANTS: ArrangeVariant[] = [{}, { cardsTop: true }, { cardsLeft: true }, { mirror: true }, { mirror: true, cardsTop: true }];
-const EXTRA_STEPS = [0, 90, 180];
+const EXTRA_STEPS = [0, 90, 180, 240];
 
 // "AI จัดเรียง": looks at the picture, tries the header at a few heights and in a
 // few arrangements, and returns them best first (the first is the one to use).
@@ -2055,10 +2078,11 @@ export async function planArrangement(opts: { design: BannerDesign; skins: Banne
     const best = options[0].res;
     pick = { extra, options, best };
     if (typeof window !== "undefined" && (window as unknown as { __oscarDebug?: boolean }).__oscarDebug) {
-      console.log("[arrange]", JSON.stringify({ extra, f: +best.f.toFixed(2), killMinW: Math.round(best.killMinW), cardScale: +best.cardScale.toFixed(2), scores: options.map((o) => +o.score.toFixed(2)) }));
+      console.log("[arrange]", JSON.stringify({ extra, f: +best.f.toFixed(2), killMinW: Math.round(best.killMinW), cardScale: +best.cardScale.toFixed(2), cardH: Math.round(best.cardH), scores: options.map((o) => +o.score.toFixed(2)) }));
     }
     // Enough room at this height? Otherwise try a taller header.
-    if (best.f >= 0.9 && best.killMinW >= 150 && best.cardScale >= 0.55) break;
+    const minCard = MIN_CARD_H[design.featuredSize ?? 2] ?? 175;
+    if (best.f >= 0.9 && best.killMinW >= 150 && best.cardScale >= 0.55 && best.cardH >= minCard) break;
   }
   const chosen = pick!;
   const notes: string[] = [];

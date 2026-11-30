@@ -14,25 +14,40 @@ generator client {
 // allowed value unions (Role, AccountStatus, LoginType).
 
 model User {
-  id           String     @id @default(cuid())
+  id           String          @id @default(cuid())
   name         String
-  email        String     @unique
+  email        String          @unique
   phone        String?
   passwordHash String
-  role         String     @default("ADMIN")
+  role         String          @default("ADMIN")
   // Banner-tool wallet (role MEMBER), in hundredths of a coin so prices
   // like 0.3 coin/skin stay exact integers. 1 coin = 1 THB.
-  coinCents    Int        @default(0)
+  coinCents    Int             @default(0)
   // Monthly plan (bought with coins): downloads are free while in the future.
   paidUntil    DateTime?
   // Suspended by an admin: cannot sign in, pay or download.
-  suspended    Boolean    @default(false)
+  suspended    Boolean         @default(false)
   // Private note an admin keeps about this customer.
   adminNote    String?
   payments     Payment[]
   downloads    Download[]
   coinLogs     CoinLog[]
-  createdAt    DateTime   @default(now())
+  resets       PasswordReset[]
+  createdAt    DateTime        @default(now())
+}
+
+// A "ลืมรหัสผ่าน" link sent by email: valid for 30 minutes, once. Only the
+// SHA-256 of the token is kept, so a database leak doesn't expose live links.
+model PasswordReset {
+  id        String    @id @default(cuid())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 // A coin top-up: the slip a member uploaded. Auto-approved when SlipOK

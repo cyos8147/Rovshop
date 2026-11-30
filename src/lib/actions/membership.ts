@@ -16,6 +16,7 @@ import { after } from "next/server";
 import { purgeExpiredBannersQuietly } from "@/lib/banner-cleanup";
 import { downloadCostCents, formatCoins } from "@/lib/coins";
 import { maskEmail, notifyAdmins } from "@/lib/notify";
+import { BONUS_COOKIE, BONUS_COOKIE_OPTIONS } from "@/lib/bonus";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -25,9 +26,6 @@ function notifyLater(lines: string[], linkPath?: string) {
   after(() => notifyAdmins(lines, linkPath));
 }
 
-// Marks a browser that already received the sign-up bonus, so creating a
-// second account from the same device doesn't hand out more free coins.
-const BONUS_COOKIE = "oscar_bonus_used";
 
 async function clientIp() {
   const h = await headers();
@@ -81,13 +79,7 @@ export async function registerAction(_prev: RegisterState, formData: FormData): 
   }
 
   if (bonus > 0) {
-    cookieStore.set(BONUS_COOKIE, "1", {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 365 * 24 * 60 * 60,
-      path: "/",
-    });
+    cookieStore.set(BONUS_COOKIE, "1", BONUS_COOKIE_OPTIONS);
   }
   return { ok: true };
 }

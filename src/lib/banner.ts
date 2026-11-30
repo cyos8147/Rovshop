@@ -1413,7 +1413,7 @@ function drawHeader(
 
   // Product code
   if (info.code.trim()) {
-    place("code", PAD, 34, () => runsBox([{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, 800, 0.6));
+    place("code", PAD, 34, () => runsBox([{ text: info.code.trim(), color: theme.accent }], PAD, 70, 36, 700, 0.6));
   }
 
   // Big line: heroes & skins
@@ -1423,7 +1423,7 @@ function drawHeader(
     bigRuns.push({ text: "ฮีโร่ ", color: theme.text }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
   }
   bigRuns.push({ text: "สกิน ", color: theme.text }, { text: skinTotal, color: theme.accent });
-  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 900, 1));
+  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1));
 
   // Win rate & matches
   const statRuns: Run[] = [];
@@ -1437,7 +1437,7 @@ function drawHeader(
   if (info.matches.trim()) {
     statRuns.push({ text: "จำนวนเล่น ", color: theme.text }, { text: fmtNum(info.matches), color: theme.accent });
   }
-  if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 800, 0.45));
+  if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600, 0.45));
 
   // Rank / VIP / items as chips: no longer asked for in the details form (items are
   // picked as accessories), so details saved by older versions are not drawn.
@@ -1487,10 +1487,10 @@ function drawHeader(
         ];
     // Big price text on its own: no plate or dark outline behind it (the soft
     // shadow every text gets keeps it readable; glow comes from the aura level).
-    place("price", PAD, H - lift - 196, () => runsBox(runs, PAD, H - lift - 58, 118, 900, 1));
+    place("price", PAD, H - lift - 196, () => runsBox(runs, PAD, H - lift - 58, 118, 800, 1));
   }
   if (info.detail.trim()) {
-    place("detail", PAD, H - lift - 48, () => runsBox([{ text: info.detail.trim(), color: theme.text }], PAD, H - lift - 18, 28, 700));
+    place("detail", PAD, H - lift - 48, () => runsBox([{ text: info.detail.trim(), color: theme.text }], PAD, H - lift - 18, 28, 500));
   }
   return boxes;
 }

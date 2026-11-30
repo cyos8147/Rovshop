@@ -1,0 +1,752 @@
+// Ready-made banners drawn in code: clean, type-led layouts (the look of the
+// best sale banners): no boxes around the details, huge numbers in one accent
+// colour, the hero picture large on the right, accessories floating on the dark
+// side. Everything comes from what the customer picked and typed.
+import { drawCover, fmtNum, roundRect, type BannerDesign } from "@/lib/banner";
+import type { TemplateParts } from "@/lib/banner-template";
+
+// light: a picture of light lines (black background) laid over the hero picture with "screen".
+export const CODE_TEMPLATES = {
+  showcase: { name: "โชว์สกิน", desc: "ภาพฮีโร่เต็มป้าย ตัวหนังสือขาวขอบดำตัวเลขเหลือง การ์ดสกินเด่นเรียงเต็มแถว", width: 1080, height: 900, light: "" },
+  lumen: { name: "แสงทอง", desc: "เส้นแสงทองเรืองบนภาพฮีโร่ การ์ดสกินห้อยใต้จุดแสง", width: 1080, height: 720, light: "/templates/gold-light.webp" },
+} as const;
+export type CodeTemplateKey = keyof typeof CODE_TEMPLATES;
+
+type Ctx = CanvasRenderingContext2D;
+type Info = BannerDesign["info"];
+type Fill = string | ((ctx: Ctx, top: number, bottom: number) => CanvasGradient);
+type T = { size: number; weight?: number; fill?: Fill; italic?: boolean; spacing?: number; glow?: string; stroke?: string };
+
+const gold: Fill = (ctx, top, bottom) => {
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  g.addColorStop(0, "#fff3c0");
+  g.addColorStop(0.35, "#ffd45a");
+  g.addColorStop(0.7, "#e7a21c");
+  g.addColorStop(1, "#b8740c");
+  return g;
+};
+
+function font(ctx: Ctx, face: string, t: T) {
+  ctx.font = `${t.weight ?? 700} ${t.size}px ${face}`;
+}
+function width(ctx: Ctx, face: string, text: string, t: T) {
+  font(ctx, face, t);
+  return ctx.measureText(text).width + (t.spacing ?? 0) * Math.max(0, [...text].length - 1);
+}
+// One run of text at (x, baseline y); returns its width.
+function text(ctx: Ctx, face: string, s: string, x: number, y: number, t: T) {
+  const w = width(ctx, face, s, t);
+  ctx.save();
+  font(ctx, face, t);
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  if (t.italic) {
+    ctx.translate(x, y);
+    ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.translate(-x, -y);
+  }
+  const fill = typeof t.fill === "function" ? t.fill(ctx, y - t.size * 0.8, y + t.size * 0.05) : (t.fill ?? "#ffffff");
+  const paint = (dx: number) => {
+    if (t.spacing) {
+      let cx = x + dx;
+      for (const ch of [...s]) {
+        if (t.stroke) ctx.strokeText(ch, cx, y);
+        ctx.fillText(ch, cx, y);
+        cx += ctx.measureText(ch).width + t.spacing;
+      }
+    } else {
+      if (t.stroke) ctx.strokeText(s, x + dx, y);
+      ctx.fillText(s, x + dx, y);
+    }
+  };
+  ctx.shadowColor = t.glow ?? "rgba(0,0,0,0.75)";
+  ctx.shadowBlur = t.glow ? t.size * 0.18 : t.size * 0.18;
+  ctx.shadowOffsetY = t.glow ? 0 : t.size * 0.04;
+  if (t.stroke) {
+    ctx.lineWidth = Math.max(2, t.size * 0.08);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = t.stroke;
+  }
+  ctx.fillStyle = fill;
+  paint(0);
+  ctx.restore();
+  return w;
+}
+// Pieces on one line, shrunk together to fit maxW; returns the width used.
+function line(ctx: Ctx, face: string, parts: [string, T][], x: number, y: number, maxW: number, align: "left" | "right" = "left") {
+  let k = 1;
+  const total = (f: number) => parts.reduce((a, [s, t]) => a + width(ctx, face, s, { ...t, size: t.size * f }), 0);
+  while (k > 0.35 && total(k) > maxW) k -= 0.02;
+  let cx = align === "left" ? x : x - total(k);
+  for (const [s, t] of parts) cx += text(ctx, face, s, cx, y, { ...t, size: t.size * k });
+  return total(k);
+}
+
+function grayscale(img: HTMLImageElement, w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  drawCover(g, img, 0, 0, w, h);
+  try {
+    const d = g.getImageData(0, 0, w, h);
+    const p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const v = 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2];
+      p[i] = p[i + 1] = p[i + 2] = Math.min(255, v * 0.85);
+    }
+    g.putImageData(d, 0, 0);
+  } catch {
+    // a picture from another site without CORS: keep the colours
+  }
+  return c;
+}
+
+// The hero picture: the background picked (or a skin picture), then the characters standing on the right.
+function heroArt(ctx: Ctx, p: TemplateParts, r: { x: number; y: number; w: number; h: number }, mono: boolean) {
+  const bg = p.background ?? p.cards.find((c) => c.img)?.img ?? null;
+  if (bg) {
+    if (mono) {
+      const g = grayscale(bg, Math.round(r.w), Math.round(r.h));
+      if (g) ctx.drawImage(g, r.x, r.y);
+      else drawCover(ctx, bg, r.x, r.y, r.w, r.h);
+    } else drawCover(ctx, bg, r.x, r.y, r.w, r.h);
+  }
+  const chars = p.characters.slice(0, 3);
+  chars.forEach((img, i) => {
+    const n = chars.length;
+    const h = r.h * (n === 1 ? 1.05 : 0.95);
+    const w = Math.min(r.w * (n === 1 ? 0.95 : 0.6), (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = r.x + r.w * (n === 1 ? 0.55 : 0.3 + (0.6 * i) / Math.max(1, n - 1));
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = 30;
+    ctx.drawImage(img, cx - w / 2, r.y + r.h - hh, w, hh);
+    ctx.restore();
+  });
+}
+
+const t0 = (s: string) => s.trim();
+const skinTotal = (info: Info, n: number) => (t0(info.skinCount) ? fmtNum(info.skinCount) : String(n));
+
+// Accessories on the dark side: kill banners in two columns, buttons and frames
+// beside them; items (with counts) are drawn separately.
+function decoBlock(ctx: Ctx, p: TemplateParts, x: number, y: number, w: number, h: number) {
+  const kills = p.decorations.filter((e) => e.d.kind === "KILL");
+  const small = p.decorations.filter((e) => e.d.kind !== "KILL" && e.d.kind !== "ITEM");
+  if (!kills.length && !small.length) return;
+  const gap = 10;
+  let killW = 0;
+  if (kills.length) {
+    const cols = kills.length > 1 ? 2 : 1;
+    const rows = Math.ceil(kills.length / cols);
+    const area = small.length ? w * 0.68 : w;
+    const cw = Math.min(210, (area - gap * (cols - 1)) / cols);
+    const ch = Math.min((h - gap * (rows - 1)) / rows, cw * 0.32);
+    kills.forEach(({ img }, i) => {
+      const iw = Math.min(cw, (img.naturalWidth / img.naturalHeight) * ch);
+      const ih = (iw / img.naturalWidth) * img.naturalHeight;
+      ctx.drawImage(img, x + (i % cols) * (cw + gap), y + Math.floor(i / cols) * (ch + gap) + (ch - ih) / 2, iw, ih);
+    });
+    killW = cols * cw + (cols - 1) * gap + 14;
+  }
+  if (small.length) {
+    const sx = x + killW;
+    const sw = w - killW;
+    const per = Math.max(1, Math.min(small.length, Math.floor((sw + gap) / (60 + gap))));
+    const rows = Math.ceil(small.length / per);
+    const size = Math.min(84, (sw - gap * (per - 1)) / per, (h - gap * (rows - 1)) / rows);
+    small.forEach(({ img }, i) => {
+      const k = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+      ctx.drawImage(img, sx + (i % per) * (size + gap) + (size - img.naturalWidth * k) / 2, y + Math.floor(i / per) * (size + gap), img.naturalWidth * k, img.naturalHeight * k);
+    });
+  }
+}
+
+// Items with "x999" beside each, in a row ending at x (right-aligned).
+function itemRow(ctx: Ctx, face: string, p: TemplateParts, right: number, y: number, size: number, italic: boolean) {
+  const items = p.decorations.filter((e) => e.d.kind === "ITEM").slice(0, 4);
+  let x = right;
+  for (const { d, img } of [...items].reverse()) {
+    const label = `x${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
+    const lt: T = { size: size * 0.42, weight: 800, italic };
+    const lw = width(ctx, face, label, lt);
+    x -= lw;
+    text(ctx, face, label, x, y + size * 0.66, lt);
+    x -= size + 6;
+    const k = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+    ctx.drawImage(img, x + (size - img.naturalWidth * k) / 2, y + (size - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+    x -= 22;
+  }
+}
+
+// Highlighted skins as small framed cards in a row ending at `right`.
+function featuredRow(ctx: Ctx, p: TemplateParts, right: number, bottom: number, h: number, frame: string, max = 4) {
+  const cards = p.cards.slice(0, max);
+  const w = h * 0.7;
+  cards.forEach(({ img }, i) => {
+    const x = right - (cards.length - i) * (w + 10) + 10;
+    const y = bottom - h;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.7)";
+    ctx.shadowBlur = 16;
+    roundRect(ctx, x, y, w, h, 8);
+    ctx.fillStyle = "#111";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.clip();
+    if (img) drawCover(ctx, img, x, y, w, h);
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, x, y, w, h, 8);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = frame;
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+// Rank and VIP as a caption pair: the value big, the label small under it.
+function badges(ctx: Ctx, face: string, info: Info, right: number, y: number, accent: Fill, italic: boolean) {
+  const list: [string, string][] = [];
+  if (t0(info.rank)) list.push([t0(info.rank), "แรงค์"]);
+  if (t0(info.vip)) list.push([t0(info.vip).replace(/^vip\s*/i, "VIP "), "VIP"]);
+  if (t0(info.nameCards)) list.push([fmtNum(info.nameCards), "บัตรเปลี่ยนชื่อ"]);
+  let x = right;
+  for (const [value, label] of list.reverse()) {
+    const vt: T = { size: 44, weight: 800, fill: accent, italic };
+    const lt: T = { size: 20, weight: 600, italic };
+    const vw = Math.max(width(ctx, face, value, vt), width(ctx, face, label, lt));
+    x -= vw;
+    text(ctx, face, value, x + (vw - width(ctx, face, value, vt)) / 2, y - 4, vt);
+    text(ctx, face, label, x + (vw - width(ctx, face, label, lt)) / 2, y + 24, lt);
+    x -= 36;
+  }
+}
+
+// --- NOIR -----------------------------------------------------------------------
+
+function drawNoir(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const GOLD = "#f2c14e";
+  ctx.fillStyle = "#0b0b0d";
+  ctx.fillRect(0, 0, W, H);
+  heroArt(ctx, p, { x: W * 0.36, y: 0, w: W * 0.64, h: H }, true);
+  // Dark from the left so the type reads; a little dark at the bottom.
+  const fade = ctx.createLinearGradient(W * 0.34, 0, W * 0.62, 0);
+  fade.addColorStop(0, "rgba(11,11,13,1)");
+  fade.addColorStop(1, "rgba(11,11,13,0)");
+  ctx.fillStyle = fade;
+  ctx.fillRect(W * 0.34, 0, W * 0.3, H);
+  ctx.fillStyle = "#0b0b0d";
+  ctx.fillRect(0, 0, W * 0.345, H);
+  const low = ctx.createLinearGradient(0, H * 0.6, 0, H);
+  low.addColorStop(0, "rgba(11,11,13,0)");
+  low.addColorStop(1, "rgba(11,11,13,0.85)");
+  ctx.fillStyle = low;
+  ctx.fillRect(0, H * 0.6, W, H * 0.4);
+  // Gold corner brackets.
+  ctx.fillStyle = GOLD;
+  for (const [x, y, dx] of [[22, 22, 1], [W - 22, 22, -1]] as const) {
+    ctx.fillRect(dx > 0 ? x : x - 46, y, 46, 3);
+    ctx.fillRect(dx > 0 ? x : x - 3, y, 3, 46);
+  }
+  const L = 56;
+  // Code with a rule after it.
+  if (t0(info.code)) {
+    const cw = line(ctx, f, [["◆ ", { size: 24, fill: GOLD }], [t0(info.code), { size: 32, weight: 700, fill: GOLD, spacing: 6 }]], L, 74, 420);
+    ctx.fillStyle = "rgba(242,193,78,0.7)";
+    ctx.fillRect(L + cw + 16, 63, Math.max(0, 470 - cw), 2);
+  }
+  // Heroes | skins: small labels, huge gold numbers, a thin divider.
+  const big: T = { size: 150, weight: 800, fill: gold };
+  const cols: [string, string][] = [];
+  if (t0(info.heroCount)) cols.push(["ฮีโร่", fmtNum(info.heroCount)]);
+  cols.push(["สกิน", skinTotal(info, p.skins.length)]);
+  let k = 1;
+  const need = () => cols.reduce((a, [, v]) => a + width(ctx, f, v, { ...big, size: big.size * k }), 0) + (cols.length - 1) * 70;
+  while (k > 0.45 && need() > 560) k -= 0.03;
+  let x = L;
+  cols.forEach(([label, value], i) => {
+    text(ctx, f, label, x, 132, { size: 28, weight: 500, fill: "#e8e8e8" });
+    const vw = text(ctx, f, value, x - 4, 262, { ...big, size: big.size * k });
+    x += vw + 70;
+    if (i < cols.length - 1) {
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(x - 36, 120, 2, 145);
+    }
+  });
+  // Win rate ◆ matches.
+  const stats: [string, T][] = [];
+  if (t0(info.winRate)) stats.push(["อัตราชนะ ", { size: 28, weight: 400, fill: "#d8d8d8" }], [`${info.winRate.replace(/%/g, "").trim()}%`, { size: 30, weight: 800 }]);
+  if (t0(info.matches)) {
+    if (stats.length) stats.push(["  ◆  ", { size: 20, fill: GOLD }]);
+    stats.push(["จำนวนเล่น ", { size: 28, weight: 400, fill: "#d8d8d8" }], [fmtNum(info.matches), { size: 30, weight: 800 }]);
+  }
+  if (stats.length) line(ctx, f, stats, L, 318, 560);
+  decoBlock(ctx, p, L - 4, 345, 520, 135);
+  // Down payment ◆ detail, then the price.
+  const sub: [string, T][] = [];
+  if (t0(info.installment)) sub.push([t0(info.installment), { size: 28, weight: 700, fill: GOLD }]);
+  if (t0(info.detail)) {
+    if (sub.length) sub.push(["  ◆  ", { size: 18, fill: GOLD }]);
+    sub.push([t0(info.detail), { size: 28, weight: 700, fill: GOLD }]);
+  }
+  if (sub.length) line(ctx, f, sub, L, 518, 560);
+  if (t0(info.price)) {
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: 112, weight: 800, fill: gold }]]
+      : [["ราคา ", { size: 48, weight: 700 }], [fmtNum(info.price), { size: 112, weight: 800, fill: gold }], [" บาท", { size: 48, weight: 700 }]];
+    line(ctx, f, parts, L, 622, 620);
+  }
+  // Right side, over the picture: items, highlighted skins, rank / VIP.
+  itemRow(ctx, f, p, W - 40, 410, 62, false);
+  if (p.cards.length) featuredRow(ctx, p, W - 40, H - 74, 150, GOLD);
+  badges(ctx, f, info, W - 44, H - 34, gold, false);
+}
+
+// --- ARENA ----------------------------------------------------------------------
+
+function drawArena(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const Y = "#f7c600";
+  ctx.fillStyle = "#0d0e11";
+  ctx.fillRect(0, 0, W, H);
+  // Faint diagonal lines.
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,0.035)";
+  ctx.lineWidth = 2;
+  for (let i = -H; i < W; i += 22) {
+    ctx.beginPath();
+    ctx.moveTo(i, H);
+    ctx.lineTo(i + H, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // The picture in a slanted panel on the right, a yellow edge along it.
+  const top = 640;
+  const bottom = 530;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(top, 0);
+  ctx.lineTo(W, 0);
+  ctx.lineTo(W, H);
+  ctx.lineTo(bottom, H);
+  ctx.closePath();
+  ctx.clip();
+  heroArt(ctx, p, { x: bottom, y: 0, w: W - bottom, h: H }, false);
+  ctx.restore();
+  ctx.fillStyle = Y;
+  ctx.beginPath();
+  ctx.moveTo(top - 12, 0);
+  ctx.lineTo(top, 0);
+  ctx.lineTo(bottom, H);
+  ctx.lineTo(bottom - 12, H);
+  ctx.closePath();
+  ctx.fill();
+  // Stripes top right.
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(W - 92 + i * 16, 36);
+    ctx.lineTo(W - 84 + i * 16, 36);
+    ctx.lineTo(W - 96 + i * 16, 76);
+    ctx.lineTo(W - 104 + i * 16, 76);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const L = 54;
+  // Code in a yellow slanted tag with stripes.
+  if (t0(info.code)) {
+    const tw = Math.min(360, width(ctx, f, t0(info.code), { size: 30, weight: 800 }) + 48);
+    ctx.fillStyle = Y;
+    ctx.beginPath();
+    ctx.moveTo(L + 10, 40);
+    ctx.lineTo(L + tw + 10, 40);
+    ctx.lineTo(L + tw, 92);
+    ctx.lineTo(L, 92);
+    ctx.closePath();
+    ctx.fill();
+    line(ctx, f, [[t0(info.code), { size: 30, weight: 800, fill: "#111", italic: true }]], L + 22, 77, tw - 30);
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(L + tw + 22 + i * 14, 40);
+      ctx.lineTo(L + tw + 28 + i * 14, 40);
+      ctx.lineTo(L + tw + 18 + i * 14, 92);
+      ctx.lineTo(L + tw + 12 + i * 14, 92);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  // Heroes / skins: yellow labels, huge white italic numbers, a yellow slash.
+  const big: T = { size: 150, weight: 900, italic: true };
+  const cols: [string, string][] = [];
+  if (t0(info.heroCount)) cols.push(["ฮีโร่", fmtNum(info.heroCount)]);
+  cols.push(["สกิน", skinTotal(info, p.skins.length)]);
+  let k = 1;
+  const need = () => cols.reduce((a, [, v]) => a + width(ctx, f, v, { ...big, size: big.size * k }), 0) + (cols.length - 1) * 56;
+  while (k > 0.45 && need() > 520) k -= 0.03;
+  let x = L;
+  cols.forEach(([label, value], i) => {
+    text(ctx, f, label, x + 18, 140, { size: 28, weight: 700, fill: Y, italic: true });
+    const vw = text(ctx, f, value, x, 266, { ...big, size: big.size * k });
+    x += vw + 56;
+    if (i < cols.length - 1) {
+      ctx.fillStyle = Y;
+      ctx.beginPath();
+      ctx.moveTo(x - 30, 150);
+      ctx.lineTo(x - 18, 150);
+      ctx.lineTo(x - 42, 275);
+      ctx.lineTo(x - 54, 275);
+      ctx.closePath();
+      ctx.fill();
+    }
+  });
+  // Stats in slanted outlined boxes.
+  const boxes: [string, string][] = [];
+  if (t0(info.winRate)) boxes.push(["อัตราชนะ", `${info.winRate.replace(/%/g, "").trim()}%`]);
+  if (t0(info.matches)) boxes.push(["จำนวนเล่น", fmtNum(info.matches)]);
+  let bx = L;
+  for (const [label, value] of boxes) {
+    const lw = width(ctx, f, `${label} `, { size: 24, weight: 500 }) + width(ctx, f, value, { size: 26, weight: 800 }) + 36;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(bx + 8, 290);
+    ctx.lineTo(bx + lw + 8, 290);
+    ctx.lineTo(bx + lw, 338);
+    ctx.lineTo(bx, 338);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.3)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    line(ctx, f, [[`${label} `, { size: 24, weight: 500, fill: "#cfcfcf", italic: true }], [value, { size: 26, weight: 800, italic: true }]], bx + 18, 323, lw);
+    bx += lw + 14;
+  }
+  decoBlock(ctx, p, L - 4, 356, 470, 150);
+  // Down payment / detail.
+  const sub: [string, T][] = [];
+  if (t0(info.installment)) sub.push([t0(info.installment), { size: 28, weight: 800, italic: true }]);
+  if (t0(info.detail)) {
+    if (sub.length) sub.push(["  /  ", { size: 26, weight: 800, fill: Y, italic: true }]);
+    sub.push([t0(info.detail), { size: 28, weight: 800, italic: true }]);
+  }
+  if (sub.length) line(ctx, f, sub, L, 552, 470);
+  // Price on a yellow slanted bar along the bottom.
+  if (t0(info.price)) {
+    ctx.fillStyle = Y;
+    ctx.beginPath();
+    ctx.moveTo(0, 572);
+    ctx.lineTo(560, 572);
+    ctx.lineTo(540, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: 92, weight: 900, fill: "#111", italic: true }]]
+      : [["ราคา ", { size: 40, weight: 800, fill: "#111", italic: true }], [fmtNum(info.price), { size: 92, weight: 900, fill: "#111", italic: true }], [" บาท", { size: 40, weight: 800, fill: "#111", italic: true }]];
+    ctx.save();
+    ctx.shadowColor = "transparent";
+    line(ctx, f, parts.map(([s, t]) => [s, { ...t, glow: "rgba(0,0,0,0)" }] as [string, T]), L - 10, 630, 480);
+    ctx.restore();
+  }
+  itemRow(ctx, f, p, W - 40, 400, 60, true);
+  if (p.cards.length) featuredRow(ctx, p, W - 40, H - 74, 150, Y);
+  badges(ctx, f, info, W - 44, H - 34, Y, true);
+}
+
+// --- แสงทอง (gold light lines) ------------------------------------------------------
+//
+// The light picture (1536x1024) has: a line across the top with a band under it,
+// a line of five glints, and two curved brackets at the bottom (left and right).
+// Positions below are in banner pixels (1080x720) matching those lines.
+
+function drawLumen(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const GOLD = "#ffcf5a";
+  // Hero picture, darkened so the light and the type stand out.
+  ctx.fillStyle = "#07050a";
+  ctx.fillRect(0, 0, W, H);
+  const bg = p.background ?? p.cards.find((c) => c.img)?.img ?? null;
+  if (bg) drawCover(ctx, bg, 0, 0, W, H);
+  const chars = p.characters.slice(0, 2);
+  chars.forEach((img, i) => {
+    const h = H * 0.95;
+    const w = Math.min(W * 0.45, (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = chars.length === 1 ? W * 0.5 : i === 0 ? W * 0.2 : W * 0.8;
+    ctx.drawImage(img, cx - w / 2, H - hh, w, hh);
+  });
+  const dim = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.1, W / 2, H * 0.5, W * 0.7);
+  dim.addColorStop(0, "rgba(5,3,10,0.5)");
+  dim.addColorStop(1, "rgba(5,3,10,0.86)");
+  ctx.fillStyle = dim;
+  ctx.fillRect(0, 0, W, H);
+  // The light lines: black drops out, only the glow is added.
+  if (p.art) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.drawImage(p.art, 0, 0, W, H);
+    ctx.restore();
+  }
+  const glow = "rgba(255,170,40,0.55)";
+  const outline = "rgba(40,18,0,0.95)";
+  // Code above the top line.
+  if (t0(info.code)) {
+    const t: T = { size: 24, weight: 700, fill: GOLD, spacing: 5, glow };
+    text(ctx, f, t0(info.code), W / 2 - width(ctx, f, t0(info.code), t) / 2, 52, t);
+  }
+  // Heroes and skins in the band under the top line.
+  const title: [string, T][] = [];
+  const lab: T = { size: 46, weight: 700, fill: "#ffffff" };
+  const num: T = { size: 92, weight: 800, fill: gold, glow, stroke: outline };
+  if (t0(info.heroCount)) title.push(["ฮีโร่ ", lab], [fmtNum(info.heroCount), num], ["   ", lab]);
+  title.push(["สกิน ", lab], [skinTotal(info, p.skins.length), num]);
+  {
+    let k = 1;
+    const total = (q: number) => title.reduce((a, [s2, t]) => a + width(ctx, f, s2, { ...t, size: t.size * q }), 0);
+    while (k > 0.4 && total(k) > 760) k -= 0.02;
+    line(ctx, f, title, W / 2 - total(k) / 2, 176, 760);
+  }
+  // Highlighted skins hanging under the five glints (centred on them when fewer).
+  const glints = [225, 376, 536, 696, 849];
+  const cards = p.cards.slice(0, 5);
+  const cw = 132;
+  const ch = Math.round(cw / 0.7);
+  const start = Math.floor((5 - cards.length) / 2);
+  const odd = cards.length % 2 === 0 ? (glints[1] - glints[0]) / 2 : 0;
+  cards.forEach(({ img }, i) => {
+    const cx = glints[start + i] + odd;
+    const x = cx - cw / 2;
+    const y = 222;
+    ctx.save();
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 22;
+    roundRect(ctx, x, y, cw, ch, 10);
+    ctx.fillStyle = "#120c06";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.clip();
+    if (img) drawCover(ctx, img, x, y, cw, ch);
+    const shine = ctx.createLinearGradient(x, y, x, y + ch * 0.4);
+    shine.addColorStop(0, "rgba(255,230,160,0.25)");
+    shine.addColorStop(1, "rgba(255,230,160,0)");
+    ctx.fillStyle = shine;
+    ctx.fillRect(x, y, cw, ch * 0.4);
+    ctx.restore();
+    ctx.save();
+    roundRect(ctx, x, y, cw, ch, 10);
+    ctx.lineWidth = 2.5;
+    const edge = ctx.createLinearGradient(x, y, x, y + ch);
+    edge.addColorStop(0, "#fff1c4");
+    edge.addColorStop(0.5, "#f0b43c");
+    edge.addColorStop(1, "#a8690f");
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+    ctx.restore();
+  });
+  // Accessories in one floating row between the cards and the brackets.
+  {
+    const list = [...p.decorations.filter((e) => e.d.kind !== "KILL"), ...p.decorations.filter((e) => e.d.kind === "KILL")];
+    const h = 52;
+    const lt: T = { size: 20, weight: 800 };
+    const labelOf = (d: (typeof list)[number]["d"]) => (d.kind === "ITEM" ? `x${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}` : "");
+    const widths = list.map(({ d, img }) => (img.naturalWidth / img.naturalHeight) * h + (d.kind === "ITEM" ? width(ctx, f, labelOf(d), lt) + 4 : 0));
+    let k = 1;
+    const total = widths.reduce((a, b) => a + b + 12, -12);
+    if (total > W - 160) k = (W - 160) / total;
+    let x = W / 2 - (total * k) / 2;
+    const y = 440;
+    list.forEach(({ d, img }, i) => {
+      const iw = (img.naturalWidth / img.naturalHeight) * h * k;
+      ctx.drawImage(img, x, y + (h - h * k) / 2, iw, h * k);
+      if (d.kind === "ITEM") text(ctx, f, labelOf(d), x + iw + 3 * k, y + h * 0.5 + 8 * k, { ...lt, size: lt.size * k });
+      x += widths[i] * k + 12 * k;
+    });
+  }
+  // Price inside the left bracket; win rate, matches, rank and VIP in the right one.
+  if (t0(info.price)) {
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: 84, weight: 800, fill: gold, glow, stroke: outline }]]
+      : [["ราคา ", { size: 38, weight: 700 }], [fmtNum(info.price), { size: 84, weight: 800, fill: gold, glow, stroke: outline }], [" บาท", { size: 38, weight: 700 }]];
+    const total = parts.reduce((a, [s2, t]) => a + width(ctx, f, s2, t), 0);
+    line(ctx, f, parts, Math.max(92, 282 - total / 2), 562, 390);
+  }
+  const right: [string, T][][] = [];
+  const st: [string, T][] = [];
+  if (t0(info.winRate)) st.push(["อัตราชนะ ", { size: 26, weight: 500, fill: "#f3e6c8" }], [`${info.winRate.replace(/%/g, "").trim()}%`, { size: 34, weight: 800, fill: gold, glow, stroke: outline }]);
+  if (t0(info.matches)) {
+    if (st.length) st.push(["   ", { size: 26 }]);
+    st.push(["เล่น ", { size: 26, weight: 500, fill: "#f3e6c8" }], [fmtNum(info.matches), { size: 34, weight: 800, fill: gold, glow, stroke: outline }]);
+  }
+  if (st.length) right.push(st);
+  const rv: [string, T][] = [];
+  if (t0(info.rank)) rv.push(["แรงค์ ", { size: 26, weight: 500, fill: "#f3e6c8" }], [t0(info.rank), { size: 34, weight: 800, fill: gold, glow, stroke: outline }]);
+  if (t0(info.vip)) {
+    if (rv.length) rv.push(["   ", { size: 26 }]);
+    rv.push(["VIP ", { size: 26, weight: 500, fill: "#f3e6c8" }], [t0(info.vip).replace(/^vip\s*/i, ""), { size: 34, weight: 800, fill: gold, glow, stroke: outline }]);
+  }
+  if (rv.length) right.push(rv);
+  right.forEach((parts, i) => {
+    const total = parts.reduce((a, [s2, t]) => a + width(ctx, f, s2, t), 0);
+    const y = right.length === 1 ? 578 : 552 + i * 50;
+    line(ctx, f, parts, Math.max(600, 790 - total / 2), y, 400);
+  });
+  // Down payment ◆ details along the bottom.
+  const sub: [string, T][] = [];
+  if (t0(info.installment)) sub.push([t0(info.installment), { size: 26, weight: 700, fill: GOLD }]);
+  if (t0(info.detail)) {
+    if (sub.length) sub.push(["  ◆  ", { size: 18, fill: GOLD }]);
+    sub.push([t0(info.detail), { size: 26, weight: 700, fill: "#ffffff" }]);
+  }
+  if (sub.length) {
+    const total = sub.reduce((a, [s2, t]) => a + width(ctx, f, s2, t), 0);
+    line(ctx, f, sub, Math.max(40, W / 2 - total / 2), 690, W - 80);
+  }
+}
+
+// --- โชว์สกิน (hero picture + highlighted skins + bold outlined type) ------------------
+
+// Crisp game-poster type: white letters with a thick black outline, numbers in
+// yellow, slanted, no soft shadow. Pieces are [text, highlighted?].
+function poster(ctx: Ctx, face: string, pieces: [string, boolean][], cx: number, y: number, size: number, maxW: number) {
+  let s = size;
+  const measure = () => {
+    ctx.font = `800 ${s}px ${face}`;
+    return pieces.reduce((a, [t]) => a + ctx.measureText(t).width, 0);
+  };
+  while (s > 14 && measure() > maxW) s -= 2;
+  const total = measure();
+  ctx.save();
+  ctx.font = `800 ${s}px ${face}`;
+  ctx.textBaseline = "alphabetic";
+  ctx.textAlign = "left";
+  ctx.translate(cx, y);
+  ctx.transform(1, 0, -0.2, 1, 0, 0);
+  ctx.translate(-cx, -y);
+  ctx.lineJoin = "round";
+  ctx.miterLimit = 2;
+  let x = cx - total / 2;
+  const xs = pieces.map(([t]) => {
+    const at = x;
+    x += ctx.measureText(t).width;
+    return at;
+  });
+  // Outline first for every piece (so neighbours never cover each other's edge), then the fill.
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = Math.max(4, s * 0.17);
+  pieces.forEach(([t], i) => ctx.strokeText(t, xs[i], y));
+  pieces.forEach(([t, hi], i) => {
+    ctx.fillStyle = hi ? "#ffe81a" : "#ffffff";
+    ctx.fillText(t, xs[i], y);
+  });
+  ctx.restore();
+  return s;
+}
+
+function drawShowcase(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  ctx.fillStyle = "#0b0a14";
+  ctx.fillRect(0, 0, W, H);
+  // Highlighted skins: one full-width row along the bottom, edge to edge.
+  const cards = p.cards.slice(0, 8);
+  const cardH = cards.length ? Math.min(330, H * 0.37) : 0;
+  const top = H - cardH;
+  // The hero picture fills the space above the cards (so less of it is cut off).
+  const bg = p.background ?? null;
+  if (bg) drawCover(ctx, bg, 0, 0, W, top + 40);
+  chars(ctx, p, W, top + 40);
+  if (cards.length) {
+    const gap = 6;
+    const cw = (W - gap * (cards.length + 1)) / cards.length;
+    // A soft dark floor under the row.
+    const floor = ctx.createLinearGradient(0, top - 60, 0, H);
+    floor.addColorStop(0, "rgba(8,6,16,0)");
+    floor.addColorStop(0.3, "rgba(8,6,16,0.75)");
+    floor.addColorStop(1, "rgba(8,6,16,0.9)");
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, top - 60, W, cardH + 60);
+    cards.forEach(({ img }, i) => {
+      const x = gap + i * (cw + gap);
+      const y = top + 6;
+      const h = cardH - 12;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, cw, h);
+      ctx.clip();
+      ctx.fillStyle = "#1a1530";
+      ctx.fillRect(x, y, cw, h);
+      if (img) {
+        // Skin cards carry their name in a strip at the bottom: leave it out, show the art.
+        const sh = img.naturalHeight * 0.84;
+        const k = Math.max(cw / img.naturalWidth, h / sh);
+        const sw = cw / k;
+        const sy = Math.max(0, (sh - h / k) * 0.25);
+        ctx.drawImage(img, (img.naturalWidth - sw) / 2, sy, sw, h / k, x, y, cw, h);
+      }
+      ctx.restore();
+      // Thin light frame with a coloured inner edge.
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.strokeRect(x + 1, y + 1, cw - 2, h - 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(150,120,255,0.8)";
+      ctx.strokeRect(x + 4, y + 4, cw - 8, h - 8);
+      ctx.restore();
+    });
+  }
+  // The text block, centred above the cards.
+  const lines: { pieces: [string, boolean][]; size: number }[] = [];
+  if (t0(info.price)) {
+    const pieces: [string, boolean][] = info.priceOnly ? [[fmtNum(info.price), true]] : [["ราคา ", false], [fmtNum(info.price), true], [" บาท", false]];
+    if (t0(info.installment)) pieces.push([`  ${t0(info.installment)}`, false]);
+    lines.push({ pieces, size: 66 });
+  }
+  const count: [string, boolean][] = [];
+  if (t0(info.heroCount)) count.push(["ฮีโร่ ", false], [fmtNum(info.heroCount), true], ["  |  ", false]);
+  count.push(["สกิน ", false], [skinTotal(info, p.skins.length), true]);
+  lines.push({ pieces: count, size: 66 });
+  const stats: [string, boolean][] = [];
+  if (t0(info.winRate)) stats.push(["อัตราชนะ ", false], [`${info.winRate.replace(/%/g, "").trim()}%`, true]);
+  if (t0(info.matches)) stats.push([stats.length ? "  เล่น " : "เล่น ", false], [fmtNum(info.matches), true]);
+  if (stats.length) lines.push({ pieces: stats, size: 46 });
+  if (t0(info.detail)) lines.push({ pieces: [[t0(info.detail), false]], size: 50 });
+  const gapY = 14;
+  const blockH = lines.reduce((a, l) => a + l.size + gapY, -gapY);
+  let y = (cards.length ? top - 40 : H - 60) - blockH;
+  for (const l of lines) {
+    y += l.size;
+    poster(ctx, f, l.pieces, W / 2, y, l.size, W - 120);
+    y += gapY;
+  }
+  // The ID code big at the top left.
+  if (t0(info.code)) poster(ctx, f, [[t0(info.code), false]], 60 + Math.min(420, width(ctx, f, t0(info.code), { size: 78, weight: 800 })) / 2, 120, 78, 460);
+}
+
+function chars(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const list = p.characters.slice(0, 2);
+  list.forEach((img, i) => {
+    const h = H * 0.9;
+    const w = Math.min(W * 0.55, (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = list.length === 1 ? W * 0.62 : i === 0 ? W * 0.3 : W * 0.72;
+    ctx.drawImage(img, cx - w / 2, H * 0.72 - hh, w, hh);
+  });
+}
+
+export function drawCodeTemplate(ctx: Ctx, key: CodeTemplateKey, p: TemplateParts, W: number, H: number) {
+  if (key === "lumen") drawLumen(ctx, p, W, H);
+  else drawShowcase(ctx, p, W, H);
+}
+
+// (earlier experiments, kept for reference but not offered)
+void drawNoir;
+void drawArena;

@@ -80,6 +80,8 @@ export function TemplateAdmin({ templates }: { templates: AdminTemplate[] }) {
       fd.set("height", String(img.naturalHeight));
       fd.set("name", name || file.name.replace(/\.[^.]+$/, ""));
       fd.set("slots", JSON.stringify(slots));
+      // Mostly see-through: just a frame and plates over the hero picture.
+      if (keyed) fd.set("overlay", "1");
       const r = await createTemplateAction(fd);
       if (!r.ok) {
         setNote(r.message);
@@ -173,6 +175,7 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
   const [name, setName] = useState(template.name);
   const [price, setPrice] = useState(String(template.priceCents / 100));
   const [active, setActive] = useState(template.active);
+  const [overlay, setOverlay] = useState(Boolean(template.overlay));
   const [sortOrder, setSortOrder] = useState(template.sortOrder);
   const [slots, setSlots] = useState<TemplateSlot[]>(template.slots);
   const [selected, setSelected] = useState<string | null>(null);
@@ -187,6 +190,7 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
     name !== template.name ||
     Math.round(Number(price) * 100) !== template.priceCents ||
     active !== template.active ||
+    overlay !== Boolean(template.overlay) ||
     sortOrder !== template.sortOrder ||
     JSON.stringify(parseSlots(slots)) !== JSON.stringify(template.slots);
 
@@ -243,7 +247,7 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
   };
   const save = () =>
     start(async () => {
-      const r = await updateTemplateAction(template.id, { name, price, active, sortOrder, slots });
+      const r = await updateTemplateAction(template.id, { name, price, active, overlay, sortOrder, slots });
       setNote(r.message);
       if (r.ok) router.refresh();
     });
@@ -259,7 +263,7 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
           ...DEFAULT_DESIGN,
           info: SAMPLE_INFO,
           decorations: SAMPLE_DECOS,
-          template: { id: template.id, name, imageUrl: template.imageUrl, width: template.width, height: template.height, slots, priceCents: 0 },
+          template: { id: template.id, name, imageUrl: template.imageUrl, width: template.width, height: template.height, slots, priceCents: 0, overlay },
         },
         skins: SAMPLE_SKINS,
         fontFamily: getComputedStyle(document.body).fontFamily || "sans-serif",
@@ -271,7 +275,7 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
     return () => {
       stop = true;
     };
-  }, [view, slots, name, template]);
+  }, [view, slots, name, template, overlay]);
 
   const label = (s: TemplateSlot) => (s.kind === "text" ? TEXT_FIELDS[s.field ?? "fixed"] : SLOT_KINDS[s.kind]);
 
@@ -439,6 +443,13 @@ function TemplateEditor({ template, onDeleted }: { template: AdminTemplate; onDe
                 <input type="number" value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} className="input mt-1" />
               </label>
             </div>
+            <label className="flex items-start gap-2 text-ink">
+              <input type="checkbox" checked={overlay} onChange={(e) => setOverlay(e.target.checked)} className="mt-1" />
+              <span>
+                แผ่นป้ายขึ้นเฉพาะช่องที่ลูกค้าใส่ข้อมูล
+                <span className="block text-[11px] text-ink-muted">สำหรับรูปที่มีแค่กรอบกับแผ่นป้ายบนพื้นเขียว (พื้นหลังคือรูปฮีโร่ที่ลูกค้าเลือก)</span>
+              </span>
+            </label>
             <label className="inline-flex items-center gap-2 text-ink">
               <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
               เปิดให้ลูกค้าใช้

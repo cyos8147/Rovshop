@@ -73,7 +73,8 @@ export function detectSlots(img: HTMLImageElement | HTMLCanvasElement): Template
     }
     dark[i] = a > 200 && 0.2126 * r + 0.7152 * g + 0.0722 * b < 60 && Math.max(r, g, b) < 150 ? 1 : 0;
   }
-  const hole = clear > W * H * 0.03 ? { x: x0w / W, y: y0w / H, w: (x1w - x0w + 1) / W, h: (y1w - y0w + 1) / H } : null;
+  // A window for the hero picture (not a picture that is see-through all round).
+  const hole = clear > W * H * 0.03 && clear < W * H * 0.6 ? { x: x0w / W, y: y0w / H, w: (x1w - x0w + 1) / W, h: (y1w - y0w + 1) / H } : null;
   // Shrink twice, so plates touching the background only by a thin line come apart.
   const E = 2;
   for (let n = 0; n < E; n++) {

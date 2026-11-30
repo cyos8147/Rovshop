@@ -267,6 +267,8 @@ model BannerTemplate {
   height     Int
   slots      Json     @default("[]")
   priceCents Int      @default(0)
+  // Frame and plates only (see-through background): plates show only when used.
+  overlay    Boolean  @default(false)
   active     Boolean  @default(true)
   sortOrder  Int      @default(0)
   createdAt  DateTime @default(now())

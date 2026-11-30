@@ -49,7 +49,10 @@ export type TemplateSlot = {
   // For "fixed": the words shown (other fields show only what the customer filled in).
   text?: string;
 };
-export type ReadyTemplate = { id: string; name: string; imageUrl: string; width: number; height: number; slots: TemplateSlot[]; priceCents: number };
+// overlay: the picture is only the frame and the plates on a see-through background
+// (made from a green-screen picture): the customer's hero picture shows behind it,
+// and a plate is shown only when the customer has something to put on it.
+export type ReadyTemplate = { id: string; name: string; imageUrl: string; width: number; height: number; slots: TemplateSlot[]; priceCents: number; overlay?: boolean };
 
 const clamp01 = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
 
@@ -93,7 +96,7 @@ export type TemplateParts = {
   background: HTMLImageElement | null;
   characters: HTMLImageElement[];
   decorations: { d: DecorationPick; img: HTMLImageElement }[];
-  // Skins for the card slots, most wanted first (highlighted, then the rest).
+  // Skins for the card slots: the highlighted ones the customer picked.
   cards: { skin: BannerSkin; img: HTMLImageElement | null }[];
 };
 
@@ -351,6 +354,16 @@ function drawCharacterSlot(ctx: Ctx, chars: HTMLImageElement[], r: { x: number; 
   });
 }
 
+// Nothing for this slot: no such detail filled in, no highlighted skin for this
+// card, no accessories, no character.
+function isEmptySlot(s: TemplateSlot, parts: TemplateParts) {
+  if (s.kind === "text") return piecesFor(s, parts.design.info, parts.skins.length).length === 0;
+  if (s.kind === "icons") return parts.decorations.length === 0;
+  if (s.kind === "character") return parts.characters.length === 0;
+  const index = parts.design.template?.slots.filter((x) => x.kind === "card").indexOf(s) ?? -1;
+  return index < 0 || index >= parts.cards.length;
+}
+
 export function drawTemplateHeader(ctx: Ctx, t: ReadyTemplate, parts: TemplateParts, W: number) {
   const H = templateHeaderHeight(t, W);
   const px = (s: TemplateSlot) => ({ x: s.x * W, y: s.y * H, w: s.w * W, h: s.h * H });
@@ -364,8 +377,32 @@ export function drawTemplateHeader(ctx: Ctx, t: ReadyTemplate, parts: TemplatePa
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
-  for (const s of t.slots) if (s.kind === "character") drawCharacterSlot(ctx, parts.characters, px(s));
-  if (parts.art) ctx.drawImage(parts.art, 0, 0, W, H);
+  const charSlots = t.slots.filter((s) => s.kind === "character");
+  if (charSlots.length) for (const s of charSlots) drawCharacterSlot(ctx, parts.characters, px(s));
+  else if (t.overlay) drawCharacterSlot(ctx, parts.characters, { x: W * 0.42, y: 0, w: W * 0.58, h: H });
+  if (parts.art) {
+    // Overlay templates: plates with nothing to show are left out (cut from the picture
+    // with a margin for their border), so only the frame and the used plates appear.
+    const unused = t.overlay ? t.slots.filter((s) => isEmptySlot(s, parts)) : [];
+    if (unused.length) {
+      // Erase them from a copy of the picture (overlapping margins stay erased).
+      const copy = document.createElement("canvas");
+      copy.width = W;
+      copy.height = H;
+      const c2 = copy.getContext("2d");
+      if (c2) {
+        c2.drawImage(parts.art, 0, 0, W, H);
+        for (const s of unused) {
+          const r = px(s);
+          const pad = Math.max(16, Math.min(r.w, r.h) * 0.32);
+          c2.clearRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
+        }
+        ctx.drawImage(copy, 0, 0);
+      }
+    } else {
+      ctx.drawImage(parts.art, 0, 0, W, H);
+    }
+  }
   // Then the cards, the accessories and the text on the plates.
   let card = 0;
   // Skin pictures usually carry their name already: write it only when the customer asks (like the grid).

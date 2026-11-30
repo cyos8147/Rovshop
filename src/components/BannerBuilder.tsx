@@ -34,7 +34,7 @@ import type { ShopPick } from "@/lib/shop";
 import { RANK_TIERS } from "@/lib/types";
 import { removeUserImage, saveUserImage } from "@/lib/user-images";
 import { BANNER_KEEP_DAYS } from "@/lib/retention";
-import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check as CheckIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ChevronUp, ImagePlus, Layers, LocateFixed, Minus, MousePointerClick, PanelRightClose, PanelRightOpen, Plus, RotateCcw, Shuffle, SlidersHorizontal, Sparkles, Trash2, Undo2, Upload, X } from "lucide-react";
 
 // Steps 2-4 of the banner maker: background, ID details and payment. Step 1
 // (picking and ordering skins) lives in SkinSorter.
@@ -901,6 +901,7 @@ export function BackgroundStep({
           shop={shop}
           design={design}
           setDesign={setDesign}
+          preferHeroes={skins.map((s) => s.heroName)}
           upload={{
             own: design.background ?? null,
             onPick: () => chooserRef.current?.click(),
@@ -1217,13 +1218,16 @@ function ShopPicker({
   design,
   setDesign,
   upload,
+  preferHeroes = [],
 }: {
   shop: ShopPick[];
   design: BannerDesign;
   setDesign: SetDesign;
   upload?: { own: string | null; onPick: () => void; onRemove: () => void; notice: string | null };
+  // Heroes of the picked skins: the first one with pictures in the shop is shown first.
+  preferHeroes?: string[];
 }) {
-  // Two tabs: backgrounds and characters together (filtered by hero), and frames.
+  // Two tabs: pictures by hero (characters and backgrounds), and frames.
   type Tab = "SET" | "FRAME";
   const tabs = (
     [
@@ -1232,22 +1236,52 @@ function ShopPicker({
     ] satisfies { key: Tab; label: string }[]
   ).filter((t) => (t.key === "SET" ? Boolean(upload) || shop.some((i) => i.kind !== "FRAME") : shop.some((i) => i.kind === "FRAME")));
   const [kind, setKind] = useState<Tab>(tabs[0]?.key ?? "SET");
-  const [category, setCategory] = useState("");
-  const ofKind = shop.filter((i) => (kind === "SET" ? i.kind !== "FRAME" : i.kind === "FRAME"));
-  const categories = [...new Set(ofKind.map((i) => i.category).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, "th", { sensitivity: "base" })
-  );
-  // Backgrounds before characters.
-  const shown = (category ? ofKind.filter((i) => i.category === category) : ofKind).sort((a, b) =>
-    a.kind === b.kind ? 0 : a.kind === "BACKGROUND" ? -1 : 1
-  );
   const items = design.items ?? NO_ITEMS;
   const heroes = items.heroes ?? [];
   const [note, setNote] = useState("");
+
+  // Heroes that have pictures in the shop, A–Z ("" = pictures not filed under a hero).
+  const setItems = shop.filter((i) => i.kind !== "FRAME");
+  const heroNames = [...new Set(setItems.map((i) => i.category.trim()))].sort((a, b) =>
+    a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "th", { sensitivity: "base" })
+  );
+  const heroLabel = (name: string) => name || "ทั่วไป";
+  // First shown: the hero of a picture already on the banner, else of the picked skins.
+  const firstHero = () => {
+    const onBanner = heroes[0]?.category ?? items.background?.category;
+    if (onBanner !== undefined && heroNames.includes(onBanner.trim())) return onBanner.trim();
+    const byLower = new Map(heroNames.map((n) => [n.toLowerCase(), n]));
+    for (const h of preferHeroes) {
+      const match = byLower.get(h.trim().toLowerCase());
+      if (match !== undefined) return match;
+    }
+    return heroNames[0] ?? "";
+  };
+  const [heroPick, setHeroPick] = useState(firstHero);
+  const hero = heroNames.includes(heroPick) ? heroPick : firstHero();
+  const ofHero = setItems.filter((i) => i.category.trim() === hero);
+  const characters = ofHero.filter((i) => i.kind === "HERO");
+  const backgrounds = ofHero.filter((i) => i.kind === "BACKGROUND");
+  const avatarOf = (name: string) => {
+    const mine = setItems.filter((i) => i.category.trim() === name);
+    return (mine.find((i) => i.kind === "HERO") ?? mine[0])?.imageUrl ?? null;
+  };
+  const countOfHero = (name: string) => setItems.filter((i) => i.category.trim() === name).length;
+  const avatar = avatarOf(hero);
+
+  // Frames: optional grouping.
+  const [category, setCategory] = useState("");
+  const frames = shop.filter((i) => i.kind === "FRAME");
+  const frameGroups = [...new Set(frames.map((i) => i.category).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, "th", { sensitivity: "base" })
+  );
+  const shownFrames = category ? frames.filter((i) => i.category === category) : frames;
+
   const isOn = (item: ShopPick) =>
     item.kind === "HERO" ? heroes.some((h) => h.id === item.id) : (item.kind === "BACKGROUND" ? items.background : items.frame)?.id === item.id;
-  const pickedCount = (items.background || upload?.own ? 1 : 0) + heroes.length + (items.frame ? 1 : 0);
-  const countOf = (tab: Tab) => (tab === "SET" ? (items.background || upload?.own ? 1 : 0) + heroes.length : items.frame ? 1 : 0);
+  const hasBackground = Boolean(items.background || upload?.own);
+  const pickedCount = (hasBackground ? 1 : 0) + heroes.length + (items.frame ? 1 : 0);
+  const countOf = (tab: Tab) => (tab === "SET" ? (hasBackground ? 1 : 0) + heroes.length : items.frame ? 1 : 0);
   const toggle = (item: ShopPick) => {
     setNote("");
     const turningOn = !isOn(item);
@@ -1278,124 +1312,183 @@ function ShopPicker({
       };
     });
   };
+  const removeCharacters = () => {
+    setNote("");
+    for (const h of heroes) removeShopHero(setDesign, h.id);
+  };
+
+  const tile = (item: ShopPick, shape: "character" | "background" | "frame") => {
+    const on = isOn(item);
+    const order = item.kind === "HERO" && heroes.length > 1 ? heroes.findIndex((h) => h.id === item.id) + 1 : 0;
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => toggle(item)}
+        aria-pressed={on}
+        aria-label={`${shape === "character" ? "ภาพตัวละคร" : shape === "background" ? "พื้นหลัง" : "กรอบ"} ${item.name}`}
+        className={`overflow-hidden rounded-xl border-2 bg-bg-soft text-left transition ${on ? "border-gold shadow-[0_0_0_3px_rgb(var(--gold)/0.25)]" : "border-transparent hover:border-border"}`}
+      >
+        <span className="relative block" onContextMenu={(event) => event.preventDefault()}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={item.imageUrl}
+            alt={item.name}
+            loading="lazy"
+            draggable={false}
+            style={{ WebkitTouchCallout: "none" }}
+            className={`pointer-events-none w-full select-none ${
+              shape === "character" ? "aspect-square object-contain p-1" : shape === "background" ? "aspect-[1080/600] object-cover" : "aspect-[1080/600] object-contain"
+            }`}
+          />
+          {/* Watermark: the clean picture is only on the paid banner. */}
+          <span aria-hidden className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden">
+            <span className="-rotate-[18deg] whitespace-nowrap text-[11px] font-bold tracking-[0.2em] text-white/45 [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">
+              ตัวอย่าง · OSCAR
+            </span>
+          </span>
+          {on ? (
+            <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-gold">
+              {order || <CheckIcon className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
+            </span>
+          ) : null}
+        </span>
+        <span className="flex justify-between gap-1 px-1.5 py-1 text-[11px]">
+          <span className="truncate text-ink">{item.name}</span>
+          <span className="shrink-0 text-gold-ink">{item.priceCents > 0 ? `${coins(item.priceCents)} โทเคน` : "ฟรี"}</span>
+        </span>
+      </button>
+    );
+  };
+  const sectionHead = (title: string, count: string, onRemove: (() => void) | null) => (
+    <div className="flex items-center justify-between gap-2">
+      <h3 className="text-sm font-semibold text-ink">
+        {title} <span className="font-normal text-ink-muted">{count}</span>
+      </h3>
+      {onRemove ? (
+        <button type="button" onClick={onRemove} aria-label={`เอา${title}ออก`} className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-rose-400">
+          <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+          เอาออก
+        </button>
+      ) : null}
+    </div>
+  );
 
   return (
     <FoldCard
       id="shop"
       title="ร้านพื้นหลัง ตัวละคร และกรอบรูป"
       summary={pickedCount ? `เลือกแล้ว ${pickedCount}` : undefined}
-      hint={`แตะเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ตัวละครใส่ได้หลายตัว (สูงสุด ${MAX_SHOP_HEROES}) ลากบนป้ายเพื่อจัดตำแหน่ง ราคาจะรวมตอนดาวน์โหลด`}
+      hint="เลือกฮีโร่ แล้วแตะภาพตัวละครหรือพื้นหลังของฮีโร่นั้นเพื่อใส่ แตะอีกครั้งเพื่อเอาออก ราคาจะรวมตอนดาวน์โหลด"
     >
-      <div className="flex flex-wrap gap-2">
-        {tabs.map((k) => (
-          <button
-            key={k.key}
-            type="button"
-            onClick={() => {
-              setKind(k.key);
-              setCategory("");
-            }}
-            className={kind === k.key ? "btn-primary" : "btn-secondary"}
-          >
-            <span className="inline-flex items-center gap-1">
-              {k.label}
-              {countOf(k.key) ? <CheckIcon className="h-4 w-4" strokeWidth={2.5} aria-label="เลือกแล้ว" /> : null}
-              {countOf(k.key) > 1 ? countOf(k.key) : null}
-            </span>
-          </button>
-        ))}
-      </div>
-      {categories.length > 1 ? (
-        // Pick a hero to see only that hero's backgrounds and characters.
-        <label className="flex items-center gap-2 text-sm text-ink-muted">
-          <span className="shrink-0">{kind === "SET" ? "ฮีโร่" : "หมวด"}</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="input py-1.5">
-            <option value="">{kind === "SET" ? "ทุกฮีโร่" : "ทั้งหมด"} ({ofKind.length})</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c} ({ofKind.filter((i) => i.category === c).length})
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-2">
-        {kind === "SET" && upload ? (
-          <button
-            type="button"
-            onClick={upload.onPick}
-            aria-pressed={Boolean(upload.own)}
-            className={`overflow-hidden rounded-xl border-2 text-left transition ${
-              upload.own ? "border-gold" : "border-dashed border-violet/50 hover:border-violet"
-            }`}
-          >
-            <span className="relative flex aspect-[1080/600] w-full items-center justify-center bg-violet/5">
-              {upload.own ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={upload.own} alt="รูปพื้นหลังของฉัน" className="absolute inset-0 h-full w-full object-cover" />
-              ) : (
-                <span className="flex flex-col items-center gap-1 text-violet-soft">
-                  <ImagePlus className="h-6 w-6" strokeWidth={1.75} aria-hidden />
-                  <span className="text-xs font-semibold">อัปโหลดรูปเอง</span>
-                </span>
-              )}
-            </span>
-            <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
-              <span className="truncate text-ink">{upload.own ? "รูปของฉัน · แตะเพื่อเปลี่ยน" : "รูปของคุณเอง"}</span>
-              <span className="shrink-0 text-gold-ink">ฟรี</span>
-            </span>
-          </button>
-        ) : null}
-        {shown.map((item) => {
-          const on = isOn(item);
-          const order = item.kind === "HERO" && heroes.length > 1 ? heroes.findIndex((h) => h.id === item.id) + 1 : 0;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => toggle(item)}
-              aria-pressed={on}
-              className={`overflow-hidden rounded-xl border-2 text-left transition ${on ? "border-gold" : "border-transparent hover:border-border"}`}
-            >
-              <span className="relative block" onContextMenu={(event) => event.preventDefault()}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.imageUrl}
-                  alt={item.name}
-                  loading="lazy"
-                  draggable={false}
-                  style={{ WebkitTouchCallout: "none" }}
-                  className={`pointer-events-none aspect-[1080/600] w-full select-none bg-bg-soft ${item.kind === "BACKGROUND" ? "object-cover" : "object-contain"}`}
-                />
-                {/* Watermark: the clean picture is only on the paid banner. */}
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 flex select-none items-center justify-center overflow-hidden"
-                >
-                  <span className="-rotate-[18deg] whitespace-nowrap text-[13px] font-bold tracking-[0.2em] text-white/45 [text-shadow:0_1px_2px_rgba(0,0,0,.6)]">
-                    ตัวอย่าง · OSCAR · ตัวอย่าง
-                  </span>
-                </span>
-                {order ? (
-                  <span className="absolute left-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-xs font-bold text-on-gold">
-                    {order}
-                  </span>
-                ) : null}
-              </span>
-              <span className="flex justify-between gap-1 px-1.5 py-1 text-xs">
-                <span className="truncate text-ink">
-                  {kind === "SET" ? (
-                    <span className="mr-1 font-semibold text-violet-soft">{item.kind === "HERO" ? "ตัวละคร" : "พื้นหลัง"}</span>
-                  ) : null}
-                  {item.name}
-                </span>
-                <span className="shrink-0 text-gold-ink">{item.priceCents > 0 ? `${coins(item.priceCents)} โทเคน` : "0 โทเคน"}</span>
+      {tabs.length > 1 ? (
+        <div className="flex flex-wrap gap-2">
+          {tabs.map((k) => (
+            <button key={k.key} type="button" onClick={() => setKind(k.key)} className={kind === k.key ? "btn-primary" : "btn-secondary"}>
+              <span className="inline-flex items-center gap-1">
+                {k.label}
+                {countOf(k.key) ? <CheckIcon className="h-4 w-4" strokeWidth={2.5} aria-label="เลือกแล้ว" /> : null}
+                {countOf(k.key) > 1 ? countOf(k.key) : null}
               </span>
             </button>
-          );
-        })}
-      </div>
-      {kind === "SET" && upload && (items.background || upload.own) ? (
+          ))}
+        </div>
+      ) : null}
+
+      {kind === "SET" ? (
+        <div className="space-y-4">
+          {heroNames.length > 0 ? (
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold text-ink-muted">ตัวละคร</span>
+              <span className="relative flex items-center">
+                {avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={avatar} alt="" className="pointer-events-none absolute left-2.5 h-8 w-8 rounded-full bg-bg object-cover object-top ring-1 ring-border" />
+                ) : null}
+                <select
+                  value={hero}
+                  onChange={(e) => {
+                    setHeroPick(e.target.value);
+                    setNote("");
+                  }}
+                  aria-label="เลือกฮีโร่"
+                  className={`input appearance-none py-2.5 pr-10 text-base font-semibold ${avatar ? "pl-14" : ""}`}
+                >
+                  {heroNames.map((n) => (
+                    <option key={n} value={n}>
+                      {heroLabel(n)} ({countOfHero(n)})
+                    </option>
+                  ))}
+                </select>
+                <ChevronsUpDown className="pointer-events-none absolute right-3 h-4 w-4 text-ink-muted" aria-hidden />
+              </span>
+            </label>
+          ) : null}
+
+          {heroNames.length > 0 ? (
+            <section className="space-y-2">
+              {sectionHead("ภาพตัวละคร", `(${heroes.length}/${MAX_SHOP_HEROES})`, heroes.length ? removeCharacters : null)}
+              {characters.length ? (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3">{characters.map((i) => tile(i, "character"))}</div>
+              ) : (
+                <p className="rounded-xl border border-dashed border-border px-3 py-3 text-xs text-ink-muted">{heroLabel(hero)} ยังไม่มีภาพตัวละคร</p>
+              )}
+            </section>
+          ) : null}
+
+          <section className="space-y-2">
+            {sectionHead("พื้นหลัง", "", hasBackground && upload ? upload.onRemove : null)}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-2">
+              {backgrounds.map((i) => tile(i, "background"))}
+              {upload ? (
+                <button
+                  type="button"
+                  onClick={upload.onPick}
+                  aria-pressed={Boolean(upload.own)}
+                  className={`overflow-hidden rounded-xl border-2 text-left transition ${upload.own ? "border-gold" : "border-dashed border-violet/50 hover:border-violet"}`}
+                >
+                  <span className="relative flex aspect-[1080/600] w-full items-center justify-center bg-violet/5">
+                    {upload.own ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={upload.own} alt="รูปพื้นหลังของฉัน" className="absolute inset-0 h-full w-full object-cover" />
+                    ) : (
+                      <span className="flex flex-col items-center gap-1 text-violet-soft">
+                        <Upload className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+                        <span className="text-xs font-semibold">อัปโหลด</span>
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex justify-between gap-1 px-1.5 py-1 text-[11px]">
+                    <span className="truncate text-ink">{upload.own ? "รูปของฉัน · แตะเพื่อเปลี่ยน" : "รูปของคุณเอง"}</span>
+                    <span className="shrink-0 text-gold-ink">ฟรี</span>
+                  </span>
+                </button>
+              ) : null}
+            </div>
+            {heroNames.length > 0 && backgrounds.length === 0 ? (
+              <p className="text-xs text-ink-muted">{heroLabel(hero)} ยังไม่มีพื้นหลังในร้าน อัปโหลดรูปของคุณเองได้</p>
+            ) : null}
+          </section>
+        </div>
+      ) : (
+        <>
+          {frameGroups.length > 1 ? (
+            <label className="flex items-center gap-2 text-sm text-ink-muted">
+              <span className="shrink-0">หมวด</span>
+              <select value={category} onChange={(e) => setCategory(e.target.value)} className="input py-1.5">
+                <option value="">ทั้งหมด ({frames.length})</option>
+                {frameGroups.map((c) => (
+                  <option key={c} value={c}>
+                    {c} ({frames.filter((i) => i.category === c).length})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3 md:grid-cols-2">{shownFrames.map((i) => tile(i, "frame"))}</div>
+        </>
+      )}
+      {kind === "SET" && upload && hasBackground ? (
         <div className="space-y-2 border-t border-border pt-3">
           <label className="block space-y-1 text-sm">
             <span className="flex justify-between text-ink-muted">
@@ -1416,9 +1509,6 @@ function ShopPicker({
               aria-label="ความจางของพื้นหลัง"
             />
           </label>
-          <button type="button" onClick={upload.onRemove} className="btn-secondary w-full py-2 text-sm">
-            เอาพื้นหลังออก (ใช้สีตามธีม)
-          </button>
         </div>
       ) : null}
       {kind === "SET" && upload?.notice ? <p className="text-xs text-gold-ink">{upload.notice}</p> : null}

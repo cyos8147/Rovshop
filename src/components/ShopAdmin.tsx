@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addOscarItemsAction, addShopItemsAction, deleteShopItemAction, updateShopItemsAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
+import { Upload, X } from "lucide-react";
 import { OSCAR_SETS, SHOP_KINDS } from "@/lib/shop";
 
 type Item = { id: string; kind: string; category: string; name: string; imageUrl: string; priceCents: number };
@@ -11,27 +12,16 @@ const draftOf = (item: Item): Draft => ({ name: item.name, category: item.catego
 const isChanged = (item: Item, d: Draft | undefined) =>
   Boolean(d) && (d!.name !== item.name || d!.category !== item.category || Math.round(Number(d!.price) * 100) !== item.priceCents);
 
-// Upload choices: a set (one splash art split into background + character) or one kind.
-const FORM_KINDS = [{ key: "SET", label: "ชุด: พื้นหลัง + ตัวละคร" }, ...SHOP_KINDS];
-
-const HINTS: Record<string, string> = {
-  SET: "รูปฉากที่เอาตัวละครออกแล้ว + รูปตัวละครพื้นใส (PNG) เลือกได้ทีละหลายรูป ลูกค้าเลือกใส่แยกกันได้ ชื่อจะมีเลขตามลำดับ (พื้นหลังรูปที่ 1 คู่กับตัวละครรูปที่ 1) ขอบใสรอบตัวละครถูกตัดออกให้เอง",
-  BACKGROUND: "ภาพแนวนอน จะถูกครอปให้พอดีส่วนหัวป้าย (1080×600)",
-  HERO: "ไฟล์ PNG พื้นใส จะวางด้านขวาของส่วนหัวป้าย (ลูกค้าลากย้าย ย่อ ขยายได้) · ตัดตัวละครบน iPad: เปิดรูปในแอปรูปภาพ แตะค้างที่ตัวละคร > คัดลอก แล้วกด \"วางรูป\" ที่นี่",
-  FRAME: "ไฟล์ PNG ขนาด 1080×600 ตรงกลางใส จะวางทับส่วนหัวป้าย",
-};
+// Backgrounds and characters are added per hero (HeroPictures); this form adds frames.
+const FRAME_HINT = "ไฟล์ PNG ขนาด 1080×600 ตรงกลางใส จะวางทับส่วนหัวป้าย";
 
 export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: string[] }) {
   const [state, setState] = useState<ShopFormState>(null);
-  const [kind, setKind] = useState<string>("SET");
-  // The hero (category) the pictures are added under; picked from the roster below too.
-  const [category, setCategory] = useState("");
+  const kind = "FRAME";
   const formRef = useRef<HTMLFormElement>(null);
   // "กำลังอัปโหลด 3/8" while pictures go up one by one.
   const [busyText, setBusyText] = useState("");
   // Chosen or pasted pictures (kept here so a pasted picture can be sent too).
-  const [bgFiles, setBgFiles] = useState<File[]>([]);
-  const [heroFiles, setHeroFiles] = useState<File[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   // Pictures go up one at a time (each made smaller, characters' empty edges cut off),
   // so many can be added at once without hitting the upload size limit.
@@ -50,14 +40,7 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
     const category = String(formData.get("category") ?? "");
     const name = String(formData.get("name") ?? "").trim();
     const price = String(formData.get("price") ?? "0");
-    const heroPrice = String(formData.get("heroPrice") ?? price);
-    const jobs =
-      kind === "SET"
-        ? [
-            ...bgFiles.map((file, i) => ({ kind: "BACKGROUND", file, n: i + 1, count: bgFiles.length, price })),
-            ...heroFiles.map((file, i) => ({ kind: "HERO", file, n: i + 1, count: heroFiles.length, price: heroPrice })),
-          ]
-        : files.map((file, i) => ({ kind, file, n: i + 1, count: files.length, price }));
+    const jobs = files.map((file, i) => ({ kind, file, n: i + 1, count: files.length, price }));
     if (jobs.length === 0) {
       setState({ ok: false, message: "เลือกรูปก่อน" });
       return;
@@ -71,7 +54,6 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
       fd.set("kind", job.kind);
       fd.set("category", category);
       fd.set("price", job.price);
-      // Pairs share a number: background "Allain 1" goes with character "Allain 1".
       const base = name || category;
       fd.set("name", base ? (job.count > 1 ? `${base} ${job.n}` : base) : "");
       fd.append("images", await prepareImage(job.file, job.kind));
@@ -85,8 +67,6 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
     }
     setBusyText("");
     setState({ ok: true, message: `เพิ่มแล้ว ${done} รูป` });
-    setBgFiles([]);
-    setHeroFiles([]);
     setFiles([]);
   };
   // List tabs: backgrounds and characters together (grouped by hero), and frames.
@@ -110,6 +90,8 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
 
   return (
     <div className="space-y-6">
+      <HeroPictures heroNames={heroNames} items={items} />
+
       <form
         ref={formRef}
         onSubmit={(event) => {
@@ -119,78 +101,34 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
         }}
         className="card space-y-3 p-5"
       >
-        <h2 className="font-semibold text-ink">เพิ่มรูป</h2>
-        <div className="flex flex-wrap gap-2">
-          {FORM_KINDS.map((k) => (
-            <label key={k.key} className={`cursor-pointer rounded-lg border px-3 py-1.5 text-sm ${kind === k.key ? "border-gold text-ink" : "border-border text-ink-muted"}`}>
-              <input type="radio" name="kind" value={k.key} checked={kind === k.key} onChange={() => setKind(k.key)} className="sr-only" />
-              {k.label}
-            </label>
-          ))}
-        </div>
-        <p className="text-xs text-ink-muted">{HINTS[kind]}</p>
+        <h2 className="font-semibold text-ink">เพิ่มกรอบรูป</h2>
+        <p className="text-xs text-ink-muted">{FRAME_HINT}</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-sm text-ink-muted">
-            หมวด (เช่น ชื่อฮีโร่)
-            <input
-              name="category"
-              list="shop-heroes"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="input mt-1"
-              placeholder="เช่น Butterfly"
-            />
+            หมวด
+            <input name="category" className="input mt-1" placeholder="เช่น ทอง" />
           </label>
           <label className="text-sm text-ink-muted">
             ชื่อ (เว้นว่าง = ใช้ชื่อไฟล์)
             <input name="name" className="input mt-1" />
           </label>
           <label className="text-sm text-ink-muted">
-            {kind === "SET" ? "ราคาพื้นหลัง (โทเคน/ครั้ง)" : "ราคา (โทเคน ต่อการใช้ 1 ครั้ง)"}
+            ราคา (โทเคน ต่อการใช้ 1 ครั้ง)
             <input name="price" type="number" min="0" step="0.5" defaultValue="0" className="input mt-1" />
           </label>
-          {kind === "SET" ? (
-            <label className="text-sm text-ink-muted">
-              ราคาตัวละคร (โทเคน/ครั้ง)
-              <input name="heroPrice" type="number" min="0" step="0.5" defaultValue="0" className="input mt-1" />
-            </label>
-          ) : null}
         </div>
         <datalist id="shop-heroes">
           {heroNames.map((n) => (
             <option key={n} value={n} />
           ))}
         </datalist>
-        {kind === "SET" ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <PictureField label="รูปพื้นหลัง (ฉากที่ไม่มีตัวละคร) เลือกได้หลายรูป" files={bgFiles} setFiles={setBgFiles} multiple pastedName="พื้นหลัง" />
-            <PictureField label="รูปตัวละคร (PNG พื้นใส) เลือกได้หลายรูป" files={heroFiles} setFiles={setHeroFiles} multiple pastedName="ตัวละคร" />
-          </div>
-        ) : (
-          <PictureField
-            label="รูป (หลายรูปได้)"
-            files={files}
-            setFiles={setFiles}
-            multiple
-            pastedName={SHOP_KINDS.find((k) => k.key === kind)?.label ?? "รูป"}
-          />
-        )}
+        <PictureField label="รูปกรอบ (หลายรูปได้)" files={files} setFiles={setFiles} multiple pastedName="กรอบ" />
         {state ? <p className={`text-sm ${state.ok ? "text-emerald-300" : "text-rose-300"}`}>{state.message}</p> : null}
         <button type="submit" disabled={Boolean(busyText)} className="btn-primary">
           {busyText || "เพิ่ม"}
         </button>
       </form>
 
-      <HeroRoster
-        heroNames={heroNames}
-        items={items}
-        onPick={(name) => {
-          setKind("SET");
-          setCategory(name);
-          setState(null);
-          formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }}
-      />
 
       <OscarCollection kind="FRAME" />
 
@@ -264,9 +202,261 @@ export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: stri
   );
 }
 
+// Backgrounds and character pictures, filed by hero: pick a hero, then add or
+// remove that hero's pictures. Customers see them the same way (hero first).
+function HeroPictures({ heroNames, items }: { heroNames: string[]; items: Item[] }) {
+  const [hero, setHero] = useState("");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const pictures = items.filter((i) => i.kind === "BACKGROUND" || i.kind === "HERO");
+  const key = (name: string) => name.trim().toLowerCase();
+  // Roster heroes, plus any group the pictures are filed under that is not in the roster.
+  const known = new Set(heroNames.map(key));
+  const extra = [...new Set(pictures.map((i) => i.category.trim()))].filter((c) => c && !known.has(key(c)));
+  const names = [...heroNames, ...extra].sort((a, b) => a.localeCompare(b, "th", { sensitivity: "base" }));
+  const ofHero = (name: string) => pictures.filter((i) => key(i.category) === key(name));
+  const mine = hero ? ofHero(hero) : [];
+  const pick = (name: string) => {
+    setHero(name);
+    requestAnimationFrame(() => panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
+  return (
+    <section className="card space-y-4 p-5">
+      <div>
+        <h2 className="font-semibold text-ink">พื้นหลังและภาพตัวละคร (ตามฮีโร่)</h2>
+        <p className="mt-1 text-xs text-ink-muted">
+          เลือกฮีโร่ แล้วเพิ่มภาพตัวละครและพื้นหลังของฮีโร่นั้น ลูกค้าจะเลือกฮีโร่ก่อน แล้วเห็นเฉพาะรูปของฮีโร่นั้น
+        </p>
+      </div>
+      <div ref={panelRef} className="scroll-mt-24 space-y-4">
+        <label className="block space-y-1 text-sm text-ink-muted">
+          <span>ฮีโร่</span>
+          <select value={hero} onChange={(e) => setHero(e.target.value)} className="input py-2.5 text-base font-semibold text-ink" aria-label="เลือกฮีโร่">
+            <option value="">— เลือกฮีโร่ —</option>
+            {names.map((n) => {
+              const list = ofHero(n);
+              const chars = list.filter((i) => i.kind === "HERO").length;
+              return (
+                <option key={n} value={n}>
+                  {n}
+                  {list.length ? ` · ตัวละคร ${chars} · พื้นหลัง ${list.length - chars}` : ""}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+        {hero ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <HeroSlot
+              kind="HERO"
+              title="ภาพตัวละคร"
+              hint="PNG พื้นใส ขอบใสถูกตัดให้เอง · บน iPad: แตะค้างที่ตัวละครในแอปรูปภาพ > คัดลอก แล้วกด วางรูป"
+              hero={hero}
+              items={mine.filter((i) => i.kind === "HERO")}
+            />
+            <HeroSlot
+              kind="BACKGROUND"
+              title="พื้นหลัง"
+              hint="ภาพแนวนอน จะถูกครอปให้พอดีส่วนหัวป้าย (1080×600)"
+              hero={hero}
+              items={mine.filter((i) => i.kind === "BACKGROUND")}
+            />
+          </div>
+        ) : (
+          <p className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-sm text-ink-muted">
+            เลือกฮีโร่ด้านบน หรือแตะชื่อในรายชื่อด้านล่าง
+          </p>
+        )}
+      </div>
+      <HeroRoster heroNames={names} items={items} selected={hero} onPick={pick} />
+    </section>
+  );
+}
+
+// One hero's characters or backgrounds: what is there, and a tile to add more.
+function HeroSlot({ kind, title, hint, hero, items }: { kind: "HERO" | "BACKGROUND"; title: string; hint: string; hero: string; items: Item[] }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [price, setPrice] = useState("0");
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const busyRef = useRef(false);
+  const character = kind === "HERO";
+  // New pictures are numbered after the highest number already used for this hero.
+  const nextNumber = () =>
+    items.reduce((max, i) => {
+      const m = i.name.match(/(\d+)\s*$/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, items.length) + 1;
+  const add = async (files: File[]) => {
+    if (busyRef.current || files.length === 0) return;
+    busyRef.current = true;
+    setNote(null);
+    const list = files.slice(0, 20);
+    const first = nextNumber();
+    let done = 0;
+    try {
+      for (const [i, file] of list.entries()) {
+        setBusy(`กำลังอัปโหลด ${i + 1}/${list.length}`);
+        const fd = new FormData();
+        fd.set("kind", kind);
+        fd.set("category", hero);
+        fd.set("price", price || "0");
+        fd.set("name", `${hero} ${first + i}`);
+        fd.append("images", await prepareImage(file, kind));
+        const r = await addShopItemsAction(null, fd).catch(() => null);
+        if (!r?.ok) {
+          setNote({ ok: false, text: `${r?.message ?? "อัปโหลดไม่สำเร็จ"} (เพิ่มแล้ว ${done} รูป)` });
+          return;
+        }
+        done++;
+      }
+      setNote({ ok: true, text: `เพิ่ม${title}แล้ว ${done} รูป` });
+    } finally {
+      busyRef.current = false;
+      setBusy("");
+    }
+  };
+  const paste = async () => {
+    try {
+      if (!navigator.clipboard?.read) {
+        setNote({ ok: false, text: "เบราว์เซอร์นี้วางรูปด้วยปุ่มไม่ได้ ให้แตะช่องนี้แล้วกด Ctrl+V หรือเลือกไฟล์" });
+        return;
+      }
+      const found: File[] = [];
+      for (const entry of await navigator.clipboard.read()) {
+        const type = entry.types.find((t) => t === "image/png") ?? entry.types.find((t) => t.startsWith("image/"));
+        if (type) found.push(new File([await entry.getType(type)], `${title}.png`, { type }));
+      }
+      if (found.length === 0) setNote({ ok: false, text: "ในคลิปบอร์ดไม่มีรูป ให้คัดลอกรูปก่อน" });
+      else await add(found);
+    } catch {
+      setNote({ ok: false, text: "วางรูปไม่สำเร็จ ลองอีกครั้ง หรือเลือกไฟล์แทน" });
+    }
+  };
+
+  return (
+    <div
+      tabIndex={-1}
+      onPaste={(event) => {
+        const pasted = Array.from(event.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+        if (pasted.length === 0) return;
+        event.preventDefault();
+        void add(pasted);
+      }}
+      className="space-y-2 rounded-xl border border-border bg-bg-soft/40 p-3 outline-none"
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-sm font-semibold text-ink">
+          {title} <span className="font-normal text-ink-muted">({items.length})</span>
+        </h3>
+        <button type="button" onClick={paste} disabled={Boolean(busy)} className="text-xs font-semibold text-violet-soft hover:underline">
+          วางรูป
+        </button>
+      </div>
+      <p className="text-[11px] text-ink-muted">{hint}</p>
+      <div className={`grid gap-2 ${character ? "grid-cols-3 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3"}`}>
+        {items.map((item) => (
+          <SlotPicture key={item.id} item={item} character={character} />
+        ))}
+        <button
+          type="button"
+          disabled={Boolean(busy)}
+          onClick={() => inputRef.current?.click()}
+          className={`flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-violet/50 bg-violet/5 p-2 text-violet-soft transition hover:border-violet ${
+            character ? "aspect-square" : "aspect-[1080/600]"
+          }`}
+        >
+          <Upload className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+          <span className="text-center text-xs font-semibold">{busy || "อัปโหลด"}</span>
+        </button>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        multiple
+        className="hidden"
+        aria-label={`เพิ่ม${title} ${hero}`}
+        onChange={(event) => {
+          void add(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
+      />
+      <label className="flex items-center gap-2 text-xs text-ink-muted">
+        ราคารูปที่จะเพิ่ม
+        <input
+          type="number"
+          min="0"
+          step="0.5"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          className="input w-20 py-1 text-sm"
+          aria-label={`ราคา${title}ที่จะเพิ่ม (โทเคน)`}
+        />
+        โทเคน/ครั้ง
+      </label>
+      {note ? <p className={`text-xs ${note.ok ? "text-emerald-400" : "text-rose-400"}`}>{note.text}</p> : null}
+    </div>
+  );
+}
+
+// A picture already in the shop: its price can be changed and it can be removed.
+function SlotPicture({ item, character }: { item: Item; character: boolean }) {
+  const [price, setPrice] = useState(String(item.priceCents / 100));
+  const [busy, start] = useTransition();
+  const save = () => {
+    if (Math.round(Number(price) * 100) === item.priceCents) return;
+    start(async () => {
+      const r = await updateShopItemAction(item.id, { name: item.name, category: item.category, price });
+      if (!r.ok) setPrice(String(item.priceCents / 100));
+    });
+  };
+  return (
+    <figure className={`relative overflow-hidden rounded-xl border border-border bg-card ${busy ? "opacity-60" : ""}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={item.imageUrl}
+        alt={item.name}
+        loading="lazy"
+        className={`w-full ${
+          character ? "aspect-square bg-[repeating-conic-gradient(#3332_0_25%,#0000_0_50%)] bg-[length:14px_14px] object-contain p-1" : "aspect-[1080/600] object-cover"
+        }`}
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          if (confirm(`ลบ "${item.name}"?`)) start(() => deleteShopItemAction(item.id));
+        }}
+        aria-label={`ลบ ${item.name}`}
+        className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-white hover:bg-rose-600"
+      >
+        <X className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden />
+      </button>
+      <figcaption className="flex items-center gap-1 px-1.5 py-1">
+        <span className="min-w-0 flex-1 truncate text-[11px] text-ink-muted">{item.name}</span>
+        <input
+          type="number"
+          min="0"
+          step="0.5"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+          aria-label={`ราคา ${item.name} (โทเคน)`}
+          title="ราคา (โทเคน)"
+          className="w-12 rounded-md border border-border bg-bg px-1 py-0.5 text-right text-[11px] text-ink"
+        />
+      </figcaption>
+    </figure>
+  );
+}
+
 // Every hero in the skin catalogue, with how many backgrounds and characters each
-// has in the shop. Tapping one sets it as the hero in the upload form above.
-function HeroRoster({ heroNames, items, onPick }: { heroNames: string[]; items: Item[]; onPick: (name: string) => void }) {
+// has in the shop. Tapping one opens that hero's pictures above.
+function HeroRoster({ heroNames, items, selected, onPick }: { heroNames: string[]; items: Item[]; selected: string; onPick: (name: string) => void }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "missing" | "done">("all");
   const counts = new Map<string, { bg: number; hero: number }>();
@@ -287,12 +477,10 @@ function HeroRoster({ heroNames, items, onPick }: { heroNames: string[]; items: 
       (filter === "all" || (filter === "missing" ? r.bg + r.hero === 0 : r.bg + r.hero > 0))
   );
   return (
-    <section className="card space-y-3 p-5">
+    <div className="space-y-3 border-t border-border pt-4">
       <div>
-        <h2 className="font-semibold text-ink">รายชื่อฮีโร่ทั้งหมด</h2>
-        <p className="mt-1 text-xs text-ink-muted">
-          มีรูปแล้ว {withPictures} จาก {rows.length} ฮีโร่ · แตะชื่อฮีโร่เพื่อเพิ่มพื้นหลังและตัวละครของฮีโร่นั้น (เลือกหมวดในฟอร์มด้านบนให้อัตโนมัติ)
-        </p>
+        <h3 className="text-sm font-semibold text-ink">รายชื่อฮีโร่ทั้งหมด</h3>
+        <p className="mt-1 text-xs text-ink-muted">มีรูปแล้ว {withPictures} จาก {rows.length} ฮีโร่ · แตะชื่อเพื่อเพิ่มหรือดูรูปของฮีโร่นั้น</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ค้นหาฮีโร่" className="input max-w-xs py-1.5" />
@@ -321,7 +509,10 @@ function HeroRoster({ heroNames, items, onPick }: { heroNames: string[]; items: 
               key={r.name}
               type="button"
               onClick={() => onPick(r.name)}
-              className={`rounded-xl border px-3 py-2 text-left transition hover:border-violet-soft ${empty ? "border-dashed border-border" : "border-border bg-bg-soft"}`}
+              aria-pressed={r.name === selected}
+              className={`rounded-xl border px-3 py-2 text-left transition hover:border-violet-soft ${
+                r.name === selected ? "border-violet ring-2 ring-violet/30" : empty ? "border-dashed border-border" : "border-border bg-bg-soft"
+              }`}
             >
               <span className="block truncate font-names text-sm font-bold text-ink">{r.name}</span>
               <span className={`block text-xs ${empty ? "text-ink-muted" : "text-violet-soft"}`}>
@@ -332,7 +523,7 @@ function HeroRoster({ heroNames, items, onPick }: { heroNames: string[]; items: 
         })}
         {shown.length === 0 ? <p className="col-span-full py-4 text-center text-sm text-ink-muted">ไม่พบฮีโร่</p> : null}
       </div>
-    </section>
+    </div>
   );
 }
 

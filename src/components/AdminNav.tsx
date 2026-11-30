@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Image as ImageIcon, KeyRound, LayoutDashboard, LayoutGrid, ReceiptText, Settings, Shapes, Users, type LucideIcon } from "lucide-react";
+import { Image as ImageIcon, KeyRound, LayoutDashboard, LayoutGrid, LayoutTemplate, ReceiptText, Settings, Shapes, Users, type LucideIcon } from "lucide-react";
 
 type Item = { href: string; label: string; icon: LucideIcon; badge?: "payments" };
 
@@ -52,6 +52,11 @@ const GROUPS: { title: string; items: Item[] }[] = [
         href: "/admin/decorations",
         label: "อุปกรณ์เสริม",
         icon: Shapes,
+      },
+      {
+        href: "/admin/templates",
+        label: "เทมเพลตป้าย",
+        icon: LayoutTemplate,
       },
     ],
   },

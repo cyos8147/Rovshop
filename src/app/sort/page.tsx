@@ -5,6 +5,7 @@ import { getWallet } from "@/lib/wallet";
 import { getSettings } from "@/lib/settings";
 import { isShopKind, type ShopKind } from "@/lib/shop";
 import { loadDecorations } from "@/lib/decoration-data";
+import { loadTemplates } from "@/lib/template-data";
 
 export const metadata: Metadata = {
   title: "เรียงสกินทำป้าย Rov",
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SortPage() {
-  const [heroes, wallet, settings, shop, decorations] = await Promise.all([
+  const [heroes, wallet, settings, shop, decorations, templates] = await Promise.all([
     prisma.hero.findMany({
       orderBy: { name: "asc" },
       select: {
@@ -29,6 +30,7 @@ export default async function SortPage() {
       select: { id: true, kind: true, name: true, category: true, imageUrl: true, priceCents: true },
     }),
     loadDecorations(),
+    loadTemplates(),
   ]);
 
   const skinCount = heroes.reduce((sum, hero) => sum + hero.skins.length, 0);
@@ -48,6 +50,7 @@ export default async function SortPage() {
         heroes={heroes}
         shop={shop.filter((i): i is typeof i & { kind: ShopKind } => isShopKind(i.kind))}
         decorations={decorations}
+        templates={templates.map(({ active: _a, sortOrder: _s, ...t }) => t)}
         watermark={{ text: "ทำป้ายที่", brand: "OSCAR", suffix: "Gaming images" }}
         wallet={{
           state: wallet.state,

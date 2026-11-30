@@ -1,4 +1,4 @@
-import { drawTemplateGrid, drawTemplateHeader, isTemplate, templateHeight, type TemplateKey } from "@/lib/banner-template";
+import { drawTemplateGrid, drawTemplateHeader, templateHeaderHeight, type ReadyTemplate } from "@/lib/banner-template";
 import type { ShopPick } from "@/lib/shop";
 import type { DecorationPick } from "@/lib/decorations";
 // Client-side banner renderer for the skin sorter. Everything is drawn on a
@@ -276,8 +276,8 @@ export function tint(hex: string, amount: number) {
 export type BannerDesign = {
   info: BannerInfo;
   theme: BannerThemeKey;
-  // A ready-made banner ("ป้ายสำเร็จรูป"): its fixed header is drawn instead of the free-form one.
-  template?: TemplateKey | null;
+  // A ready-made banner ("ป้ายสำเร็จรูป"): its designed header is drawn instead of the free-form one.
+  template?: ReadyTemplate | null;
   showNames: boolean;
   // Header picture the visitor uploaded (cropped data URL), or null.
   background: string | null;
@@ -854,9 +854,8 @@ export const BANNER_WIDTH = 1080;
 export const BANNER_HEADER_HEIGHT = 600;
 export const MAX_HEADER_EXTRA = 240;
 // The header's height for a design: 600px, plus what AI arrange added.
-export function headerHeight(design: { headerExtra?: number; template?: TemplateKey | null; featured?: string[] }) {
-  // A ready-made banner always shows its showcase band (the top skins when none are picked).
-  if (isTemplate(design.template)) return templateHeight(design.template, 1);
+export function headerHeight(design: { headerExtra?: number; template?: ReadyTemplate | null }) {
+  if (design.template) return templateHeaderHeight(design.template, BANNER_WIDTH);
   return BANNER_HEADER_HEIGHT + Math.min(MAX_HEADER_EXTRA, Math.max(0, Math.round(design.headerExtra ?? 0)));
 }
 const WIDTH = BANNER_WIDTH;
@@ -1482,6 +1481,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
   const decorationImages = Promise.all(decorations.map((d) => loadImage(d.imageUrl)));
   const shopHeroes = design.items?.heroes ?? [];
   const heroImages = Promise.all(shopHeroes.map((h) => loadImage(h.imageUrl)));
+  const templateArt = design.template ? loadImage(design.template.imageUrl) : Promise.resolve(null);
   const [bgImage, frameImage, ...images] = await Promise.all([
     shopBg ? loadImage(shopBg) : design.background ? loadImage(design.background) : null,
     design.items?.frame ? loadImage(design.items.frame.imageUrl) : null,
@@ -1535,16 +1535,18 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     .map((img, i) => ({ d: decorations[i], img }))
     .filter((x): x is { d: DecorationPick; img: HTMLImageElement } => Boolean(x.img));
   const featuredCards = featured.map((i) => ({ skin: skins[i], img: images[i] ?? null }));
-  const boxes = isTemplate(design.template)
+  // Ready-made: the highlighted skins fill the card slots first, then the rest in order.
+  const cardList = [...featuredCards, ...skins.map((skin, i) => ({ skin, img: images[i] ?? null })).filter((c) => !featuredCards.some((f) => f.skin.id === c.skin.id))];
+  const boxes = design.template
     ? (drawTemplateHeader(
         ctx,
         design.template,
-        { design, skins, font, background: bgImage, characters: heroes.map((h) => h.img), decorations: extras, featured: featuredCards.length ? featuredCards : skins.slice(0, 4).map((skin, i) => ({ skin, img: images[i] ?? null })), skinImages: images },
+        { design, skins, font, art: await templateArt, characters: heroes.map((h) => h.img), decorations: extras, cards: cardList },
         WIDTH
       ),
       [])
     : drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras, featuredCards, options.sceneOnly);
-  if (frameImage && !isTemplate(design.template)) drawFrame(ctx, frameImage, headerH);
+  if (frameImage && !design.template) drawFrame(ctx, frameImage, headerH);
 
   // Skin grid
   const nameSize = Math.max(12, Math.min(34, Math.round(tileW * 0.115)));
@@ -1600,7 +1602,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.restore();
     ctx.textAlign = "left";
   });
-  if (isTemplate(design.template)) drawTemplateGrid(ctx, skins.length, cols, gridTop, tileH, WIDTH);
+  if (design.template) drawTemplateGrid(ctx, skins.length, cols, gridTop, tileH, WIDTH);
 
 
   if (skins.length === 0 && decorations.length === 0) {

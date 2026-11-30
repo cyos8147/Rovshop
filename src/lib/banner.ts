@@ -1010,7 +1010,9 @@ function drawRuns(
   weight = 700,
   outline: string | null = null,
   // 0 = plain; up to 1 = a strong glow in the text's own colour plus a metallic shine.
-  aura = 0
+  aura = 0,
+  // A wide soft shadow around the letters (big text), so it reads over a busy picture.
+  halo = false
 ) {
   let s = size;
   const measure = () => {
@@ -1022,6 +1024,24 @@ function drawRuns(
     return w;
   };
   while (s > 22 && measure() > maxW) s -= 2;
+  if (halo) {
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.shadowColor = textGlow;
+    ctx.shadowBlur = s * 0.4;
+    ctx.fillStyle = textGlow;
+    let hx = x;
+    for (let pass = 0; pass < 2; pass++) {
+      hx = x;
+      for (const r of runs) {
+        ctx.font = `${weight} ${Math.round(s * (r.scale ?? 1))}px ${font}`;
+        ctx.fillText(r.text, hx, y);
+        hx += ctx.measureText(r.text).width;
+      }
+    }
+    ctx.restore();
+  }
   const glow = aura * auraScale;
   if (glow > 0) {
     // Aura: the text blurred in its own colour, twice (wide and close), behind the letters.
@@ -1164,7 +1184,7 @@ function drawHeader(
     }
   };
   const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number, aura = 0): Rect => {
-    const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight, null, aura);
+    const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight, null, aura, size >= 80);
     return { x, y: y - size * 1.05, w: end - x, h: size * 1.35 };
   };
 
@@ -1614,33 +1634,74 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
   const kills = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) === "KILL");
   const smalls = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) !== "KILL");
 
+  // Safe area: a frame from the shop decorates the edges and corners, so keep clear of them.
+  const framed = Boolean(design.items?.frame);
+  const L = framed ? 66 : PAD;
+  const T = framed ? 46 : 24;
+  const R = W - (framed ? 50 : 20);
+  const B = H - (framed ? 42 : 16);
+
   // Text column
   const featuredBox = byKey.get("featured");
   const colRight = featuredBox ? W * 0.52 : W * 0.62;
-  const maxW = colRight - PAD;
-  let top = 26;
+  const maxW = colRight - L;
+  let top = T;
   for (const key of ["code", "title", "stats", "chips"] as const) {
     const b = byKey.get(key);
     if (!b) continue;
     const s = Math.min(1, maxW / b.w);
-    put(b, PAD, top, s);
+    put(b, L, top, s);
     top += b.h * s + 2;
   }
-  let bottom = H - 16;
+  let bottom = B;
   for (const key of ["detail", "price", "installment"] as const) {
     const b = byKey.get(key);
     if (!b) continue;
     const s = Math.min(1, maxW / b.w);
     bottom -= b.h * s;
-    put(b, PAD, bottom, s);
+    put(b, L, bottom, s);
     bottom -= 2;
   }
   const band = { top: top + 10, bottom: bottom - 10 };
+
+  // Buttons: a row in the left column under the title (with the kill banners:
+  // they are the ID's items), big enough to see. Too little room there: top right.
+  let buttonsTopRight = 0;
+  if (smalls.length) {
+    const gap = 8;
+    const bandH = band.bottom - band.top;
+    let size = 124;
+    let perRow = Math.max(1, Math.floor((maxW + gap) / (size + gap)));
+    let rows = Math.ceil(smalls.length / perRow);
+    const room = kills.length ? bandH * 0.5 : bandH;
+    if (rows * (size + gap) > room) {
+      size = Math.max(84, Math.floor(room / rows - gap));
+      perRow = Math.max(1, Math.floor((maxW + gap) / (size + gap)));
+      rows = Math.ceil(smalls.length / perRow);
+    }
+    if (rows * (size + gap) <= Math.max(room, 84 + gap)) {
+      smalls.forEach((b, i) => {
+        const s = Math.min(size / b.w, size / b.h);
+        put(b, L + (i % perRow) * (size + gap) + (size - b.w * s) / 2, band.top + Math.floor(i / perRow) * (size + gap) + (size - b.h * s) / 2, s);
+      });
+      band.top += rows * (size + gap);
+    } else {
+      size = 112;
+      perRow = Math.max(1, Math.floor((R - colRight + gap) / (size + gap)));
+      smalls.forEach((b, i) => {
+        const row = Math.floor(i / perRow);
+        const inRow = Math.min(perRow, smalls.length - row * perRow);
+        const s = Math.min(size / b.w, size / b.h);
+        put(b, R - (inRow - (i % perRow)) * (size + gap) + gap + (size - b.w * s) / 2, T + row * (size + gap) + (size - b.h * s) / 2, s);
+      });
+      buttonsTopRight = Math.ceil(smalls.length / perRow) * (size + gap);
+    }
+  }
   const bandH = band.bottom - band.top;
 
-  // Kill banners in the gap, in one or two columns, as large as fits (up to 360px wide).
+  // Kill banners in the rest of the gap, in one or two columns, as large as fits (up to 360px wide).
   let leftGapUsed = false;
-  if (kills.length && bandH >= 70) {
+  if (kills.length && bandH >= 50) {
     const gap = 10;
     let best = { cols: 1, w: 0 };
     for (let cols = 1; cols <= 2; cols++) {
@@ -1653,7 +1714,7 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       const w = Math.min(cellW, (bandH - (rows - 1) * gap) / ratio);
       if (w > best.w) best = { cols, w };
     }
-    if (best.w >= 140) {
+    if (best.w >= 120) {
       const rows = Math.ceil(kills.length / best.cols);
       const rowH = Array.from({ length: rows }, (_, r) =>
         Math.max(...kills.slice(r * best.cols, r * best.cols + best.cols).map((b) => (b.h / b.w) * best.w))
@@ -1663,7 +1724,7 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       for (let r = 0; r < rows; r++) {
         kills.slice(r * best.cols, r * best.cols + best.cols).forEach((b, c) => {
           const s = best.w / b.w;
-          put(b, PAD + c * (best.w + gap), y + (rowH[r] - b.h * s) / 2, s);
+          put(b, L + c * (best.w + gap), y + (rowH[r] - b.h * s) / 2, s);
         });
         y += rowH[r] + gap;
       }
@@ -1676,28 +1737,14 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
     const cellW = (maxW - (pics.length - 1) * gap) / pics.length;
     pics.forEach((b, i) => {
       const s = Math.min(cellW / b.w, bandH / b.h, 1.4);
-      put(b, PAD + i * (cellW + gap), band.top + (bandH - b.h * s) / 2, s);
+      put(b, L + i * (cellW + gap), band.top + (bandH - b.h * s) / 2, s);
     });
   }
 
-  // Small accessories: one row in the top-right corner.
-  if (smalls.length) {
-    const size = 100;
-    const gap = 4;
-    const perRow = Math.max(1, Math.floor((W - 20 - colRight + gap) / (size + gap)));
-    smalls.forEach((b, i) => {
-      const row = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, smalls.length - row * perRow);
-      const k = i % perRow;
-      const s = Math.min(size / b.w, size / b.h);
-      const x = W - 20 - (inRow - k) * (size + gap) + gap + (size - b.w * s) / 2;
-      put(b, x, 20 + row * (size + gap) + (size - b.h * s) / 2, s);
-    });
-  }
-  // Highlighted skins: in the bottom-right of the space right of the text, below
-  // the buttons, never bigger than the chosen card size (so other parts keep room).
+  // Highlighted skins: in the bottom-right of the space right of the left column,
+  // never bigger than the chosen card size (so other parts keep room).
   if (featuredBox) {
-    let textRight = PAD + 200;
+    let textRight = L + 200;
     for (const b of boxes) {
       const p = layout[b.key];
       if (!p || b.key.startsWith("chr-") || b.key === "featured") continue;
@@ -1705,9 +1752,8 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
       if (left < W * 0.4) textRight = Math.max(textRight, left + b.w * p.scale);
     }
     const x0 = Math.min(W * 0.58, Math.max(W * 0.4, textRight + 28));
-    const perRow = Math.max(1, Math.floor((W - 20 - colRight + 4) / 104));
-    const y0 = smalls.length ? 20 + Math.ceil(smalls.length / perRow) * 104 + 4 : 24;
-    const region = { x: x0, y: y0, w: W - 20 - x0, h: H - 20 - y0 };
+    const y0 = T + buttonsTopRight;
+    const region = { x: x0, y: y0, w: R - x0, h: B - y0 };
     const s = Math.min(1, region.w / featuredBox.w, region.h / featuredBox.h);
     put(featuredBox, region.x + region.w - featuredBox.w * s, region.y + region.h - featuredBox.h * s, s);
   }

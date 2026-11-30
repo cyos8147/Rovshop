@@ -156,3 +156,51 @@
     }
   }
 }
+
+/* Home "AI จัดเรียง" demo: parts go from scattered (0-30%) to tidy (45-90%), then repeat.
+   (Plain CSS, outside Tailwind's layers, so none of it is dropped.) */
+.ai-demo .ai-part {
+  animation-duration: 7s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.ai-demo .ai-p1 { animation-name: ai-p1; }
+.ai-demo .ai-p2 { animation-name: ai-p2; }
+.ai-demo .ai-p3 { animation-name: ai-p3; }
+.ai-demo .ai-p4 { animation-name: ai-p4; }
+.ai-demo .ai-p5 { animation-name: ai-p5; }
+.ai-demo .ai-p6 { animation-name: ai-p6; }
+.ai-demo .ai-p7 { animation-name: ai-p7; }
+.ai-demo .ai-p8 { animation-name: ai-p8; }
+.ai-demo .ai-p9 { animation-name: ai-p9; }
+.ai-demo .ai-p10 { animation-name: ai-p10; }
+.ai-demo .ai-sweep { animation: ai-sweep 7s ease-in-out infinite; }
+.ai-demo .ai-badge-busy { animation: ai-busy 7s step-end infinite; }
+.ai-demo .ai-badge-done { animation: ai-done 7s step-end infinite; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .ai-demo .ai-part { animation-play-state: paused; animation-delay: -4.2s; }
+  .ai-demo .ai-sweep { display: none; }
+  .ai-demo .ai-badge-busy { animation: none; opacity: 0; }
+  .ai-demo .ai-badge-done { animation: none; opacity: 1; }
+}
+@keyframes ai-sweep { 0%, 28% { left: -40%; opacity: 0; } 30% { opacity: 1; } 44% { left: 110%; opacity: 1; } 45%, 100% { left: 110%; opacity: 0; } }
+@keyframes ai-busy { 0%, 44% { opacity: 1; } 45%, 99% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes ai-done { 0%, 44% { opacity: 0; } 45%, 99% { opacity: 1; } 100% { opacity: 0; } }
+/* left/top in %, scattered -> tidy */
+@keyframes ai-p1 { 0%, 30% { left: 38%; top: 40%; transform: rotate(-8deg); } 45%, 90% { left: 5%; top: 7%; transform: none; } 100% { left: 38%; top: 40%; transform: rotate(-8deg); } }
+@keyframes ai-p2 { 0%, 30% { left: 60%; top: 72%; transform: rotate(6deg); } 45%, 90% { left: 5%; top: 21%; transform: none; } 100% { left: 60%; top: 72%; transform: rotate(6deg); } }
+@keyframes ai-p3 { 0%, 30% { left: 46%; top: 12%; transform: rotate(10deg); } 45%, 90% { left: 5%; top: 47%; transform: none; } 100% { left: 46%; top: 12%; transform: rotate(10deg); } }
+@keyframes ai-p4 { 0%, 30% { left: 10%; top: 60%; transform: rotate(-12deg); } 45%, 90% { left: 26%; top: 47%; transform: none; } 100% { left: 10%; top: 60%; transform: rotate(-12deg); } }
+@keyframes ai-p5 { 0%, 30% { left: 30%; top: 28%; } 45%, 90% { left: 5%; top: 33%; } 100% { left: 30%; top: 28%; } }
+@keyframes ai-p6 { 0%, 30% { left: 70%; top: 20%; } 45%, 90% { left: 13%; top: 33%; } 100% { left: 70%; top: 20%; } }
+@keyframes ai-p7 { 0%, 30% { left: 52%; top: 50%; transform: rotate(4deg) scale(0.85); } 45%, 90% { left: 5%; top: 76%; transform: none; } 100% { left: 52%; top: 50%; transform: rotate(4deg) scale(0.85); } }
+@keyframes ai-p8 { 0%, 30% { left: 18%; top: 14%; transform: rotate(-14deg); } 45%, 90% { left: 60%; top: 50%; transform: none; } 100% { left: 18%; top: 14%; transform: rotate(-14deg); } }
+@keyframes ai-p9 { 0%, 30% { left: 80%; top: 55%; transform: rotate(12deg); } 45%, 90% { left: 72%; top: 50%; transform: none; } 100% { left: 80%; top: 55%; transform: rotate(12deg); } }
+@keyframes ai-p10 { 0%, 30% { left: 64%; top: 30%; transform: rotate(-6deg); } 45%, 90% { left: 84%; top: 50%; transform: none; } 100% { left: 64%; top: 30%; transform: rotate(-6deg); } }
+
+/* The AI arrange button: a light sweep every few seconds. */
+.ai-cta-shine {
+  animation: ai-cta-shine 3.2s ease-in-out infinite;
+}
+@keyframes ai-cta-shine { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(360%); } }

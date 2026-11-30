@@ -9,7 +9,8 @@ import { memberBanners, type PurchasedBanner } from "@/lib/purchases";
 import { prisma } from "@/lib/prisma";
 import { HeroEmblem } from "@/components/HeroEmblem";
 import { HeroBackdrop } from "@/components/HeroBackdrop";
-import { ArrowRight, Check, ChevronRight, Layers, ShieldCheck } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Layers, ShieldCheck, Sparkles } from "lucide-react";
+import { AiArrangeDemo } from "@/components/AiArrangeDemo";
 
 const STEPS = [
   {
@@ -39,6 +40,7 @@ const STEPS = [
 ];
 
 const FEATURES = [
+  "AI จัดเรียงป้ายให้สวยอัตโนมัติ กดครั้งเดียว",
   "พื้นหลัง ตัวละคร และกรอบสวย ๆ ให้เลือกในร้าน",
   "ลากย้าย ถ่างนิ้วย่อ/ขยาย ตัวหนังสือและรูปได้อิสระ",
   "แปะรูปหน้าข้อมูลผู้เล่นจากเกมลงป้ายได้",
@@ -132,7 +134,15 @@ export default async function HomePage() {
                 </span>
               </span>
             </h1>
-            <p className="mt-8 text-2xl font-bold leading-snug text-ink sm:text-3xl">ทำป้ายสกิน Rov เสร็จในไม่กี่นาที</p>
+            <Link
+              href="/sort"
+              className="mt-7 inline-flex items-center gap-2 rounded-full border border-violet/40 bg-violet/10 py-1 pl-1 pr-3 text-sm font-semibold text-violet-soft transition hover:bg-violet/15"
+            >
+              <span className="rounded-full bg-gradient-to-r from-[#5b2fe0] to-[#b05cff] px-2 py-0.5 text-[11px] font-bold text-white">ใหม่</span>
+              <Sparkles className="h-4 w-4" strokeWidth={2} aria-hidden />
+              AI จัดเรียงป้ายให้อัตโนมัติ ในคลิกเดียว
+            </Link>
+            <p className="mt-4 text-2xl font-bold leading-snug text-ink sm:text-3xl">ทำป้ายสกิน Rov เสร็จในไม่กี่นาที</p>
             <p className="mx-auto mt-3 max-w-md text-ink-muted md:mx-0">
               เลือกสกิน เลือกพื้นหลัง ใส่ข้อมูลไอดี แล้วได้ภาพเดียวพร้อมโพสต์ ภาพคมชัด ใช้ได้ทั้งมือถือและคอม
             </p>
@@ -175,6 +185,43 @@ export default async function HomePage() {
               </p>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* The AI arrange button, the headline feature */}
+      <section className="relative overflow-hidden border-b border-border">
+        <div aria-hidden className="pointer-events-none absolute -left-24 top-1/2 h-80 w-80 -translate-y-1/2 rounded-full bg-violet/15 blur-3xl" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:py-16 lg:grid-cols-[1fr_560px]">
+          <div className="text-center lg:text-left">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5b2fe0] to-[#b05cff] px-3 py-1 text-xs font-bold text-white">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+              จุดเด่นของ OSCAR
+            </p>
+            <h2 className="mt-4 text-3xl font-bold leading-tight text-ink sm:text-4xl">
+              AI จัดเรียงป้ายให้
+              <span className="block bg-gradient-to-r from-[#6d3ff0] to-[#b05cff] bg-clip-text text-transparent">สวยในคลิกเดียว</span>
+            </h2>
+            <p className="mx-auto mt-4 max-w-lg text-ink-muted lg:mx-0">
+              ใส่ข้อมูลไอดี ป้ายคิล ปุ่ม และสกินไฮไลท์เท่าไหร่ก็ได้ แล้วกดปุ่มเดียว ระบบจัดทุกชิ้นให้เป็นระเบียบ ไม่ทับกัน
+              ตัวหนังสือชัด เว้นขอบกรอบให้เอง ไม่ชอบก็กดย้อนได้ ใช้ฟรีไม่จำกัด
+            </p>
+            <ul className="mx-auto mt-6 grid w-fit gap-2 text-left text-sm text-ink lg:mx-0">
+              {["จัดตัวหนังสือ ราคา และไอเทมให้อ่านง่าย", "วางป้ายคิล ปุ่ม และการ์ดไฮไลท์ไม่ให้ทับกัน", "ข้อมูลเยอะแค่ไหนก็ย่อให้พอดีป้าย"].map((t) => (
+                <li key={t} className="flex items-center gap-2">
+                  <Check className="h-4 w-4 shrink-0 text-violet-soft" strokeWidth={2.5} aria-hidden />
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/sort"
+              className="mt-7 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#5b2fe0] via-[#7c4dff] to-[#b05cff] px-6 py-3 font-semibold text-white shadow-[0_12px_28px_-12px_rgba(109,63,240,0.9)] ring-1 ring-inset ring-white/25 transition hover:brightness-110"
+            >
+              <Sparkles className="h-5 w-5" strokeWidth={2} aria-hidden />
+              ลองให้ AI จัดป้ายเลย
+            </Link>
+          </div>
+          <AiArrangeDemo />
         </div>
       </section>
 

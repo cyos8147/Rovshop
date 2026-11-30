@@ -6,11 +6,11 @@ import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { CircleHelp, History, House, ImagePlus, LogIn, LogOut, Menu, Tag, X, type LucideIcon } from "lucide-react";
 
-type Item = { href: string; label: string; icon: LucideIcon; match: (p: string) => boolean };
+type Item = { href: string; label: string; icon: LucideIcon; match: (p: string) => boolean; ai?: boolean };
 
 const ITEMS: Item[] = [
   { href: "/", label: "หน้าหลัก", icon: House, match: (p) => p === "/" },
-  { href: "/sort", label: "ทำป้าย", icon: ImagePlus, match: (p) => p.startsWith("/sort") },
+  { href: "/sort", label: "ทำป้าย", icon: ImagePlus, match: (p) => p.startsWith("/sort"), ai: true },
   { href: "/#pricing", label: "ราคา", icon: Tag, match: () => false },
   { href: "/faq", label: "คำถาม", icon: CircleHelp, match: (p) => p.startsWith("/faq") },
 ];
@@ -22,6 +22,18 @@ const HISTORY: Item = {
   match: (p) => p.startsWith("/account/history"),
 };
 const LOGIN: Item = { href: "/login", label: "เข้าสู่ระบบ", icon: LogIn, match: (p) => p.startsWith("/login") };
+
+// Small "AI" tag that advertises the AI arrange button next to "ทำป้าย".
+function AiTag({ className = "" }: { className?: string }) {
+  return (
+    <span
+      aria-label="มี AI จัดเรียง"
+      className={`rounded-full bg-gradient-to-r from-[#5b2fe0] to-[#b05cff] px-1.5 py-px text-[9px] font-bold leading-tight text-white shadow-[0_2px_8px_-2px_rgba(109,63,240,0.9)] ${className}`}
+    >
+      AI
+    </span>
+  );
+}
 
 // Icon-over-label menu in the middle of the header (tablets and up), and a
 // folding menu on phones.
@@ -47,7 +59,10 @@ export function NavLinks({ guest = false, member = false }: { guest?: boolean; m
                 active ? "font-semibold text-violet-soft" : "text-ink-muted hover:text-ink"
               }`}
             >
-              <item.icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
+              <span className="relative">
+                <item.icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
+                {item.ai ? <AiTag className="absolute -right-5 -top-2" /> : null}
+              </span>
               <span className="whitespace-nowrap">{item.label}</span>
               {active ? <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-violet" /> : null}
             </Link>
@@ -78,6 +93,7 @@ export function NavLinks({ guest = false, member = false }: { guest?: boolean; m
               >
                 <item.icon className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
                 {item.label}
+                {item.ai ? <AiTag className="ml-auto" /> : null}
               </Link>
             ))}
             {guest ? null : (

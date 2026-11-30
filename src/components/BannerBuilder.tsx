@@ -64,6 +64,7 @@ type SetDesign = (update: (design: BannerDesign) => BannerDesign) => void;
 // --- Preview --------------------------------------------------------------------
 
 const TOOLS_KEY = "oscar-tools-open";
+const AI_TIP_KEY = "oscar-ai-tip-seen";
 
 // Editing toolbar styles.
 const TOOL_BTN =
@@ -227,6 +228,24 @@ export function BannerPreview({
   // place them neatly (see smartLayout). Takes a short moment on purpose so the
   // change reads as the arrangement being worked out.
   const [arranging, setArranging] = useState(false);
+  // First visit: a small tip points at the AI button until it is used or closed.
+  const [aiTip, setAiTip] = useState(false);
+  const [aiDone, setAiDone] = useState(false);
+  useEffect(() => {
+    try {
+      if (setDesign && !window.localStorage.getItem(AI_TIP_KEY)) setAiTip(true);
+    } catch {
+      // storage blocked: no tip
+    }
+  }, [setDesign]);
+  const dismissAiTip = () => {
+    setAiTip(false);
+    try {
+      window.localStorage.setItem(AI_TIP_KEY, "1");
+    } catch {
+      // storage blocked
+    }
+  };
   // The move/size panel can be folded away to save scrolling (remembered in this browser).
   const [toolsOpen, setToolsOpen] = useState(true);
   useEffect(() => {
@@ -262,6 +281,8 @@ export function BannerPreview({
       remember();
       setSelected(null);
       setDesign((d) => ({ ...d, layout: next }));
+      setAiDone(true);
+      window.setTimeout(() => setAiDone(false), 2600);
     } finally {
       setArranging(false);
     }
@@ -396,16 +417,38 @@ export function BannerPreview({
               <RotateCcw className="h-4 w-4" strokeWidth={2} aria-hidden />
               <span>รีเซ็ต</span>
             </button>
-            <button
-              type="button"
-              disabled={arranging}
-              onClick={() => void autoArrange()}
-              title="จัดตัวหนังสือ ป้ายคิล ตัวละคร และปุ่มให้เป็นระเบียบ ไม่ทับกัน"
-              className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5b2fe0] via-[#7c4dff] to-[#b05cff] px-3.5 text-xs font-semibold text-white shadow-[0_8px_20px_-10px_rgba(109,63,240,0.9)] ring-1 ring-inset ring-white/25 transition hover:brightness-110 disabled:opacity-80"
-            >
-              <Sparkles className={`h-4 w-4 ${arranging ? "animate-spin" : ""}`} strokeWidth={2} aria-hidden />
-              {arranging ? "AI กำลังจัดเรียง…" : "AI จัดเรียงให้อัตโนมัติ"}
-            </button>
+            <span className="relative ml-auto">
+              <button
+                type="button"
+                disabled={arranging}
+                onClick={() => {
+                  dismissAiTip();
+                  void autoArrange();
+                }}
+                title="จัดตัวหนังสือ ป้ายคิล ตัวละคร และปุ่มให้เป็นระเบียบ ไม่ทับกัน"
+                className="ai-cta relative inline-flex h-9 items-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-[#5b2fe0] via-[#7c4dff] to-[#b05cff] px-3.5 text-xs font-semibold text-white shadow-[0_8px_22px_-8px_rgba(124,77,255,0.95)] ring-1 ring-inset ring-white/30 transition hover:brightness-110 disabled:opacity-80"
+              >
+                <span aria-hidden className="ai-cta-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent motion-reduce:hidden" />
+                <Sparkles className={`relative h-4 w-4 ${arranging ? "animate-spin" : ""}`} strokeWidth={2} aria-hidden />
+                <span className="relative">{arranging ? "AI กำลังจัดเรียง…" : "AI จัดเรียงให้อัตโนมัติ"}</span>
+              </button>
+              <span className="pointer-events-none absolute -right-1.5 -top-2 rounded-full bg-[#f5c451] px-1.5 text-[9px] font-bold leading-4 text-[#2a1b05] shadow">
+                แนะนำ
+              </span>
+              {aiTip ? (
+                // First visit: point at the button.
+                <span className="absolute right-0 top-full z-20 mt-2 w-60 rounded-xl bg-[#1d1240] p-3 text-left text-xs text-white shadow-xl ring-1 ring-violet/50">
+                  <span aria-hidden className="absolute -top-1.5 right-8 h-3 w-3 rotate-45 bg-[#1d1240] ring-1 ring-violet/50 [clip-path:polygon(0_0,100%_0,0_100%)]" />
+                  <span className="block font-semibold">✨ ลองกดดู!</span>
+                  <span className="mt-1 block leading-relaxed text-white/80">
+                    AI จัดตัวหนังสือ ป้ายคิล ปุ่ม และการ์ดให้สวยในคลิกเดียว ไม่ชอบกด &quot;ย้อน&quot; ได้
+                  </span>
+                  <button type="button" onClick={dismissAiTip} className="mt-2 text-[11px] font-semibold text-[#c9b6ff] underline">
+                    เข้าใจแล้ว
+                  </button>
+                </span>
+              ) : null}
+            </span>
           </div>
 
           {toolsOpen ? (
@@ -505,6 +548,12 @@ export function BannerPreview({
         </div>
       ) : null}
       <div className="relative">
+        {aiDone ? (
+          <span className="pointer-events-none absolute left-1/2 top-3 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#5b2fe0] to-[#b05cff] px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg">
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+            AI จัดเรียงให้แล้ว · ไม่ชอบกด &quot;ย้อน&quot;
+          </span>
+        ) : null}
         <canvas ref={canvasRef} className="block h-auto w-full rounded-lg" />
         {editable ? (
           // Covers the header only, so the rest of the preview still scrolls on a phone.

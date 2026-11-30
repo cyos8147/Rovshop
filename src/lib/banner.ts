@@ -255,6 +255,8 @@ export function isLightTheme(key: BannerThemeKey) {
 let textGlow = "rgba(0,0,0,0.8)";
 // Set per render from design.auraLevel: 0 = no glow (the default), up to 1 = full.
 let auraScale = 0;
+// Set per render from design.style.
+let styleKey: BannerStyle = "classic";
 
 // A colour moved toward white (amount > 0) or black (amount < 0).
 function tint(hex: string, amount: number) {
@@ -272,9 +274,22 @@ function tint(hex: string, amount: number) {
 }
 
 // Everything the visitor can design (as opposed to what is being sold).
+// The look of the header and grid on top of the colour theme: plates behind the big
+// text, a border around the header and lines between the skins.
+export const BANNER_STYLES = {
+  classic: "คลาสสิก",
+  plaque: "แผ่นทอง",
+  noir: "นัวร์ขาวดำ",
+  arena: "อารีน่า",
+  poster: "นิตยสาร",
+} as const;
+export type BannerStyle = keyof typeof BANNER_STYLES;
+
 export type BannerDesign = {
   info: BannerInfo;
   theme: BannerThemeKey;
+  // Header look (plates, border, grid lines); none = classic.
+  style?: BannerStyle;
   showNames: boolean;
   // Header picture the visitor uploaded (cropped data URL), or null.
   background: string | null;
@@ -1105,6 +1120,207 @@ function drawRuns(
   return cx;
 }
 
+// --- Header looks (design.style) ----------------------------------------------
+
+// Width of a line of runs at the size drawRuns will end up using.
+function measureRuns(ctx: CanvasRenderingContext2D, runs: Run[], size: number, maxW: number, font: string, weight: number) {
+  let s = size;
+  const measure = () => {
+    let w = 0;
+    for (const r of runs) {
+      ctx.font = `${weight} ${Math.round(s * (r.scale ?? 1))}px ${font}`;
+      w += ctx.measureText(r.text).width;
+    }
+    return w;
+  };
+  let w = measure();
+  while (s > 22 && w > maxW) {
+    s -= 2;
+    w = measure();
+  }
+  return { w, s };
+}
+
+function slantPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, skew: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + skew, y);
+  ctx.lineTo(x + w + skew, y);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+}
+
+// The plate behind the big title and the price.
+function drawPlate(ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }, theme: (typeof BANNER_THEMES)[BannerThemeKey]) {
+  ctx.save();
+  if (styleKey === "plaque") {
+    roundRect(ctx, r.x, r.y, r.w, r.h, 16);
+    const fill = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    fill.addColorStop(0, "rgba(12,9,22,0.82)");
+    fill.addColorStop(1, "rgba(12,9,22,0.6)");
+    ctx.fillStyle = fill;
+    ctx.shadowColor = "rgba(0,0,0,0.55)";
+    ctx.shadowBlur = 24;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    const edge = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+    edge.addColorStop(0, tint(theme.accent, 0.5));
+    edge.addColorStop(0.5, theme.accent);
+    edge.addColorStop(1, tint(theme.accent, -0.25));
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = edge;
+    ctx.stroke();
+    roundRect(ctx, r.x + 7, r.y + 7, r.w - 14, r.h - 14, 11);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(theme.accent, 0.45);
+    ctx.stroke();
+  } else if (styleKey === "arena") {
+    const skew = r.h * 0.22;
+    slantPath(ctx, r.x - skew * 0.5, r.y, r.w + skew, r.h, skew);
+    ctx.fillStyle = "rgba(4,6,16,0.82)";
+    ctx.fill();
+    slantPath(ctx, r.x - skew * 0.5, r.y, 12, r.h, skew);
+    ctx.fillStyle = theme.accent;
+    ctx.fill();
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(r.x - skew * 0.5, r.y + r.h - 5, r.w + skew * 0.6, 5);
+  } else if (styleKey === "poster") {
+    ctx.fillStyle = tint(theme.accent, -0.2);
+    ctx.fillRect(r.x + 10, r.y + 10, r.w, r.h);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+  } else if (styleKey === "noir") {
+    // A fine gold rule under the text with a small diamond at its end.
+    const y = r.y + r.h - 4;
+    const line = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0);
+    line.addColorStop(0, rgba(theme.accent, 0.95));
+    line.addColorStop(1, rgba(theme.accent, 0));
+    ctx.fillStyle = line;
+    ctx.fillRect(r.x, y - 1, r.w, 2);
+    ctx.translate(r.x, y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(-5, -5, 10, 10);
+  }
+  ctx.restore();
+}
+
+// A black-and-white copy of the header picture (noir look).
+function grayscale(img: HTMLImageElement, w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  drawCover(g, img, 0, 0, w, h);
+  const data = g.getImageData(0, 0, w, h);
+  const px = data.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const y = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    // A little extra contrast so it doesn't look washed out.
+    const v = Math.max(0, Math.min(255, (y - 128) * 1.18 + 122));
+    px[i] = px[i + 1] = px[i + 2] = v;
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+// The border around the header for each look.
+function drawStyleFrame(ctx: CanvasRenderingContext2D, theme: (typeof BANNER_THEMES)[BannerThemeKey], W: number, H: number) {
+  ctx.save();
+  const corner = (x: number, y: number, dx: number, dy: number, len: number, width: number) => {
+    ctx.fillRect(x, y, dx * len, dy * width);
+    ctx.fillRect(x, y, dx * width, dy * len);
+  };
+  if (styleKey === "plaque") {
+    const edge = ctx.createLinearGradient(0, 0, W, H);
+    edge.addColorStop(0, tint(theme.accent, 0.45));
+    edge.addColorStop(0.5, theme.accent);
+    edge.addColorStop(1, tint(theme.accent, -0.3));
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = rgba(theme.accent, 0.6);
+    ctx.strokeRect(22, 22, W - 44, H - 44);
+    ctx.fillStyle = theme.accent;
+    for (const [x, y] of [[22, 22], [W - 22, 22], [22, H - 22], [W - 22, H - 22]]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.restore();
+    }
+  } else if (styleKey === "noir") {
+    ctx.strokeStyle = rgba(theme.accent, 0.75);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.fillStyle = theme.accent;
+    corner(12, 12, 1, 1, 64, 4);
+    corner(W - 12, 12, -1, 1, 64, 4);
+    corner(12, H - 12, 1, -1, 64, 4);
+    corner(W - 12, H - 12, -1, -1, 64, 4);
+  } else if (styleKey === "arena") {
+    ctx.fillStyle = theme.accent;
+    corner(14, 14, 1, 1, 110, 8);
+    corner(W - 14, H - 14, -1, -1, 110, 8);
+    // Racing stripes in the top-right corner.
+    for (let i = 0; i < 3; i++) {
+      ctx.globalAlpha = 0.9 - i * 0.3;
+      slantPath(ctx, W - 210 + i * 46, 14, 30, 34, 18);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (styleKey === "poster") {
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(0, 0, 16, H);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(16, 0, 4, H);
+  }
+  ctx.restore();
+}
+
+// Lines between the skins and under the header for each look.
+function drawGridLines(
+  ctx: CanvasRenderingContext2D,
+  theme: (typeof BANNER_THEMES)[BannerThemeKey],
+  count: number,
+  cols: number,
+  top: number,
+  tileH: number,
+  W: number
+) {
+  if (styleKey === "classic" || count === 0) return;
+  const look = {
+    plaque: { color: theme.accent, width: 3, under: 6 },
+    noir: { color: rgba(theme.accent, 0.7), width: 2, under: 3 },
+    arena: { color: rgba(theme.accent, 0.85), width: 2, under: 6 },
+    poster: { color: "#ffffff", width: 6, under: 8 },
+  }[styleKey];
+  const rows = Math.ceil(count / cols);
+  ctx.save();
+  ctx.fillStyle = look.color;
+  for (let r = 0; r < rows; r++) {
+    const inRow = Math.min(cols, count - r * cols);
+    const y = top + r * tileH;
+    if (r > 0) ctx.fillRect(0, y - look.width / 2, W, look.width);
+    for (let c = 1; c <= inRow - (inRow === cols ? 1 : 0); c++) {
+      const x = Math.round((c * W) / cols);
+      ctx.fillRect(x - look.width / 2, y, look.width, tileH);
+    }
+  }
+  // The line under the header.
+  if (styleKey === "plaque") {
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, tint(theme.accent, -0.3));
+    g.addColorStop(0.5, tint(theme.accent, 0.45));
+    g.addColorStop(1, tint(theme.accent, -0.3));
+    ctx.fillStyle = g;
+  }
+  ctx.fillRect(0, top - look.under / 2, W, look.under);
+  ctx.restore();
+}
+
 function drawHeader(
   ctx: CanvasRenderingContext2D,
   design: BannerDesign,
@@ -1125,7 +1341,9 @@ function drawHeader(
 
   // Background: the visitor's picture, or a themed gradient with soft glows.
   if (bg) {
-    drawCover(ctx, bg, 0, 0, WIDTH, H);
+    const gray = styleKey === "noir" ? grayscale(bg, WIDTH, H) : null;
+    if (gray) ctx.drawImage(gray, 0, 0);
+    else drawCover(ctx, bg, 0, 0, WIDTH, H);
     const shade = ctx.createLinearGradient(0, 0, WIDTH, 0);
     // Darkens (or, for dark text, lightens) the text side of the picture.
     const tone = isLightTheme(design.theme) ? "255,255,255" : "0,0,0";
@@ -1194,7 +1412,20 @@ function drawHeader(
       boxes.push({ key, ax, ay, x: ax + p.dx + (b.x - ax) * p.scale, y: ay + p.dy + (b.y - ay) * p.scale, w: b.w * p.scale, h: b.h * p.scale });
     }
   };
-  const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number, aura = 0): Rect => {
+  const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number, aura = 0, plate = false): Rect => {
+    if (plate && styleKey !== "classic") {
+      // Magazine: dark text on a white plate, the accent made deep enough to read on white.
+      const poster = styleKey === "poster";
+      const shown = poster
+        ? runs.map((r) => ({ ...r, color: r.color === theme.accent ? tint(theme.accent, -0.35) : "#16131f" }))
+        : runs;
+      const { w, s } = measureRuns(ctx, shown, size, innerW, font, weight);
+      const padX = styleKey === "noir" ? 0 : s * 0.26;
+      const rect = { x: x - padX, y: y - s * 1.02, w: w + padX * 2, h: s * 1.32 };
+      drawPlate(ctx, rect, theme);
+      drawRuns(ctx, shown, x, y, size, innerW, font, weight, null, poster ? 0 : aura, !poster && size >= 80);
+      return rect;
+    }
     const end = drawRuns(ctx, runs, x, y, size, innerW, font, weight, null, aura, size >= 80);
     return { x, y: y - size * 1.05, w: end - x, h: size * 1.35 };
   };
@@ -1377,7 +1608,7 @@ function drawHeader(
     bigRuns.push({ text: "ฮีโร่ ", color: theme.text }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
   }
   bigRuns.push({ text: "สกิน ", color: theme.text }, { text: skinTotal, color: theme.accent });
-  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1));
+  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1, true));
 
   // Win rate & matches
   const statRuns: Run[] = [];
@@ -1439,11 +1670,12 @@ function drawHeader(
         ];
     // Big price text on its own: no plate or dark outline behind it (the soft
     // shadow every text gets keeps it readable; glow comes from the aura level).
-    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 800, 1));
+    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 800, 1, true));
   }
   if (info.detail.trim()) {
     place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));
   }
+  drawStyleFrame(ctx, theme, WIDTH, H);
   return boxes;
 }
 
@@ -1520,6 +1752,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
 
   textGlow = isLightTheme(design.theme) ? "rgba(255,255,255,0.85)" : "rgba(0,0,0,0.8)";
   auraScale = Math.min(1, Math.max(0, design.auraLevel ?? 0));
+  styleKey = design.style && design.style in BANNER_STYLES ? design.style : "classic";
   const stickers = (design.stickers ?? [])
     .map((st, i) => ({ id: st.id, img: stickerImages[i] }))
     .filter((st): st is { id: string; img: HTMLImageElement } => Boolean(st.img));
@@ -1587,6 +1820,7 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     ctx.restore();
     ctx.textAlign = "left";
   });
+  drawGridLines(ctx, theme, skins.length, cols, gridTop, tileH, WIDTH);
 
 
   if (skins.length === 0 && decorations.length === 0) {

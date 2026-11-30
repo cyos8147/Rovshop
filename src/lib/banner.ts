@@ -1535,13 +1535,11 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
     .map((img, i) => ({ d: decorations[i], img }))
     .filter((x): x is { d: DecorationPick; img: HTMLImageElement } => Boolean(x.img));
   const featuredCards = featured.map((i) => ({ skin: skins[i], img: images[i] ?? null }));
-  // Ready-made: the highlighted skins fill the card slots first, then the rest in order.
-  const cardList = [...featuredCards, ...skins.map((skin, i) => ({ skin, img: images[i] ?? null })).filter((c) => !featuredCards.some((f) => f.skin.id === c.skin.id))];
   const boxes = design.template
     ? (drawTemplateHeader(
         ctx,
         design.template,
-        { design, skins, font, art: await templateArt, background: bgImage, characters: heroes.map((h) => h.img), decorations: extras, cards: cardList },
+        { design, skins, font, art: await templateArt, background: bgImage, characters: heroes.map((h) => h.img), decorations: extras, cards: featuredCards },
         WIDTH
       ),
       [])

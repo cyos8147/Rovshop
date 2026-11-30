@@ -16,6 +16,7 @@ export async function loadTemplates(includeHidden = false): Promise<(ReadyTempla
     height: r.height,
     slots: parseSlots(r.slots),
     priceCents: r.priceCents,
+    overlay: r.overlay,
     active: r.active,
     sortOrder: r.sortOrder,
   }));

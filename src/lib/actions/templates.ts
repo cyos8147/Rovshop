@@ -34,7 +34,16 @@ export async function createTemplateAction(formData: FormData): Promise<{ ok: tr
     const imageUrl = await saveUploadedImage(file);
     const last = await prisma.bannerTemplate.findFirst({ orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     const row = await prisma.bannerTemplate.create({
-      data: { name, imageUrl, width, height, slots: parseSlots(slots), active: false, sortOrder: (last?.sortOrder ?? 0) + 1 },
+      data: {
+        name,
+        imageUrl,
+        width,
+        height,
+        slots: parseSlots(slots),
+        overlay: formData.get("overlay") === "1",
+        active: false,
+        sortOrder: (last?.sortOrder ?? 0) + 1,
+      },
     });
     refresh();
     return { ok: true, id: row.id };
@@ -45,7 +54,7 @@ export async function createTemplateAction(formData: FormData): Promise<{ ok: tr
 
 export async function updateTemplateAction(
   id: string,
-  data: { name: string; price: string; active: boolean; sortOrder: number; slots: unknown }
+  data: { name: string; price: string; active: boolean; overlay: boolean; sortOrder: number; slots: unknown }
 ): Promise<{ ok: boolean; message: string }> {
   await requireAdmin();
   const price = priceCents(data.price);
@@ -57,6 +66,7 @@ export async function updateTemplateAction(
       name,
       priceCents: price,
       active: Boolean(data.active),
+      overlay: Boolean(data.overlay),
       sortOrder: Number.isFinite(data.sortOrder) ? Math.round(data.sortOrder) : 0,
       slots: parseSlots(data.slots),
     },

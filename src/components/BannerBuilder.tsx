@@ -1001,6 +1001,8 @@ export function BackgroundStep({
   onTemplate?: (id: string | null) => void;
 }) {
   const ready = Boolean(design.template);
+  // A ready-made banner with a window for the hero picture still takes a background and characters.
+  const needsArt = Boolean(design.template?.slots.some((s) => s.kind === "character"));
   const chooserRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1018,8 +1020,9 @@ export function BackgroundStep({
         <ModeSwitch ready={ready} onReady={() => onTemplate(templates[0].id)} onFree={() => onTemplate(null)} />
       ) : null}
       {ready && onTemplate ? <TemplateGallery templates={templates} design={design} skins={skins} onPick={onTemplate} /> : null}
-      {!ready && shop.length > 0 ? (
+      {(!ready || needsArt) && shop.length > 0 ? (
         <ShopPicker
+          hideFrames={ready}
           shop={shop}
           design={design}
           setDesign={setDesign}
@@ -1033,7 +1036,7 @@ export function BackgroundStep({
         />
       ) : null}
       {/* Without a shop, the visitor's own background has its own card. */}
-      {!ready && shop.length === 0 ? (
+      {(!ready || needsArt) && shop.length === 0 ? (
       <div className="card space-y-3 p-4">
         <div>
           <h2 className="font-semibold text-ink">รูปพื้นหลังของคุณเอง</h2>
@@ -1343,8 +1346,11 @@ function ShopPicker({
   setDesign,
   upload,
   preferHeroes = [],
+  hideFrames = false,
 }: {
   shop: ShopPick[];
+  // Ready-made banners have their own frame.
+  hideFrames?: boolean;
   design: BannerDesign;
   setDesign: SetDesign;
   upload?: { own: string | null; onPick: () => void; onRemove: () => void; notice: string | null };
@@ -1358,7 +1364,7 @@ function ShopPicker({
       { key: "SET" as Tab, label: "พื้นหลัง & ตัวละคร" },
       { key: "FRAME" as Tab, label: "กรอบรูป" },
     ] satisfies { key: Tab; label: string }[]
-  ).filter((t) => (t.key === "SET" ? Boolean(upload) || shop.some((i) => i.kind !== "FRAME") : shop.some((i) => i.kind === "FRAME")));
+  ).filter((t) => (t.key === "SET" ? Boolean(upload) || shop.some((i) => i.kind !== "FRAME") : !hideFrames && shop.some((i) => i.kind === "FRAME")));
   const [kind, setKind] = useState<Tab>(tabs[0]?.key ?? "SET");
   const items = design.items ?? NO_ITEMS;
   const heroes = items.heroes ?? [];

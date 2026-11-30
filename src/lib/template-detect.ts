@@ -1,3 +1,38 @@
+// Green screen: ChatGPT paints the window for the hero picture flat green
+// (#00FF00). Turns it see-through (soft edges, green spill removed) and returns
+// the new picture, or null when the picture has no green window.
+export function keyGreen(img: HTMLImageElement, maxW = 1600): HTMLCanvasElement | null {
+  const k = Math.min(1, maxW / img.naturalWidth);
+  const w = Math.round(img.naturalWidth * k);
+  const h = Math.round(img.naturalHeight * k);
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h);
+  const px = data.data;
+  let green = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i];
+    const g = px[i + 1];
+    const b = px[i + 2];
+    const spill = g - Math.max(r, b);
+    if (g > 120 && spill > 90) {
+      px[i + 3] = 0;
+      green++;
+    } else if (g > 90 && spill > 35) {
+      // Edge: partly see-through, and no green tint left.
+      px[i + 3] = Math.round(255 * Math.max(0, Math.min(1, 1 - (spill - 35) / 55)));
+      px[i + 1] = Math.max(r, b);
+    }
+  }
+  if (green < w * h * 0.03) return null;
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
 // Finds the empty plates in a template picture (dark glass panels inside bright
 // borders) and suggests what goes in each, so the admin only has to adjust.
 // Runs in the browser on a small copy of the picture.
@@ -5,9 +40,11 @@ import type { TemplateSlot } from "@/lib/banner-template";
 
 type Box = { x: number; y: number; w: number; h: number };
 
-export function detectSlots(img: HTMLImageElement): TemplateSlot[] {
+export function detectSlots(img: HTMLImageElement | HTMLCanvasElement): TemplateSlot[] {
+  const iw = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
+  const ih = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
   const W = 320;
-  const H = Math.max(1, Math.round((img.naturalHeight * W) / img.naturalWidth));
+  const H = Math.max(1, Math.round((ih * W) / iw));
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -15,14 +52,28 @@ export function detectSlots(img: HTMLImageElement): TemplateSlot[] {
   if (!ctx) return [];
   ctx.drawImage(img, 0, 0, W, H);
   const px = ctx.getImageData(0, 0, W, H).data;
-  // Dark, not colourful pixels: the inside of a glass plate.
+  // Dark, not colourful, solid pixels: the inside of a glass plate. See-through
+  // pixels are the window for the hero picture.
   let dark = new Uint8Array(W * H);
+  let x0w = W, y0w = H, x1w = -1, y1w = -1;
+  let clear = 0;
   for (let i = 0; i < W * H; i++) {
     const r = px[i * 4];
     const g = px[i * 4 + 1];
     const b = px[i * 4 + 2];
-    dark[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b < 60 && Math.max(r, g, b) < 150 ? 1 : 0;
+    const a = px[i * 4 + 3];
+    if (a < 40) {
+      clear++;
+      const x = i % W;
+      const y = (i - x) / W;
+      if (x < x0w) x0w = x;
+      if (x > x1w) x1w = x;
+      if (y < y0w) y0w = y;
+      if (y > y1w) y1w = y;
+    }
+    dark[i] = a > 200 && 0.2126 * r + 0.7152 * g + 0.0722 * b < 60 && Math.max(r, g, b) < 150 ? 1 : 0;
   }
+  const hole = clear > W * H * 0.03 ? { x: x0w / W, y: y0w / H, w: (x1w - x0w + 1) / W, h: (y1w - y0w + 1) / H } : null;
   // Shrink twice, so plates touching the background only by a thin line come apart.
   const E = 2;
   for (let n = 0; n < E; n++) {
@@ -92,14 +143,20 @@ export function detectSlots(img: HTMLImageElement): TemplateSlot[] {
     if (x0 <= E + 1 || y0 <= E + 1 || x1 >= W - E - 2 || y1 >= H - E - 2) continue;
     boxes.push({ x: (x0 - E) / W, y: (y0 - E) / H, w: (bw + 2 * E) / W, h: (bh + 2 * E) / H });
   }
-  return suggest(boxes, img.naturalWidth / img.naturalHeight);
+  const slots = suggest(boxes, iw / ih);
+  // The characters stand in the see-through window, on its bottom edge.
+  if (hole) slots.unshift({ id: "character", kind: "character", x: +hole.x.toFixed(4), y: +hole.y.toFixed(4), w: +hole.w.toFixed(4), h: +(1 - hole.y).toFixed(4) });
+  return slots;
 }
 
-// What each plate is for, from its shape and place: tall ones hold skin cards,
-// a long thin strip holds the accessories, the top plate the hero/skin count,
-// the biggest the price, the next the ID code and stats, small ones badges.
+// What each plate is for, from its shape and place (our banner's layout):
+// tall ones hold the highlighted skin cards, a long thin strip the accessories;
+// of the other plates the biggest low one holds the price, the biggest high one
+// the hero and skin count, the small one above it the ID code, a long thin one
+// the stats, and the small ones the rest of the details, top to bottom.
 function suggest(boxes: Box[], ratio: number): TemplateSlot[] {
   const aspect = (b: Box) => (b.w * ratio) / b.h;
+  const area = (b: Box) => b.w * b.h;
   const slots: TemplateSlot[] = [];
   const inset = (b: Box, k: number): Box => ({ x: b.x + b.w * k, y: b.y + b.h * k, w: b.w * (1 - 2 * k), h: b.h * (1 - 2 * k) });
   const round = (b: Box) => ({ x: +b.x.toFixed(4), y: +b.y.toFixed(4), w: +b.w.toFixed(4), h: +b.h.toFixed(4) });
@@ -113,40 +170,47 @@ function suggest(boxes: Box[], ratio: number): TemplateSlot[] {
   cards.forEach((b, i) => slots.push({ id: `card${i + 1}`, kind: "card", ...round(inset(b, 0.01)) }));
   // A long, thin strip holds icons; a long but tall plate is for text.
   const isStrip = (b: Box) => aspect(b) >= 7 && b.h < 0.08;
-  const strips = boxes.filter(isStrip);
-  strips.forEach((b, i) => slots.push({ id: `icons${i + 1}`, kind: "icons", ...round(b) }));
-  let texts = boxes.filter((b) => aspect(b) >= 0.9 && !isStrip(b));
-  const text = (id: string, b: Box, field: TemplateSlot["field"], style: TemplateSlot["style"], extra: Partial<TemplateSlot> = {}) =>
-    slots.push({ id, kind: "text", field, style, align: "center", ...round(inset(b, 0.04)), ...extra });
-  const top = [...texts].sort((a, b) => a.y - b.y)[0];
-  if (top && top.y < 0.25 && aspect(top) > 3) {
-    text("title", top, "title", "gold", { italic: true });
-    texts = texts.filter((b) => b !== top);
+  boxes.filter(isStrip).forEach((b, i) => slots.push({ id: `icons${i + 1}`, kind: "icons", ...round(b) }));
+
+  let rest = boxes.filter((b) => aspect(b) >= 0.9 && !isStrip(b));
+  const text = (id: string, b: Box, field: TemplateSlot["field"], style: TemplateSlot["style"], italic = false) =>
+    slots.push({ id, kind: "text", field, style, align: "center", italic, ...round(inset(b, 0.04)) });
+  const take = (b: Box | undefined) => {
+    if (b) rest = rest.filter((x) => x !== b);
+    return b;
+  };
+  const biggest = (list: Box[]) => [...list].sort((a, b) => area(b) - area(a))[0];
+  // Price: the biggest plate in the lower half (the left one of two alike side by side).
+  const low = rest.filter((b) => b.y + b.h / 2 > 0.55);
+  let price = biggest(low.length ? low : rest);
+  const twin = price && rest.find((b) => b !== price && Math.abs(b.y - price!.y) < price!.h * 0.5 && area(b) > area(price!) * 0.6);
+  if (twin && twin.x < price.x) price = twin;
+  take(price);
+  if (price) text("price", price, "price", "gold", true);
+  // A twin plate beside the price: ID code on top, stats under it.
+  const pair = price && rest.find((b) => Math.abs(b.y - price!.y) < price!.h * 0.5 && area(b) > area(price!) * 0.6);
+  if (pair) {
+    take(pair);
+    text("code", { ...pair, h: pair.h / 2 }, "code", "neon");
+    text("stats", { ...pair, y: pair.y + pair.h / 2, h: pair.h / 2 }, "stats", "white");
   }
-  const byArea = [...texts].sort((a, b) => b.w * b.h - a.w * a.h);
-  // Two similar big plates side by side: the left one holds the price.
-  if (byArea[1] && Math.abs(byArea[1].y - byArea[0].y) < byArea[0].h * 0.5 && byArea[1].w * byArea[1].h > byArea[0].w * byArea[0].h * 0.6 && byArea[1].x < byArea[0].x) {
-    [byArea[0], byArea[1]] = [byArea[1], byArea[0]];
+  // Hero and skin count: the biggest plate left in the upper part.
+  const high = rest.filter((b) => b.y + b.h / 2 <= 0.55);
+  const title = take(biggest(high.length ? high : rest));
+  if (title) text("title", title, "title", "gold", true);
+  if (!pair) {
+    // ID code: a small plate above the title; stats: the longest thin plate left.
+    const code = title ? take([...rest].filter((b) => b.y + b.h <= title.y + title.h * 0.3).sort((a, b) => a.y - b.y)[0]) : undefined;
+    if (code) text("code", code, "code", "neon");
+    const stats = take([...rest].filter((b) => aspect(b) >= 3.5).sort((a, b) => aspect(b) - aspect(a))[0]);
+    if (stats) text("stats", stats, "stats", "white");
   }
-  const price = byArea[0];
-  if (price) text("price", price, "price", "gold", { italic: true });
-  const second = byArea[1];
-  if (second && price && second.h > price.h * 0.6) {
-    // A big second plate: the ID code on top, the stats under it.
-    text("code", { ...second, h: second.h / 2 }, "code", "neon");
-    text("stats", { ...second, y: second.y + second.h / 2, h: second.h / 2 }, "stats", "white");
-  } else if (second) {
-    text("stats", second, "stats", "white");
-  }
-  const rest = byArea.slice(second && price && second.h > price.h * 0.6 ? 2 : second ? 2 : 1).sort((a, b) => a.y - b.y || a.x - b.x);
-  const badges: [TemplateSlot["field"], string][] = [
-    ["rank", "ปลอดภัย 100%"],
-    ["vip", "ส่งไวทันใจ"],
-    ["detail", "บริการดีเยี่ยม"],
-  ];
-  rest.forEach((b, i) => {
-    const [field, fallback] = badges[i] ?? ["fixed", ""];
-    text(`badge${i + 1}`, b, field, "gold", { text: fallback || undefined });
-  });
+  // The small plates left: the other details, top to bottom, left to right.
+  const fields: TemplateSlot["field"][] = ["rank", "vip", "nameCards", "coupons", "extraItem", "installment", "detail"];
+  rest
+    .sort((a, b) => (Math.abs(a.y - b.y) < 0.03 ? a.x - b.x : a.y - b.y))
+    .forEach((b, i) => {
+      if (fields[i]) text(`detail${i + 1}`, b, fields[i], "gold");
+    });
   return slots;
 }

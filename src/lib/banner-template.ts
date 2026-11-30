@@ -4,14 +4,15 @@
 // footer and watermark below are drawn by renderBanner as usual.
 import { drawCover, fmtNum, roundRect, type BannerDesign, type BannerSkin } from "@/lib/banner";
 import type { DecorationPick } from "@/lib/decorations";
-import { CODE_TEMPLATES, CODE_TEMPLATE_SIZE, drawCodeTemplate, type CodeTemplateKey } from "@/lib/banner-code-templates";
+import { CODE_TEMPLATES, drawCodeTemplate, type CodeTemplateKey } from "@/lib/banner-code-templates";
 
 // The built-in, code-drawn ready-made banners (offered before the uploaded ones).
 export const BUILT_IN_TEMPLATES: ReadyTemplate[] = (Object.keys(CODE_TEMPLATES) as CodeTemplateKey[]).map((key) => ({
   id: `code-${key}`,
   name: CODE_TEMPLATES[key].name,
-  imageUrl: "",
-  ...CODE_TEMPLATE_SIZE,
+  imageUrl: CODE_TEMPLATES[key].light,
+  width: CODE_TEMPLATES[key].width,
+  height: CODE_TEMPLATES[key].height,
   slots: [],
   priceCents: 0,
   code: key,

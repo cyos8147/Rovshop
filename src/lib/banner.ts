@@ -277,13 +277,11 @@ function tint(hex: string, amount: number) {
 // The look of the header and grid on top of the colour theme: plates behind the big
 // text, a border around the header and lines between the skins.
 export const BANNER_STYLES = {
-  classic: "อิสระ",
-  showcase: "โชว์เคส",
-  spotlight: "สปอตไลต์",
-  split: "แบ่งข้าง",
-  magazine: "นิตยสาร",
-  scoreboard: "สกอร์บอร์ด",
-  noir: "มินิมอล",
+  classic: "คลาสสิก",
+  plaque: "แผ่นทอง",
+  noir: "นัวร์ขาวดำ",
+  arena: "อารีน่า",
+  poster: "นิตยสาร",
 } as const;
 export type BannerStyle = keyof typeof BANNER_STYLES;
 
@@ -1122,17 +1120,7 @@ function drawRuns(
   return cx;
 }
 
-// --- Templates (design.style) -------------------------------------------------
-//
-// A template is a whole header design: where each part sits (its own
-// arrangement, not just colours), the panels behind the text, the plates under
-// the big numbers, the border and the lines between the skins. "classic" is the
-// free-form header that "AI จัดเรียง" arranges.
-
-type Rect = { x: number; y: number; w: number; h: number };
-type PlateKind = "plaque" | "slant" | "white" | "rule";
-type Theme = (typeof BANNER_THEMES)[BannerThemeKey];
-type LayoutMap = Partial<Record<LayoutKey, Placement>>;
+// --- Header looks (design.style) ----------------------------------------------
 
 // Width of a line of runs at the size drawRuns will end up using.
 function measureRuns(ctx: CanvasRenderingContext2D, runs: Run[], size: number, maxW: number, font: string, weight: number) {
@@ -1162,51 +1150,48 @@ function slantPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function metal(ctx: CanvasRenderingContext2D, theme: Theme, x0: number, y0: number, x1: number, y1: number) {
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, tint(theme.accent, 0.5));
-  g.addColorStop(0.5, theme.accent);
-  g.addColorStop(1, tint(theme.accent, -0.3));
-  return g;
-}
-
-// The plate behind the big title or the price.
-function drawPlate(ctx: CanvasRenderingContext2D, kind: PlateKind, r: Rect, theme: Theme) {
+// The plate behind the big title and the price.
+function drawPlate(ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }, theme: (typeof BANNER_THEMES)[BannerThemeKey]) {
   ctx.save();
-  if (kind === "plaque") {
+  if (styleKey === "plaque") {
     roundRect(ctx, r.x, r.y, r.w, r.h, 16);
     const fill = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-    fill.addColorStop(0, "rgba(12,9,22,0.84)");
-    fill.addColorStop(1, "rgba(12,9,22,0.62)");
+    fill.addColorStop(0, "rgba(12,9,22,0.82)");
+    fill.addColorStop(1, "rgba(12,9,22,0.6)");
     ctx.fillStyle = fill;
     ctx.shadowColor = "rgba(0,0,0,0.55)";
     ctx.shadowBlur = 24;
     ctx.fill();
     ctx.shadowBlur = 0;
+    const edge = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+    edge.addColorStop(0, tint(theme.accent, 0.5));
+    edge.addColorStop(0.5, theme.accent);
+    edge.addColorStop(1, tint(theme.accent, -0.25));
     ctx.lineWidth = 3;
-    ctx.strokeStyle = metal(ctx, theme, r.x, r.y, r.x + r.w, r.y + r.h);
+    ctx.strokeStyle = edge;
     ctx.stroke();
     roundRect(ctx, r.x + 7, r.y + 7, r.w - 14, r.h - 14, 11);
     ctx.lineWidth = 1;
     ctx.strokeStyle = rgba(theme.accent, 0.45);
     ctx.stroke();
-  } else if (kind === "slant") {
-    const skew = r.h * 0.24;
-    slantPath(ctx, r.x - skew * 0.6, r.y, r.w + skew * 1.2, r.h, skew);
-    ctx.fillStyle = "rgba(4,6,16,0.86)";
+  } else if (styleKey === "arena") {
+    const skew = r.h * 0.22;
+    slantPath(ctx, r.x - skew * 0.5, r.y, r.w + skew, r.h, skew);
+    ctx.fillStyle = "rgba(4,6,16,0.82)";
     ctx.fill();
-    slantPath(ctx, r.x - skew * 0.6, r.y, 14, r.h, skew);
+    slantPath(ctx, r.x - skew * 0.5, r.y, 12, r.h, skew);
     ctx.fillStyle = theme.accent;
     ctx.fill();
-    ctx.fillRect(r.x - skew * 0.6, r.y + r.h - 6, r.w + skew * 0.8, 6);
-  } else if (kind === "white") {
-    ctx.fillStyle = tint(theme.accent, -0.15);
-    ctx.fillRect(r.x + 12, r.y + 12, r.w, r.h);
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(r.x - skew * 0.5, r.y + r.h - 5, r.w + skew * 0.6, 5);
+  } else if (styleKey === "poster") {
+    ctx.fillStyle = tint(theme.accent, -0.2);
+    ctx.fillRect(r.x + 10, r.y + 10, r.w, r.h);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(r.x, r.y, r.w, r.h);
-  } else {
-    // A fine rule under the text with a small diamond at its start.
-    const y = r.y + r.h - 2;
+  } else if (styleKey === "noir") {
+    // A fine gold rule under the text with a small diamond at its end.
+    const y = r.y + r.h - 4;
     const line = ctx.createLinearGradient(r.x, 0, r.x + r.w, 0);
     line.addColorStop(0, rgba(theme.accent, 0.95));
     line.addColorStop(1, rgba(theme.accent, 0));
@@ -1220,7 +1205,7 @@ function drawPlate(ctx: CanvasRenderingContext2D, kind: PlateKind, r: Rect, them
   ctx.restore();
 }
 
-// A black-and-white copy of the header picture.
+// A black-and-white copy of the header picture (noir look).
 function grayscale(img: HTMLImageElement, w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -1232,370 +1217,89 @@ function grayscale(img: HTMLImageElement, w: number, h: number) {
   const px = data.data;
   for (let i = 0; i < px.length; i += 4) {
     const y = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
-    const v = Math.max(0, Math.min(255, (y - 128) * 1.2 + 118));
+    // A little extra contrast so it doesn't look washed out.
+    const v = Math.max(0, Math.min(255, (y - 128) * 1.18 + 122));
     px[i] = px[i + 1] = px[i + 2] = v;
   }
   g.putImageData(data, 0, 0);
   return c;
 }
 
-function cornerMarks(ctx: CanvasRenderingContext2D, W: number, H: number, inset: number, len: number, width: number, which = [0, 1, 2, 3]) {
-  const corner = (x: number, y: number, dx: number, dy: number) => {
+// The border around the header for each look.
+function drawStyleFrame(ctx: CanvasRenderingContext2D, theme: (typeof BANNER_THEMES)[BannerThemeKey], W: number, H: number) {
+  ctx.save();
+  const corner = (x: number, y: number, dx: number, dy: number, len: number, width: number) => {
     ctx.fillRect(x, y, dx * len, dy * width);
     ctx.fillRect(x, y, dx * width, dy * len);
   };
-  const all: [number, number, number, number][] = [
-    [inset, inset, 1, 1],
-    [W - inset, inset, -1, 1],
-    [inset, H - inset, 1, -1],
-    [W - inset, H - inset, -1, -1],
-  ];
-  for (const i of which) corner(...all[i]);
-}
-
-// Arrangement helpers: put a part (its box from an unarranged render) into a rect.
-type Align = "left" | "center" | "right";
-function putIn(layout: LayoutMap, b: BannerBox | undefined, r: Rect, align: Align = "left", vAlign: "top" | "middle" | "bottom" = "top", maxScale = 1) {
-  if (!b) return 0;
-  const s = Math.max(0.2, Math.min(maxScale, r.w / b.w, r.h / b.h));
-  const w = b.w * s;
-  const h = b.h * s;
-  const x = align === "left" ? r.x : align === "center" ? r.x + (r.w - w) / 2 : r.x + r.w - w;
-  const y = vAlign === "top" ? r.y : vAlign === "middle" ? r.y + (r.h - h) / 2 : r.y + r.h - h;
-  layout[b.key] = { scale: Math.round(s * 1000) / 1000, dx: x - b.ax - (b.x - b.ax) * s, dy: y - b.ay - (b.y - b.ay) * s };
-  return h;
-}
-// Parts one under another in a rect (from the top, or from the bottom), each as
-// wide as fits up to maxScale, all shrunk together when they are too tall.
-function stackIn(layout: LayoutMap, parts: (BannerBox | undefined)[], r: Rect, align: Align, from: "top" | "bottom" = "top", gap = 10, maxScale = 1) {
-  const bs = parts.filter((b): b is BannerBox => Boolean(b));
-  if (!bs.length) return { top: from === "top" ? r.y : r.y + r.h, bottom: from === "top" ? r.y : r.y + r.h };
-  const sc = bs.map((b) => Math.min(maxScale, r.w / b.w));
-  const tall = bs.reduce((sum, b, i) => sum + b.h * sc[i], 0);
-  const room = r.h - gap * (bs.length - 1);
-  const f = tall > room ? room / tall : 1;
-  const total = tall * f + gap * (bs.length - 1);
-  let y = from === "top" ? r.y : r.y + r.h - total;
-  const top = y;
-  bs.forEach((b, i) => {
-    const s = sc[i] * f;
-    putIn(layout, b, { x: r.x, y, w: r.w, h: b.h * s }, align, "top", s);
-    y += b.h * s + gap;
-  });
-  return { top, bottom: top + total };
-}
-// Accessories and pasted pictures in rows inside a rect, as big as fit (up to their own size).
-function packDecos(layout: LayoutMap, boxes: BannerBox[], r: Rect) {
-  const bs = boxes.filter((b) => b.key.startsWith("deco-") || b.key.startsWith("pic-"));
-  if (!bs.length || r.w < 40 || r.h < 30) return;
-  const gap = 8;
-  const fits = (h: number) => {
-    let x = 0;
-    let rows = 1;
-    for (const b of bs) {
-      const w = (b.w / b.h) * h;
-      if (x > 0 && x + w > r.w) {
-        rows++;
-        x = 0;
-      }
-      x += w + gap;
+  if (styleKey === "plaque") {
+    const edge = ctx.createLinearGradient(0, 0, W, H);
+    edge.addColorStop(0, tint(theme.accent, 0.45));
+    edge.addColorStop(0.5, theme.accent);
+    edge.addColorStop(1, tint(theme.accent, -0.3));
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = rgba(theme.accent, 0.6);
+    ctx.strokeRect(22, 22, W - 44, H - 44);
+    ctx.fillStyle = theme.accent;
+    for (const [x, y] of [[22, 22], [W - 22, 22], [22, H - 22], [W - 22, H - 22]]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.restore();
     }
-    return rows * h + (rows - 1) * gap <= r.h;
-  };
-  let h = Math.min(r.h, 130);
-  while (h > 26 && !fits(h)) h -= 4;
-  let x = r.x;
-  let y = r.y;
-  for (const b of bs) {
-    const s = Math.min(1.4, h / b.h);
-    const w = b.w * s;
-    if (x > r.x && x + w > r.x + r.w) {
-      x = r.x;
-      y += h + gap;
+  } else if (styleKey === "noir") {
+    ctx.strokeStyle = rgba(theme.accent, 0.75);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.fillStyle = theme.accent;
+    corner(12, 12, 1, 1, 64, 4);
+    corner(W - 12, 12, -1, 1, 64, 4);
+    corner(12, H - 12, 1, -1, 64, 4);
+    corner(W - 12, H - 12, -1, -1, 64, 4);
+  } else if (styleKey === "arena") {
+    ctx.fillStyle = theme.accent;
+    corner(14, 14, 1, 1, 110, 8);
+    corner(W - 14, H - 14, -1, -1, 110, 8);
+    // Racing stripes in the top-right corner.
+    for (let i = 0; i < 3; i++) {
+      ctx.globalAlpha = 0.9 - i * 0.3;
+      slantPath(ctx, W - 210 + i * 46, 14, 30, 34, 18);
+      ctx.fill();
     }
-    putIn(layout, b, { x, y: y + (h - b.h * s) / 2, w, h: b.h * s }, "left", "top", s);
-    x += w + gap;
+    ctx.globalAlpha = 1;
+  } else if (styleKey === "poster") {
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(0, 0, 16, H);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(16, 0, 4, H);
   }
+  ctx.restore();
 }
 
-type TemplateDef = {
-  label: string;
-  desc: string;
-  // Extra header height (the header is 600px + this).
-  extra: number;
-  // Highlighted skins shown when the customer has not picked any.
-  cards: number;
-  plate: { title: PlateKind | null; price: PlateKind | null };
-  gray?: boolean;
-  // Where the highlighted cards go, and in at most how many rows.
-  featured: (W: number, H: number) => Rect & { rows: number };
-  // Drawn over the picture, under everything else.
-  panel?: (ctx: CanvasRenderingContext2D, theme: Theme, W: number, H: number) => void;
-  // Drawn over the whole header at the end.
-  frame?: (ctx: CanvasRenderingContext2D, theme: Theme, W: number, H: number) => void;
-  grid: { color: (t: Theme) => string; width: number; under: number } | null;
-  arrange: (byKey: Map<string, BannerBox>, boxes: BannerBox[], W: number, H: number) => LayoutMap;
-  // Colours and effects the template starts with.
-  preset: Pick<BannerDesign, "theme" | "featuredFrame" | "effects" | "effectAmount" | "auraLevel">;
-};
-
-const T_ = (byKey: Map<string, BannerBox>, k: string) => byKey.get(k);
-
-export const TEMPLATES: Record<Exclude<BannerStyle, "classic">, TemplateDef> = {
-  showcase: {
-    label: "โชว์เคส",
-    desc: "การ์ดสกินแถวใหญ่เต็มด้านบน แถบตัวเลขและราคาด้านล่าง",
-    extra: 140,
-    cards: 5,
-    plate: { title: null, price: null },
-    featured: (W) => ({ x: 34, y: 74, w: W - 68, h: 390, rows: 2 }),
-    panel: (ctx, theme, W, H) => {
-      const r = { x: 22, y: H - 252, w: W - 44, h: 230 };
-      ctx.save();
-      roundRect(ctx, r.x, r.y, r.w, r.h, 20);
-      const g = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
-      g.addColorStop(0, "rgba(10,8,20,0.88)");
-      g.addColorStop(1, "rgba(10,8,20,0.72)");
-      ctx.fillStyle = g;
-      ctx.shadowColor = "rgba(0,0,0,0.6)";
-      ctx.shadowBlur = 30;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = metal(ctx, theme, r.x, 0, r.x + r.w, 0);
-      ctx.stroke();
-      // Divider between the numbers and the price.
-      ctx.fillStyle = rgba(theme.accent, 0.5);
-      ctx.fillRect(W * 0.56, r.y + 30, 2, r.h - 60);
-      ctx.restore();
-    },
-    frame: (ctx, theme, W, H) => {
-      ctx.save();
-      ctx.strokeStyle = metal(ctx, theme, 0, 0, W, H);
-      ctx.lineWidth = 5;
-      ctx.strokeRect(10, 10, W - 20, H - 20);
-      ctx.restore();
-    },
-    grid: { color: (t) => t.accent, width: 3, under: 6 },
-    arrange: (byKey, boxes, W, H) => {
-      const L: LayoutMap = {};
-      const y0 = H - 236;
-      putIn(L, T_(byKey, "code"), { x: 40, y: 18, w: 460, h: 46 }, "left", "middle");
-      stackIn(L, [T_(byKey, "title"), T_(byKey, "stats"), T_(byKey, "chips")], { x: 54, y: y0, w: W * 0.56 - 80, h: 200 }, "left", "top", 8);
-      const right = { x: W * 0.56 + 26, w: W - 54 - (W * 0.56 + 26) };
-      stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: right.x, y: y0, w: right.w, h: 200 }, "center", "top", 6, 1.1);
-      packDecos(L, boxes, { x: W - 460, y: 14, w: 430, h: 54 });
-      return L;
-    },
-    preset: { theme: "blackGold", featuredFrame: "gold", effects: ["sparkles", "glitter"], effectAmount: 2, auraLevel: 0.6 },
-  },
-  spotlight: {
-    label: "สปอตไลต์",
-    desc: "ทุกอย่างอยู่กลาง ตัวเลขใหญ่ด้านบน การ์ดกลางป้าย ราคาเด่นด้านล่าง",
-    extra: 170,
-    cards: 3,
-    plate: { title: null, price: "plaque" },
-    featured: (W, H) => ({ x: 70, y: 300, w: W - 140, h: H - 300 - 210, rows: 1 }),
-    panel: (ctx, theme, W, H) => {
-      ctx.save();
-      const v = ctx.createRadialGradient(W / 2, H * 0.45, 80, W / 2, H * 0.45, W * 0.75);
-      v.addColorStop(0, rgba(theme.accent, 0.16));
-      v.addColorStop(0.45, "rgba(0,0,0,0.15)");
-      v.addColorStop(1, "rgba(0,0,0,0.78)");
-      ctx.fillStyle = v;
-      ctx.fillRect(0, 0, W, H);
-      // Two soft beams from the top corners toward the middle.
-      ctx.globalCompositeOperation = "screen";
-      for (const side of [-1, 1]) {
-        const x0 = W / 2 + side * W * 0.55;
-        const g = ctx.createLinearGradient(x0, 0, W / 2, H * 0.7);
-        g.addColorStop(0, rgba(theme.accent, 0.28));
-        g.addColorStop(1, rgba(theme.accent, 0));
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(x0 - 60, 0);
-        ctx.lineTo(x0 + 60, 0);
-        ctx.lineTo(W / 2 + side * 140, H * 0.75);
-        ctx.lineTo(W / 2 + side * 20, H * 0.75);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
-    },
-    frame: (ctx, theme, W, H) => {
-      ctx.save();
-      ctx.fillStyle = theme.accent;
-      cornerMarks(ctx, W, H, 16, 70, 5);
-      ctx.restore();
-    },
-    grid: { color: (t) => rgba(t.accent, 0.8), width: 2, under: 4 },
-    arrange: (byKey, boxes, W, H) => {
-      const L: LayoutMap = {};
-      stackIn(L, [T_(byKey, "code"), T_(byKey, "title"), T_(byKey, "stats"), T_(byKey, "chips")], { x: 110, y: 26, w: W - 220, h: 262 }, "center", "top", 8, 1.15);
-      stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: 150, y: H - 200, w: W - 300, h: 180 }, "center", "bottom", 6, 1.1);
-      packDecos(L, boxes, { x: 30, y: H - 196, w: 120, h: 170 });
-      return L;
-    },
-    preset: { theme: "blackPurple", featuredFrame: "violet", effects: ["rays", "glitter"], effectAmount: 2, auraLevel: 0.7 },
-  },
-  split: {
-    label: "แบ่งข้าง",
-    desc: "แผงทึบด้านซ้ายรวมข้อมูลทั้งหมด การ์ดสกินเต็มด้านขวา",
-    extra: 100,
-    cards: 4,
-    plate: { title: null, price: null },
-    featured: (W, H) => ({ x: 560, y: 36, w: W - 590, h: H - 72, rows: 2 }),
-    panel: (ctx, theme, W, H) => {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(540, 0);
-      ctx.lineTo(480, H);
-      ctx.lineTo(0, H);
-      ctx.closePath();
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, rgba(theme.bgTop, 0.96));
-      g.addColorStop(1, rgba(theme.bgBottom, 0.96));
-      ctx.fillStyle = g;
-      ctx.shadowColor = "rgba(0,0,0,0.6)";
-      ctx.shadowBlur = 40;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      // Accent edge along the slant.
-      ctx.beginPath();
-      ctx.moveTo(540, 0);
-      ctx.lineTo(552, 0);
-      ctx.lineTo(492, H);
-      ctx.lineTo(480, H);
-      ctx.closePath();
-      ctx.fillStyle = metal(ctx, theme, 540, 0, 480, H);
-      ctx.fill();
-      ctx.restore();
-    },
-    grid: { color: (t) => t.accent, width: 2, under: 6 },
-    arrange: (byKey, boxes, W, H) => {
-      const L: LayoutMap = {};
-      const top = stackIn(L, [T_(byKey, "code"), T_(byKey, "title"), T_(byKey, "stats"), T_(byKey, "chips")], { x: 40, y: 34, w: 430, h: H * 0.5 }, "left", "top", 10);
-      const bottom = stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: 40, y: H * 0.56, w: 420, h: H * 0.44 - 30 }, "left", "bottom", 6);
-      packDecos(L, boxes, { x: 40, y: top.bottom + 16, w: 420, h: bottom.top - top.bottom - 32 });
-      return L;
-    },
-    preset: { theme: "blackBlue", featuredFrame: "diamond", effects: ["bokeh"], effectAmount: 2, auraLevel: 0.4 },
-  },
-  magazine: {
-    label: "นิตยสาร",
-    desc: "รหัสไอดีตัวโตเต็มหัวแบบปกนิตยสาร ราคาบนป้ายขาว การ์ดเรียงด้านขวา",
-    extra: 130,
-    cards: 3,
-    plate: { title: null, price: "white" },
-    featured: (W, H) => ({ x: W - 400, y: 176, w: 366, h: H - 206, rows: 3 }),
-    panel: (ctx, theme, W, H) => {
-      ctx.save();
-      const g = ctx.createLinearGradient(0, 0, W, 0);
-      g.addColorStop(0, "rgba(0,0,0,0.55)");
-      g.addColorStop(0.6, "rgba(0,0,0,0.1)");
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(34, 150, W - 68, 4);
-      ctx.fillStyle = theme.accent;
-      ctx.fillRect(34, 160, 220, 8);
-      ctx.restore();
-    },
-    grid: { color: () => "#ffffff", width: 6, under: 8 },
-    arrange: (byKey, boxes, W, H) => {
-      const L: LayoutMap = {};
-      // The product code is the masthead; without one the title takes its place.
-      const code = T_(byKey, "code");
-      const mast = code ?? T_(byKey, "title");
-      putIn(L, mast, { x: 34, y: 14, w: W - 68, h: 128 }, "left", "bottom", 3);
-      const top = stackIn(L, [code ? T_(byKey, "title") : undefined, T_(byKey, "stats"), T_(byKey, "chips")], { x: 34, y: 188, w: W - 470, h: 230 }, "left", "top", 10);
-      const bottom = stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: 40, y: H - 230, w: W - 480, h: 210 }, "left", "bottom", 14);
-      packDecos(L, boxes, { x: 34, y: top.bottom + 14, w: W - 470, h: bottom.top - top.bottom - 28 });
-      return L;
-    },
-    preset: { theme: "blackPink", featuredFrame: "rainbow", effects: ["flare"], effectAmount: 1, auraLevel: 0 },
-  },
-  scoreboard: {
-    label: "สกอร์บอร์ด",
-    desc: "แถบตัวเลขเต็มความกว้างด้านบน การ์ดแถวกลาง ราคาในป้ายเฉียงมุมขวา",
-    extra: 130,
-    cards: 5,
-    plate: { title: null, price: "slant" },
-    featured: (W, H) => ({ x: 40, y: 176, w: W - 80, h: H - 176 - 270, rows: 1 }),
-    panel: (ctx, theme, W) => {
-      ctx.save();
-      slantPath(ctx, -40, 20, W + 40, 136, 30);
-      ctx.fillStyle = "rgba(4,6,16,0.86)";
-      ctx.fill();
-      ctx.fillStyle = theme.accent;
-      ctx.fillRect(0, 150, W, 6);
-      // Racing stripes at both ends of the band.
-      for (let i = 0; i < 3; i++) {
-        ctx.globalAlpha = 0.9 - i * 0.28;
-        slantPath(ctx, 26 + i * 30, 34, 16, 108, 24);
-        ctx.fill();
-        slantPath(ctx, W - 70 - i * 30, 34, 16, 108, 24);
-        ctx.fill();
-      }
-      ctx.restore();
-    },
-    frame: (ctx, theme, W, H) => {
-      ctx.save();
-      ctx.fillStyle = theme.accent;
-      cornerMarks(ctx, W, H, 12, 100, 8, [2, 3]);
-      ctx.restore();
-    },
-    grid: { color: (t) => rgba(t.accent, 0.9), width: 2, under: 6 },
-    arrange: (byKey, boxes, W, H) => {
-      const L: LayoutMap = {};
-      putIn(L, T_(byKey, "title"), { x: 140, y: 30, w: W - 280, h: 116 }, "center", "middle", 1.2);
-      const left = stackIn(L, [T_(byKey, "stats"), T_(byKey, "chips"), T_(byKey, "code")], { x: 40, y: H - 250, w: 470, h: 230 }, "left", "bottom", 10);
-      stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: W - 520, y: H - 250, w: 480, h: 230 }, "right", "bottom", 10);
-      packDecos(L, boxes, { x: 40, y: H - 262, w: 470, h: left.top - (H - 262) - 10 });
-      return L;
-    },
-    preset: { theme: "blackRed", featuredFrame: "fire", effects: ["embers", "flare"], effectAmount: 2, auraLevel: 0.7 },
-  },
-  noir: {
-    label: "มินิมอล",
-    desc: "ภาพขาวดำ เส้นทองบาง ราคากลางป้าย ชื่อใหญ่ด้านล่าง การ์ดเรียงขวา",
-    extra: 60,
-    cards: 3,
-    gray: true,
-    plate: { title: null, price: "rule" },
-    featured: (W, H) => ({ x: W - 320, y: 44, w: 276, h: H - 88, rows: 3 }),
-    frame: (ctx, theme, W, H) => {
-      ctx.save();
-      ctx.strokeStyle = rgba(theme.accent, 0.75);
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(20, 20, W - 40, H - 40);
-      ctx.fillStyle = theme.accent;
-      cornerMarks(ctx, W, H, 12, 60, 4);
-      ctx.restore();
-    },
-    grid: { color: (t) => rgba(t.accent, 0.6), width: 2, under: 3 },
-    arrange: (byKey, boxes, W, H) => {
-      const L: LayoutMap = {};
-      const colW = W - 400;
-      putIn(L, T_(byKey, "code"), { x: 48, y: 40, w: colW, h: 40 }, "left", "middle");
-      const mid = stackIn(L, [T_(byKey, "installment"), T_(byKey, "price"), T_(byKey, "detail")], { x: 48, y: 110, w: colW, h: 220 }, "left", "top", 10, 1.15);
-      const low = stackIn(L, [T_(byKey, "title"), T_(byKey, "stats"), T_(byKey, "chips")], { x: 48, y: H - 260, w: colW, h: 228 }, "left", "bottom", 8, 1.15);
-      packDecos(L, boxes, { x: 48, y: mid.bottom + 14, w: colW, h: low.top - mid.bottom - 28 });
-      return L;
-    },
-    preset: { theme: "blackGold", featuredFrame: "diamond", effects: ["mist"], effectAmount: 1, auraLevel: 0.2 },
-  },
-};
-
-// Lines between the skins and under the header for a template.
-function drawGridLines(ctx: CanvasRenderingContext2D, theme: Theme, count: number, cols: number, top: number, tileH: number, W: number) {
-  const look = styleKey === "classic" ? null : TEMPLATES[styleKey].grid;
-  if (!look || count === 0) return;
+// Lines between the skins and under the header for each look.
+function drawGridLines(
+  ctx: CanvasRenderingContext2D,
+  theme: (typeof BANNER_THEMES)[BannerThemeKey],
+  count: number,
+  cols: number,
+  top: number,
+  tileH: number,
+  W: number
+) {
+  if (styleKey === "classic" || count === 0) return;
+  const look = {
+    plaque: { color: theme.accent, width: 3, under: 6 },
+    noir: { color: rgba(theme.accent, 0.7), width: 2, under: 3 },
+    arena: { color: rgba(theme.accent, 0.85), width: 2, under: 6 },
+    poster: { color: "#ffffff", width: 6, under: 8 },
+  }[styleKey];
   const rows = Math.ceil(count / cols);
   ctx.save();
-  ctx.fillStyle = look.color(theme);
+  ctx.fillStyle = look.color;
   for (let r = 0; r < rows; r++) {
     const inRow = Math.min(cols, count - r * cols);
     const y = top + r * tileH;
@@ -1605,30 +1309,16 @@ function drawGridLines(ctx: CanvasRenderingContext2D, theme: Theme, count: numbe
       ctx.fillRect(x - look.width / 2, y, look.width, tileH);
     }
   }
+  // The line under the header.
+  if (styleKey === "plaque") {
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, tint(theme.accent, -0.3));
+    g.addColorStop(0.5, tint(theme.accent, 0.45));
+    g.addColorStop(1, tint(theme.accent, -0.3));
+    ctx.fillStyle = g;
+  }
   ctx.fillRect(0, top - look.under / 2, W, look.under);
   ctx.restore();
-}
-
-// Every part of the header put in its place for the design's template (its
-// colours are left as they are).
-export async function templateLayout(design: BannerDesign, skins: BannerSkin[], fontFamily: string): Promise<BannerDesign> {
-  const key = design.style;
-  if (!key || key === "classic" || !(key in TEMPLATES)) return design;
-  const def = TEMPLATES[key];
-  const base: BannerDesign = { ...design, layout: {}, headerExtra: def.extra };
-  const boxes = await renderBanner(document.createElement("canvas"), { design: base, skins, fontFamily, watermark: null, preview: false });
-  const layout = def.arrange(new Map(boxes.map((b) => [b.key, b])), boxes, BANNER_WIDTH, headerHeight(base));
-  return { ...base, layout };
-}
-
-// What picking a template does: its colours and effects, highlighted skins if
-// none are picked, and every part put in its place.
-export async function applyTemplate(opts: { design: BannerDesign; skins: BannerSkin[]; fontFamily: string; key: BannerStyle }): Promise<BannerDesign> {
-  const { skins, fontFamily, key } = opts;
-  if (key === "classic") return { ...opts.design, style: "classic", layout: {}, headerExtra: 0 };
-  const def = TEMPLATES[key];
-  const featured = (opts.design.featured ?? []).length ? opts.design.featured : skins.slice(0, def.cards).map((s) => s.id);
-  return templateLayout({ ...opts.design, ...def.preset, style: key, featured }, skins, fontFamily);
 }
 
 function drawHeader(
@@ -1648,11 +1338,10 @@ function drawHeader(
   const theme = BANNER_THEMES[design.theme] ?? BANNER_THEMES.royal;
   const H = headerHeight(design);
   const innerW = WIDTH - PAD * 2;
-  const tpl = styleKey === "classic" ? null : TEMPLATES[styleKey];
 
   // Background: the visitor's picture, or a themed gradient with soft glows.
   if (bg) {
-    const gray = tpl?.gray ? grayscale(bg, WIDTH, H) : null;
+    const gray = styleKey === "noir" ? grayscale(bg, WIDTH, H) : null;
     if (gray) ctx.drawImage(gray, 0, 0);
     else drawCover(ctx, bg, 0, 0, WIDTH, H);
     const shade = ctx.createLinearGradient(0, 0, WIDTH, 0);
@@ -1723,17 +1412,17 @@ function drawHeader(
       boxes.push({ key, ax, ay, x: ax + p.dx + (b.x - ax) * p.scale, y: ay + p.dy + (b.y - ay) * p.scale, w: b.w * p.scale, h: b.h * p.scale });
     }
   };
-  const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number, aura = 0, plate: PlateKind | null = null): Rect => {
-    if (plate) {
-      // White plate: dark text, the accent made deep enough to read on white.
-      const poster = plate === "white";
+  const runsBox = (runs: Run[], x: number, y: number, size: number, weight: number, aura = 0, plate = false): Rect => {
+    if (plate && styleKey !== "classic") {
+      // Magazine: dark text on a white plate, the accent made deep enough to read on white.
+      const poster = styleKey === "poster";
       const shown = poster
         ? runs.map((r) => ({ ...r, color: r.color === theme.accent ? tint(theme.accent, -0.35) : "#16131f" }))
         : runs;
       const { w, s } = measureRuns(ctx, shown, size, innerW, font, weight);
-      const padX = plate === "rule" ? 0 : s * 0.26;
+      const padX = styleKey === "noir" ? 0 : s * 0.26;
       const rect = { x: x - padX, y: y - s * 1.02, w: w + padX * 2, h: s * 1.32 };
-      drawPlate(ctx, plate, rect, theme);
+      drawPlate(ctx, rect, theme);
       drawRuns(ctx, shown, x, y, size, innerW, font, weight, null, poster ? 0 : aura, !poster && size >= 80);
       return rect;
     }
@@ -1762,8 +1451,6 @@ function drawHeader(
   }
 
   if (sceneOnly) return boxes;
-
-  tpl?.panel?.(ctx, theme, WIDTH, H);
 
   // Pasted pictures: centred to start with (each a little lower and to the right of
   // the one before), over the character and under the text.
@@ -1876,29 +1563,24 @@ function drawHeader(
   // on the right (below the buttons), in one to three rows, no taller than the
   // chosen card size, leaving room for everything else; moved as one part.
   if (featuredCards.length) {
-    // A template has its own place for the cards (centred there, as big as fit).
-    const spot = tpl ? tpl.featured(WIDTH, H) : null;
-    const region = spot ?? { x: Math.round(WIDTH * 0.47), y: smallBottom, w: 0, h: 0 };
-    if (!spot) {
-      region.w = WIDTH - 24 - region.x;
-      region.h = H - 24 - region.y;
-    }
+    const region = { x: Math.round(WIDTH * 0.47), y: smallBottom, w: 0, h: 0 };
+    region.w = WIDTH - 24 - region.x;
+    region.h = H - 24 - region.y;
     const n = featuredCards.length;
     const gap = 14;
     const aspect = 0.7;
-    const maxH = spot ? spot.h : featuredMaxH(design);
     let best = { rows: 1, cols: n, w: 0 };
-    for (let r = 1; r <= Math.min(spot ? spot.rows : 3, n); r++) {
+    for (let r = 1; r <= Math.min(3, n); r++) {
       const c = Math.ceil(n / r);
-      const w = Math.min(maxH * aspect, (region.w - (c - 1) * gap) / c, ((region.h - (r - 1) * gap) / r) * aspect);
+      const w = Math.min(featuredMaxH(design) * aspect, (region.w - (c - 1) * gap) / c, ((region.h - (r - 1) * gap) / r) * aspect);
       if (w > best.w) best = { rows: r, cols: c, w };
     }
     const cw = Math.floor(best.w);
     const ch = Math.round(cw / aspect);
     const gw = best.cols * cw + (best.cols - 1) * gap;
     const gh = best.rows * ch + (best.rows - 1) * gap;
-    const gx = spot ? region.x + (region.w - gw) / 2 : region.x + region.w - gw;
-    const gy = spot ? region.y + (region.h - gh) / 2 : region.y + region.h - gh;
+    const gx = region.x + region.w - gw;
+    const gy = region.y + region.h - gh;
     const style: FeaturedFrame = design.featuredFrame && design.featuredFrame in FEATURED_FRAMES ? design.featuredFrame : "gold";
     place("featured", gx, gy, () => {
       featuredCards.forEach(({ skin, img }, k) => {
@@ -1926,7 +1608,7 @@ function drawHeader(
     bigRuns.push({ text: "ฮีโร่ ", color: theme.text }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
   }
   bigRuns.push({ text: "สกิน ", color: theme.text }, { text: skinTotal, color: theme.accent });
-  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1, tpl?.plate.title ?? null));
+  place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1, true));
 
   // Win rate & matches
   const statRuns: Run[] = [];
@@ -1988,12 +1670,12 @@ function drawHeader(
         ];
     // Big price text on its own: no plate or dark outline behind it (the soft
     // shadow every text gets keeps it readable; glow comes from the aura level).
-    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 800, 1, tpl?.plate.price ?? null));
+    place("price", PAD, H - 196, () => runsBox(runs, PAD, H - 58, 118, 800, 1, true));
   }
   if (info.detail.trim()) {
     place("detail", PAD, H - 48, () => runsBox([{ text: info.detail.trim(), color: theme.muted }], PAD, H - 18, 28, 500));
   }
-  tpl?.frame?.(ctx, theme, WIDTH, H);
+  drawStyleFrame(ctx, theme, WIDTH, H);
   return boxes;
 }
 
@@ -2555,12 +2237,6 @@ const EXTRA_STEPS = [0, 90, 180];
 // few arrangements, and returns them best first (the first is the one to use).
 export async function planArrangement(opts: { design: BannerDesign; skins: BannerSkin[]; fontFamily: string }): Promise<ArrangePlan> {
   const { design, skins, fontFamily } = opts;
-  // With a template, "AI จัดเรียง" puts the parts back in the template's places.
-  if (design.style && design.style !== "classic" && design.style in TEMPLATES) {
-    const t = await templateLayout(design, skins, fontFamily);
-    const label = `จัดตามแบบ${TEMPLATES[design.style].label}`;
-    return { options: [{ layout: t.layout ?? {}, headerExtra: t.headerExtra ?? 0, label, score: 0 }], notes: [] };
-  }
   const hasFeatured = (design.featured ?? []).length > 0;
   const hasPicture = Boolean(design.background || design.items?.background);
   type Scored = ArrangeOption & { res: ArrangeResult };

@@ -406,7 +406,6 @@ export function SkinSorter({
           skins={ordered}
           watermark={watermark}
           shop={shop}
-          onFeatured={(ids) => setFeatured(ids.filter((id) => selected.includes(id)).slice(0, MAX_FEATURED))}
           extras={
             <>
             <FeaturedPicker

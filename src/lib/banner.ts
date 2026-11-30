@@ -1356,7 +1356,7 @@ function drawHeader(
   }
   if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600, 0.45));
 
-  // Rank / VIP / items as chips, wrapping onto a second row if needed
+  // Rank / VIP / items as chips, wrapping onto more rows within the left 62%
   const chips: [string, string][] = [];
   if (info.rank.trim()) chips.push(["แรงค์", info.rank.trim()]);
   if (info.vip.trim()) chips.push(["VIP", info.vip.trim()]);
@@ -1373,7 +1373,7 @@ function drawHeader(
         const labelW = label ? ctx.measureText(label).width : 0;
         ctx.font = `600 26px ${font}`;
         const w = labelW + ctx.measureText(value).width + 44;
-        if (cx + w > WIDTH - PAD && cx > PAD) {
+        if (cx + w > WIDTH * 0.62 && cx > PAD) {
           cx = PAD;
           cy += 58;
         }
@@ -1620,6 +1620,25 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
 //   - pasted pictures in the left gap when there are no kill banners.
 // Shop characters are background art: they keep their automatic place behind
 // everything and are not moved or shrunk.
+// Best grid for kill banners in a w×h box: one or two columns, each banner as
+// wide as fits (up to 360px). Returns the cell width (0 if none fits).
+function killGrid(kills: BannerBox[], w: number, h: number) {
+  const gap = 10;
+  let best = { cols: 1, w: 0, rowH: [] as number[], used: 0 };
+  for (let cols = 1; cols <= 2; cols++) {
+    const rows = Math.ceil(kills.length / cols);
+    const cellW = Math.min(360, (w - (cols - 1) * gap) / cols);
+    let ratio = 0;
+    for (let r = 0; r < rows; r++) ratio += Math.max(...kills.slice(r * cols, r * cols + cols).map((b) => b.h / b.w));
+    const cw = Math.min(cellW, (h - (rows - 1) * gap) / ratio);
+    if (cw > best.w) {
+      const rowH = Array.from({ length: rows }, (_, r) => Math.max(...kills.slice(r * cols, r * cols + cols).map((b) => (b.h / b.w) * cw)));
+      best = { cols, w: cw, rowH, used: rowH.reduce((a, x) => a + x, 0) + (rows - 1) * gap };
+    }
+  }
+  return best;
+}
+
 export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullable<BannerDesign["layout"]> {
   const W = BANNER_WIDTH;
   const H = BANNER_HEADER_HEIGHT;
@@ -1633,6 +1652,7 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
   const pics = boxes.filter((b) => b.key.startsWith("pic-"));
   const kills = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) === "KILL");
   const smalls = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) !== "KILL");
+  const featuredBox = byKey.get("featured");
 
   // Safe area: a frame from the shop decorates the edges and corners, so keep clear of them.
   const framed = Boolean(design.items?.frame);
@@ -1640,122 +1660,133 @@ export function smartLayout(boxes: BannerBox[], design: BannerDesign): NonNullab
   const T = framed ? 46 : 24;
   const R = W - (framed ? 50 : 20);
   const B = H - (framed ? 42 : 16);
+  const GAP = 8;
 
-  // Text column
-  const featuredBox = byKey.get("featured");
-  const colRight = featuredBox ? W * 0.52 : W * 0.62;
+  // Left column: the text, top group and bottom group. With a lot to show the
+  // text may shrink a little (never below 78%) to make room for the items.
+  const colRight = featuredBox || smalls.length ? W * 0.58 : W * 0.64;
   const maxW = colRight - L;
+  const topKeys = (["code", "title", "stats", "chips"] as const).map((k) => byKey.get(k)).filter((b): b is BannerBox => Boolean(b));
+  const botKeys = (["installment", "price", "detail"] as const).map((k) => byKey.get(k)).filter((b): b is BannerBox => Boolean(b));
+  const textH = (f: number) =>
+    [...topKeys, ...botKeys].reduce((sum, b) => sum + b.h * Math.min(1, maxW / b.w) * f + 2, 0);
+  const free = (f: number) => B - T - textH(f) - 20;
+
+  // Plan: where the buttons and kill banners go, from the roomiest choice down.
+  const btnSize = 112;
+  const btnPerRow = Math.max(1, Math.floor((maxW + GAP) / (btnSize + GAP)));
+  const btnLeftH = smalls.length ? Math.ceil(smalls.length / btnPerRow) * (btnSize + GAP) : 0;
+  // How many kill banners fit in a left gap of height h at a readable size.
+  const killsFitting = (h: number) => {
+    for (let n = kills.length; n > 0; n--) if (h > 40 && killGrid(kills.slice(0, n), maxW, h).w >= 150) return n;
+    return 0;
+  };
+  // Never let the top and bottom text groups meet: shrink all text to fit if needed.
+  const gaps = (topKeys.length + botKeys.length) * 2 + 20;
+  const fitF = Math.max(0.6, Math.min(1, (B - T - gaps) / Math.max(1, textH(1) - (topKeys.length + botKeys.length) * 2)));
+  let f = fitF;
+  const buttonsLeft = smalls.length > 0 && killsFitting(free(f) - btnLeftH) === kills.length && free(f) - btnLeftH > 0;
+  let nLeft = buttonsLeft ? kills.length : killsFitting(free(f));
+  if (!buttonsLeft && nLeft < kills.length && f > 0.85) {
+    // Shrinking the text a little may let more kill banners stay on the left.
+    const n2 = killsFitting(free(0.85));
+    if (n2 > nLeft) {
+      f = 0.85;
+      nLeft = n2;
+    }
+  }
+  const killsL = kills.slice(0, nLeft);
+  const killsR = kills.slice(nLeft);
+
+  // Place the left column.
   let top = T;
-  for (const key of ["code", "title", "stats", "chips"] as const) {
-    const b = byKey.get(key);
-    if (!b) continue;
-    const s = Math.min(1, maxW / b.w);
+  for (const b of topKeys) {
+    const s = Math.min(1, maxW / b.w) * f;
     put(b, L, top, s);
     top += b.h * s + 2;
   }
   let bottom = B;
-  for (const key of ["detail", "price", "installment"] as const) {
-    const b = byKey.get(key);
-    if (!b) continue;
-    const s = Math.min(1, maxW / b.w);
+  for (const b of [...botKeys].reverse()) {
+    const s = Math.min(1, maxW / b.w) * f;
     bottom -= b.h * s;
     put(b, L, bottom, s);
     bottom -= 2;
   }
-  const band = { top: top + 10, bottom: bottom - 10 };
-
-  // Buttons: a row in the left column under the title (with the kill banners:
-  // they are the ID's items), big enough to see. Too little room there: top right.
-  let buttonsTopRight = 0;
-  if (smalls.length) {
-    const gap = 8;
-    const bandH = band.bottom - band.top;
-    let size = 124;
-    let perRow = Math.max(1, Math.floor((maxW + gap) / (size + gap)));
-    let rows = Math.ceil(smalls.length / perRow);
-    const room = kills.length ? bandH * 0.5 : bandH;
-    if (rows * (size + gap) > room) {
-      size = Math.max(84, Math.floor(room / rows - gap));
-      perRow = Math.max(1, Math.floor((maxW + gap) / (size + gap)));
-      rows = Math.ceil(smalls.length / perRow);
-    }
-    if (rows * (size + gap) <= Math.max(room, 84 + gap)) {
-      smalls.forEach((b, i) => {
-        const s = Math.min(size / b.w, size / b.h);
-        put(b, L + (i % perRow) * (size + gap) + (size - b.w * s) / 2, band.top + Math.floor(i / perRow) * (size + gap) + (size - b.h * s) / 2, s);
-      });
-      band.top += rows * (size + gap);
-    } else {
-      size = 112;
-      perRow = Math.max(1, Math.floor((R - colRight + gap) / (size + gap)));
-      smalls.forEach((b, i) => {
-        const row = Math.floor(i / perRow);
-        const inRow = Math.min(perRow, smalls.length - row * perRow);
-        const s = Math.min(size / b.w, size / b.h);
-        put(b, R - (inRow - (i % perRow)) * (size + gap) + gap + (size - b.w * s) / 2, T + row * (size + gap) + (size - b.h * s) / 2, s);
-      });
-      buttonsTopRight = Math.ceil(smalls.length / perRow) * (size + gap);
-    }
+  let bandTop = top + 10;
+  const bandBottom = bottom - 10;
+  if (buttonsLeft) {
+    smalls.forEach((b, i) => {
+      const s = Math.min(btnSize / b.w, btnSize / b.h);
+      put(b, L + (i % btnPerRow) * (btnSize + GAP) + (btnSize - b.w * s) / 2, bandTop + Math.floor(i / btnPerRow) * (btnSize + GAP) + (btnSize - b.h * s) / 2, s);
+    });
+    bandTop += btnLeftH;
   }
-  const bandH = band.bottom - band.top;
-
-  // Kill banners in the rest of the gap, in one or two columns, as large as fits (up to 360px wide).
   let leftGapUsed = false;
-  if (kills.length && bandH >= 50) {
-    const gap = 10;
-    let best = { cols: 1, w: 0 };
-    for (let cols = 1; cols <= 2; cols++) {
-      const rows = Math.ceil(kills.length / cols);
-      const cellW = Math.min(360, (maxW - (cols - 1) * gap) / cols);
-      let ratio = 0; // sum over rows of the tallest banner's height per pixel of width
-      for (let r = 0; r < rows; r++) {
-        ratio += Math.max(...kills.slice(r * cols, r * cols + cols).map((b) => b.h / b.w));
-      }
-      const w = Math.min(cellW, (bandH - (rows - 1) * gap) / ratio);
-      if (w > best.w) best = { cols, w };
-    }
-    if (best.w >= 120) {
-      const rows = Math.ceil(kills.length / best.cols);
-      const rowH = Array.from({ length: rows }, (_, r) =>
-        Math.max(...kills.slice(r * best.cols, r * best.cols + best.cols).map((b) => (b.h / b.w) * best.w))
-      );
-      const used = rowH.reduce((a, h) => a + h, 0) + (rows - 1) * gap;
-      let y = band.top + (bandH - used) / 2;
-      for (let r = 0; r < rows; r++) {
-        kills.slice(r * best.cols, r * best.cols + best.cols).forEach((b, c) => {
-          const s = best.w / b.w;
-          put(b, L + c * (best.w + gap), y + (rowH[r] - b.h * s) / 2, s);
-        });
-        y += rowH[r] + gap;
-      }
-      leftGapUsed = true;
-    }
+  if (killsL.length) {
+    const g = killGrid(killsL, maxW, bandBottom - bandTop);
+    let y = bandTop + (bandBottom - bandTop - g.used) / 2;
+    g.rowH.forEach((rh, r) => {
+      killsL.slice(r * g.cols, r * g.cols + g.cols).forEach((b, c) => {
+        const s = g.w / b.w;
+        put(b, L + c * (g.w + 10), y + (rh - b.h * s) / 2, s);
+      });
+      y += rh + 10;
+    });
+    leftGapUsed = true;
   }
-  // Pasted pictures in the gap when the kill banners did not take it.
+  // Pasted pictures in the gap when nothing else took it.
+  const bandH = bandBottom - bandTop;
   if (!leftGapUsed && pics.length && bandH >= 90) {
     const gap = 12;
     const cellW = (maxW - (pics.length - 1) * gap) / pics.length;
     pics.forEach((b, i) => {
       const s = Math.min(cellW / b.w, bandH / b.h, 1.4);
-      put(b, L + i * (cellW + gap), band.top + (bandH - b.h * s) / 2, s);
+      put(b, L + i * (cellW + gap), bandTop + (bandH - b.h * s) / 2, s);
     });
   }
 
-  // Highlighted skins: in the bottom-right of the space right of the left column,
-  // never bigger than the chosen card size (so other parts keep room).
+  // Right column: buttons on top (if they did not fit on the left), then kill
+  // banners (if they did not fit either), then the highlight cards at the bottom.
+  let textRight = L + 200;
+  for (const b of boxes) {
+    const p = layout[b.key];
+    if (!p || b.key.startsWith("chr-")) continue;
+    const left = b.ax + p.dx + (b.x - b.ax) * p.scale;
+    if (left < W * 0.45) textRight = Math.max(textRight, left + b.w * p.scale);
+  }
+  const x0 = Math.min(W * 0.62, Math.max(W * 0.45, textRight + 24));
+  const colW = R - x0;
+  let rTop = T;
+  if (smalls.length && !buttonsLeft) {
+    const size = Math.min(104, Math.floor((colW + GAP) / Math.min(smalls.length, 4)) - GAP);
+    const perRow = Math.max(1, Math.floor((colW + GAP) / (size + GAP)));
+    smalls.forEach((b, i) => {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, smalls.length - row * perRow);
+      const s = Math.min(size / b.w, size / b.h);
+      put(b, R - (inRow - (i % perRow)) * (size + GAP) + GAP + (size - b.w * s) / 2, rTop + row * (size + GAP) + (size - b.h * s) / 2, s);
+    });
+    rTop += Math.ceil(smalls.length / perRow) * (size + GAP);
+  }
+  let rBottom = B;
   if (featuredBox) {
-    let textRight = L + 200;
-    for (const b of boxes) {
-      const p = layout[b.key];
-      if (!p || b.key.startsWith("chr-") || b.key === "featured") continue;
-      const left = b.ax + p.dx + (b.x - b.ax) * p.scale;
-      if (left < W * 0.4) textRight = Math.max(textRight, left + b.w * p.scale);
-    }
-    const x0 = Math.min(W * 0.58, Math.max(W * 0.4, textRight + 28));
-    const y0 = T + buttonsTopRight;
-    const region = { x: x0, y: y0, w: R - x0, h: B - y0 };
-    const s = Math.min(1, region.w / featuredBox.w, region.h / featuredBox.h);
-    put(featuredBox, region.x + region.w - featuredBox.w * s, region.y + region.h - featuredBox.h * s, s);
+    // Leave the highlights at least 45% of what is left when kill banners share the column.
+    const room = B - rTop;
+    const maxFH = killsR.length ? room * 0.5 : room;
+    const s = Math.min(1, colW / featuredBox.w, maxFH / featuredBox.h);
+    put(featuredBox, R - featuredBox.w * s, B - featuredBox.h * s, s);
+    rBottom = B - featuredBox.h * s - GAP;
+  }
+  if (killsR.length) {
+    const g = killGrid(killsR, colW, rBottom - rTop);
+    let y = rTop + (rBottom - rTop - g.used) / 2;
+    g.rowH.forEach((rh, r) => {
+      killsR.slice(r * g.cols, r * g.cols + g.cols).forEach((b, c) => {
+        const s = g.w / b.w;
+        put(b, x0 + c * (g.w + 10), y + (rh - b.h * s) / 2, s);
+      });
+      y += rh + 10;
+    });
   }
   return layout;
 }

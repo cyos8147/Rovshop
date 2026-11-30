@@ -1001,6 +1001,8 @@ export function BackgroundStep({
   onTemplate?: (id: string | null) => void;
 }) {
   const ready = Boolean(design.template);
+  // "ป้ายสำเร็จรูป" picked while there are no templates yet.
+  const [soon, setSoon] = useState(false);
   // A ready-made banner with a window for the hero picture still takes a background and characters.
   const needsArt = Boolean(design.template?.code || design.template?.overlay || design.template?.slots.some((s) => s.kind === "character"));
   const chooserRef = useRef<HTMLInputElement>(null);
@@ -1016,9 +1018,26 @@ export function BackgroundStep({
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={ready ? undefined : setDesign} />}>
-      {templates.length && onTemplate ? (
-        <ModeSwitch ready={ready} onReady={() => onTemplate(templates[0].id)} onFree={() => onTemplate(null)} />
+      {onTemplate ? (
+        <ModeSwitch
+          ready={ready || soon}
+          onReady={() => (templates.length ? onTemplate(templates[0].id) : setSoon(true))}
+          onFree={() => {
+            setSoon(false);
+            onTemplate(null);
+          }}
+        />
       ) : null}
+      {soon && !ready ? (
+        <div className="card space-y-1 p-5 text-center">
+          <p className="font-semibold text-ink">ยังไม่มีป้ายสำเร็จรูป</p>
+          <p className="text-sm text-ink-muted">กำลังเตรียมแบบอยู่ เร็วๆ นี้ ระหว่างนี้ใช้ “แต่งเอง” ทำป้ายได้ตามปกติ มี AI จัดเรียงให้</p>
+          <button type="button" onClick={() => setSoon(false)} className="btn-primary mt-2">
+            ไปที่แต่งเอง
+          </button>
+        </div>
+      ) : (
+      <>
       {ready && onTemplate ? <TemplateGallery templates={templates} design={design} skins={skins} onPick={onTemplate} /> : null}
       {(!ready || needsArt) && shop.length > 0 ? (
         <ShopPicker
@@ -1177,6 +1196,8 @@ export function BackgroundStep({
       </FoldCard>
       )}
 
+      </>
+      )}
       {cropFile ? (
         <ImageCropper
           file={cropFile}

@@ -273,7 +273,15 @@ export function SkinSorter({
 
   const totalSkins = skinById.size;
   const stepIndex = STEPS.findIndex((step) => step.key === tab);
+  // Nothing to make a banner from yet: stay on step 1 and say why.
+  const [stepNote, setStepNote] = useState("");
   const goTo = (key: Tab) => {
+    if (key !== "pick" && ordered.length === 0) {
+      setTab("pick");
+      setStepNote("เลือกสกินอย่างน้อย 1 ตัวก่อน แล้วค่อยไปขั้นตอนถัดไป");
+      return;
+    }
+    setStepNote("");
     setTab(key);
     window.scrollTo({ top: 0 });
   };
@@ -457,6 +465,11 @@ export function SkinSorter({
 
       {/* Bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/95 backdrop-blur">
+        {stepNote ? (
+          <p role="alert" className="mx-auto max-w-6xl px-4 pt-2 text-center text-sm font-semibold text-rose-500">
+            {stepNote}
+          </p>
+        ) : null}
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <p className="text-sm text-ink-muted">
             เลือกแล้ว <span className="text-lg font-bold text-gold-ink">{ordered.length}</span> สกิน
@@ -478,8 +491,8 @@ export function SkinSorter({
               <button
                 type="button"
                 onClick={() => goTo(STEPS[stepIndex + 1].key)}
-                disabled={tab === "background" && ordered.length === 0 && pickedDecorations.length === 0}
-                className="btn-primary"
+                aria-disabled={ordered.length === 0}
+                className={`btn-primary ${ordered.length === 0 ? "opacity-50" : ""}`}
               >
                 ถัดไป: {STEPS[stepIndex].short}
               </button>

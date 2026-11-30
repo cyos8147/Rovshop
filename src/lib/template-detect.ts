@@ -40,41 +40,10 @@ import type { TemplateSlot } from "@/lib/banner-template";
 
 type Box = { x: number; y: number; w: number; h: number };
 
-export function detectSlots(img: HTMLImageElement | HTMLCanvasElement): TemplateSlot[] {
-  const iw = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
-  const ih = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
-  const W = 320;
-  const H = Math.max(1, Math.round((ih * W) / iw));
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return [];
-  ctx.drawImage(img, 0, 0, W, H);
-  const px = ctx.getImageData(0, 0, W, H).data;
-  // Dark, not colourful, solid pixels: the inside of a glass plate. See-through
-  // pixels are the window for the hero picture.
-  let dark = new Uint8Array(W * H);
-  let x0w = W, y0w = H, x1w = -1, y1w = -1;
-  let clear = 0;
-  for (let i = 0; i < W * H; i++) {
-    const r = px[i * 4];
-    const g = px[i * 4 + 1];
-    const b = px[i * 4 + 2];
-    const a = px[i * 4 + 3];
-    if (a < 40) {
-      clear++;
-      const x = i % W;
-      const y = (i - x) / W;
-      if (x < x0w) x0w = x;
-      if (x > x1w) x1w = x;
-      if (y < y0w) y0w = y;
-      if (y > y1w) y1w = y;
-    }
-    dark[i] = a > 200 && 0.2126 * r + 0.7152 * g + 0.0722 * b < 60 && Math.max(r, g, b) < 150 ? 1 : 0;
-  }
-  // A window for the hero picture (not a picture that is see-through all round).
-  const hole = clear > W * H * 0.03 && clear < W * H * 0.6 ? { x: x0w / W, y: y0w / H, w: (x1w - x0w + 1) / W, h: (y1w - y0w + 1) / H } : null;
+// Plates in a mask (1 = plate pixel): each area, trimmed where it leaked out,
+// kept when it is plate-shaped. solid: the mask includes the plates' borders.
+function findBoxes(mask: Uint8Array, W: number, H: number, solid: boolean): Box[] {
+  let dark = mask;
   // Shrink twice, so plates touching the background only by a thin line come apart.
   const E = 2;
   for (let n = 0; n < E; n++) {
@@ -142,9 +111,91 @@ export function detectSlots(img: HTMLImageElement | HTMLCanvasElement): Template
     if (inside < W * H * 0.006 || inside / (bw * bh) < 0.6 || bw * bh > W * H * 0.35) continue;
     // Cut off by the picture's edge: background, not a plate.
     if (x0 <= E + 1 || y0 <= E + 1 || x1 >= W - E - 2 || y1 >= H - E - 2) continue;
-    boxes.push({ x: (x0 - E) / W, y: (y0 - E) / H, w: (bw + 2 * E) / W, h: (bh + 2 * E) / H });
+    if (solid) {
+      // Solid piece = plate with its border: keep the inside.
+      const b = Math.max(1, Math.round(Math.min(bw, bh) * 0.12));
+      boxes.push({ x: (x0 + b - E) / W, y: (y0 + b - E) / H, w: (bw - 2 * b + 2 * E) / W, h: (bh - 2 * b + 2 * E) / H });
+    } else {
+      boxes.push({ x: (x0 - E) / W, y: (y0 - E) / H, w: (bw + 2 * E) / W, h: (bh + 2 * E) / H });
+    }
   }
-  const slots = suggest(boxes, iw / ih);
+  return boxes;
+}
+
+
+// The picture shrunk to W pixels wide, as RGBA.
+function sample(img: HTMLImageElement | HTMLCanvasElement, iw: number, ih: number, W: number) {
+  const H = Math.max(1, Math.round((ih * W) / iw));
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0, W, H);
+  return { W, H, px: ctx.getImageData(0, 0, W, H).data };
+}
+
+export function detectSlots(img: HTMLImageElement | HTMLCanvasElement): TemplateSlot[] {
+  const iw = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
+  const ih = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
+  const small = sample(img, iw, ih, 320);
+  if (!small) return [];
+  const { W, H, px } = small;
+  // Dark, not colourful, solid pixels: the inside of a glass plate. See-through
+  // pixels are the window for the hero picture.
+  const dark = new Uint8Array(W * H);
+  let x0w = W, y0w = H, x1w = -1, y1w = -1;
+  let clear = 0;
+  for (let i = 0; i < W * H; i++) {
+    const r = px[i * 4];
+    const g = px[i * 4 + 1];
+    const b = px[i * 4 + 2];
+    const a = px[i * 4 + 3];
+    if (a < 40) {
+      clear++;
+      const x = i % W;
+      const y = (i - x) / W;
+      if (x < x0w) x0w = x;
+      if (x > x1w) x1w = x;
+      if (y < y0w) y0w = y;
+      if (y > y1w) y1w = y;
+    }
+    dark[i] = a > 200 && 0.2126 * r + 0.7152 * g + 0.0722 * b < 60 && Math.max(r, g, b) < 150 ? 1 : 0;
+  }
+  // A window for the hero picture (not a picture that is see-through all round).
+  const hole = clear > W * H * 0.03 && clear < W * H * 0.6 ? { x: x0w / W, y: y0w / H, w: (x1w - x0w + 1) / W, h: (y1w - y0w + 1) / H } : null;
+  let boxes = findBoxes(dark, W, H, false);
+  let look = small;
+  // A frame on a see-through background (green screen): every solid piece is a
+  // plate with its border, which finds plates that shine too much to look dark.
+  // Looked at larger, so the thin gaps between plates stay open.
+  if (clear > W * H * 0.08) {
+    const big = sample(img, iw, ih, 640);
+    if (big) {
+      const solidMask = new Uint8Array(big.W * big.H);
+      for (let i = 0; i < big.W * big.H; i++) solidMask[i] = big.px[i * 4 + 3] > 160 ? 1 : 0;
+      const solidBoxes = findBoxes(solidMask, big.W, big.H, true);
+      if (solidBoxes.length >= boxes.length) {
+        boxes = solidBoxes;
+        look = big;
+      }
+    }
+  }
+  // A plate split in two by a bright line down its middle (two cells: win rate | matches).
+  const divided = (b: Box) => {
+    const { W: w, H: h, px: p } = look;
+    const x0 = Math.round(b.x * w), y0 = Math.round((b.y + b.h * 0.2) * h), x1 = Math.round((b.x + b.w) * w), y1 = Math.round((b.y + b.h * 0.8) * h);
+    for (let x = Math.round(x0 + (x1 - x0) * 0.25); x <= Math.round(x0 + (x1 - x0) * 0.75); x++) {
+      let bright = 0;
+      for (let y = y0; y < y1; y++) {
+        const i = (y * w + x) * 4;
+        if (0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2] > 80) bright++;
+      }
+      if (bright > (y1 - y0) * 0.6) return true;
+    }
+    return false;
+  };
+  const slots = suggest(boxes, iw / ih, divided);
   // The characters stand in the see-through window, on its bottom edge.
   if (hole) slots.unshift({ id: "character", kind: "character", x: +hole.x.toFixed(4), y: +hole.y.toFixed(4), w: +hole.w.toFixed(4), h: +(1 - hole.y).toFixed(4) });
   return slots;
@@ -155,7 +206,7 @@ export function detectSlots(img: HTMLImageElement | HTMLCanvasElement): Template
 // of the other plates the biggest low one holds the price, the biggest high one
 // the hero and skin count, the small one above it the ID code, a long thin one
 // the stats, and the small ones the rest of the details, top to bottom.
-function suggest(boxes: Box[], ratio: number): TemplateSlot[] {
+function suggest(boxes: Box[], ratio: number, divided: (b: Box) => boolean = () => false): TemplateSlot[] {
   const aspect = (b: Box) => (b.w * ratio) / b.h;
   const area = (b: Box) => b.w * b.h;
   const slots: TemplateSlot[] = [];
@@ -181,28 +232,37 @@ function suggest(boxes: Box[], ratio: number): TemplateSlot[] {
     return b;
   };
   const biggest = (list: Box[]) => [...list].sort((a, b) => area(b) - area(a))[0];
+  // Hero and skin count: the biggest plate in the upper part.
+  const high = rest.filter((b) => b.y + b.h / 2 <= 0.5);
+  const title = take(biggest(high));
+  if (title) text("title", title, "title", "gold", true);
+  // ID code: a small plate above the title.
+  const code = title ? take([...rest].filter((b) => b.y + b.h <= title.y + title.h * 0.3).sort((a, b) => area(a) - area(b))[0]) : undefined;
+  if (code) text("code", code, "code", "neon");
+  // A plate split down the middle: win rate | matches.
+  const split = take(rest.find((b) => b.y + b.h / 2 > 0.5 && aspect(b) > 1.8 && divided(b)));
+  if (split) {
+    text("winRate", { ...split, w: split.w / 2 }, "winRate", "white");
+    text("matches", { ...split, x: split.x + split.w / 2, w: split.w / 2 }, "matches", "white");
+  }
   // Price: the biggest plate in the lower half (the left one of two alike side by side).
-  const low = rest.filter((b) => b.y + b.h / 2 > 0.55);
+  const low = rest.filter((b) => b.y + b.h / 2 > 0.5);
   let price = biggest(low.length ? low : rest);
-  const twin = price && rest.find((b) => b !== price && Math.abs(b.y - price!.y) < price!.h * 0.5 && area(b) > area(price!) * 0.6);
+  const twin = price && !split && rest.find((b) => b !== price && Math.abs(b.y - price!.y) < price!.h * 0.5 && area(b) > area(price!) * 0.6);
   if (twin && twin.x < price.x) price = twin;
   take(price);
   if (price) text("price", price, "price", "gold", true);
-  // A twin plate beside the price: ID code on top, stats under it.
-  const pair = price && rest.find((b) => Math.abs(b.y - price!.y) < price!.h * 0.5 && area(b) > area(price!) * 0.6);
+  // A twin plate beside the price: ID code (if not placed yet) and stats.
+  const pair = price && !split && rest.find((b) => Math.abs(b.y - price!.y) < price!.h * 0.5 && area(b) > area(price!) * 0.6);
   if (pair) {
     take(pair);
-    text("code", { ...pair, h: pair.h / 2 }, "code", "neon");
-    text("stats", { ...pair, y: pair.y + pair.h / 2, h: pair.h / 2 }, "stats", "white");
-  }
-  // Hero and skin count: the biggest plate left in the upper part.
-  const high = rest.filter((b) => b.y + b.h / 2 <= 0.55);
-  const title = take(biggest(high.length ? high : rest));
-  if (title) text("title", title, "title", "gold", true);
-  if (!pair) {
-    // ID code: a small plate above the title; stats: the longest thin plate left.
-    const code = title ? take([...rest].filter((b) => b.y + b.h <= title.y + title.h * 0.3).sort((a, b) => a.y - b.y)[0]) : undefined;
-    if (code) text("code", code, "code", "neon");
+    if (code) text("stats", pair, "stats", "white");
+    else {
+      text("code", { ...pair, h: pair.h / 2 }, "code", "neon");
+      text("stats", { ...pair, y: pair.y + pair.h / 2, h: pair.h / 2 }, "stats", "white");
+    }
+  } else if (!split) {
+    // Stats: the longest thin plate left.
     const stats = take([...rest].filter((b) => aspect(b) >= 3.5).sort((a, b) => aspect(b) - aspect(a))[0]);
     if (stats) text("stats", stats, "stats", "white");
   }

@@ -10,6 +10,10 @@ import {
   BANNER_WIDTH,
   planArrangement,
   renderBanner,
+  applyTemplate,
+  BANNER_STYLES,
+  TEMPLATES,
+  type BannerStyle,
   type ArrangeOption,
   type BannerDesign,
   type BannerInfo,
@@ -874,6 +878,7 @@ export function BackgroundStep({
   watermark,
   shop = [],
   extras,
+  onFeatured,
 }: {
   design: BannerDesign;
   setDesign: SetDesign;
@@ -882,6 +887,8 @@ export function BackgroundStep({
   shop?: ShopPick[];
   // The accessories picker (อุปกรณ์เสริม), shown after the shop backgrounds.
   extras?: ReactNode;
+  // A template picks highlighted skins when the customer has none.
+  onFeatured?: (ids: string[]) => void;
 }) {
   const chooserRef = useRef<HTMLInputElement>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -896,6 +903,7 @@ export function BackgroundStep({
 
   return (
     <Layout preview={<BannerPreview design={design} skins={skins} watermark={watermark} preview setDesign={setDesign} />}>
+      <TemplatePicker design={design} setDesign={setDesign} skins={skins} onFeatured={onFeatured} />
       {shop.length > 0 ? (
         <ShopPicker
           shop={shop}
@@ -1213,6 +1221,139 @@ function EffectsCard({ design, setDesign }: { design: BannerDesign; setDesign: S
 // Characters: several at once (up to MAX_SHOP_HEROES); background and frame: one each.
 // upload: the visitor's own background, offered as the first tile among the shop
 // backgrounds; under the grid sit the fade slider and "remove" for whichever is in use.
+// --- Templates ("เลือกแบบป้าย") ------------------------------------------------
+
+const TEMPLATE_KEYS = Object.keys(BANNER_STYLES) as BannerStyle[];
+
+// Each template drawn small with the customer's own skins, details and picture.
+function TemplatePicker({
+  design,
+  setDesign,
+  skins,
+  onFeatured,
+}: {
+  design: BannerDesign;
+  setDesign: SetDesign;
+  skins: BannerSkin[];
+  onFeatured?: (ids: string[]) => void;
+}) {
+  const current: BannerStyle = design.style && design.style in BANNER_STYLES ? design.style : "classic";
+  const [thumbs, setThumbs] = useState<Partial<Record<BannerStyle, string>>>({});
+  const [busy, setBusy] = useState<BannerStyle | null>(null);
+  const font = () => getComputedStyle(document.body).fontFamily || "sans-serif";
+  // Redraw the thumbnails when what they show changes (not on every drag).
+  const sample = skins.slice(0, 12);
+  const key = JSON.stringify([
+    design.info,
+    design.background ? design.background.length : 0,
+    design.items?.background?.id,
+    (design.items?.heroes ?? []).map((h) => h.id),
+    (design.decorations ?? []).map((d) => [d.id, d.count]),
+    design.featured,
+    sample.map((s) => s.id),
+  ]);
+  const designRef = useRef(design);
+  designRef.current = design;
+  useEffect(() => {
+    let stop = false;
+    const timer = window.setTimeout(async () => {
+      for (const k of TEMPLATE_KEYS) {
+        if (stop) return;
+        const cur = designRef.current;
+        // Drawn with 12 skins for speed, but showing the real skin count.
+        const info = { ...cur.info, skinCount: cur.info.skinCount.trim() || String(skins.length) };
+        const base = { ...cur, info, featured: (cur.featured ?? []).filter((id) => sample.some((s) => s.id === id)) };
+        const d =
+          k === "classic"
+            ? { ...base, style: "classic" as const, layout: current === "classic" ? base.layout : {}, headerExtra: current === "classic" ? base.headerExtra : 0 }
+            : await applyTemplate({ design: { ...base, featured: base.featured?.length ? base.featured : sample.slice(0, TEMPLATES[k].cards).map((s) => s.id) }, skins: sample, fontFamily: font(), key: k });
+        const full = document.createElement("canvas");
+        await renderBanner(full, { design: d, skins: sample, fontFamily: font(), watermark: null, preview: false });
+        const crop = Math.min(full.height, headerHeight(d) + 150);
+        const out = document.createElement("canvas");
+        out.width = 360;
+        out.height = Math.round((360 / full.width) * crop);
+        out.getContext("2d")?.drawImage(full, 0, 0, full.width, crop, 0, 0, out.width, out.height);
+        const url = out.toDataURL("image/jpeg", 0.8);
+        if (!stop) setThumbs((t) => ({ ...t, [k]: url }));
+      }
+    }, 500);
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const pick = async (k: BannerStyle) => {
+    if (busy) return;
+    setBusy(k);
+    try {
+      const next = await applyTemplate({ design, skins, fontFamily: font(), key: k });
+      setDesign((d) => ({
+        ...d,
+        style: next.style,
+        theme: next.theme,
+        featuredFrame: next.featuredFrame,
+        effects: next.effects,
+        effectAmount: next.effectAmount,
+        auraLevel: next.auraLevel,
+        layout: next.layout,
+        headerExtra: next.headerExtra,
+      }));
+      if (k !== "classic" && !(design.featured ?? []).length && next.featured?.length) onFeatured?.(next.featured);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <FoldCard
+      id="templates"
+      title="เลือกแบบป้าย"
+      summary={current === "classic" ? "แบบอิสระ" : `แบบ${BANNER_STYLES[current]}`}
+      hint="แตะแบบที่ชอบ ป้ายจะจัดให้ทันทีด้วยสกินและข้อมูลของคุณ เปลี่ยนสี ลาก ย่อ ขยายต่อได้ตามใจ"
+    >
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-2">
+        {TEMPLATE_KEYS.map((k) => {
+          const on = current === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => void pick(k)}
+              aria-pressed={on}
+              aria-label={`แบบ${BANNER_STYLES[k]}`}
+              className={`overflow-hidden rounded-xl border-2 bg-bg-soft text-left transition ${on ? "border-gold shadow-[0_0_0_3px_rgb(var(--gold)/0.25)]" : "border-transparent hover:border-border"}`}
+            >
+              <span className="relative block aspect-[360/260] overflow-hidden bg-black/40">
+                {thumbs[k] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={thumbs[k]} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+                ) : (
+                  <span className="absolute inset-0 animate-pulse bg-gradient-to-br from-violet/20 to-transparent" />
+                )}
+                {busy === k ? <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-xs font-semibold text-white">กำลังจัด...</span> : null}
+                {on ? (
+                  <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gold text-on-gold">
+                    <CheckIcon className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+                  </span>
+                ) : null}
+              </span>
+              <span className="block px-2 py-1.5">
+                <span className="block text-sm font-bold text-ink">{BANNER_STYLES[k]}</span>
+                <span className="line-clamp-2 block text-[11px] leading-snug text-ink-muted">
+                  {k === "classic" ? "จัดวางเองได้อิสระ หรือกด AI จัดเรียงให้" : TEMPLATES[k].desc}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </FoldCard>
+  );
+}
+
 function ShopPicker({
   shop,
   design,

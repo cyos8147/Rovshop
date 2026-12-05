@@ -1518,6 +1518,110 @@ function drawFrame(ctx: CanvasRenderingContext2D, img: HTMLImageElement, headerH
   ctx.drawImage(img, 0, (BANNER_HEADER_HEIGHT - part) * k, img.naturalWidth, part * k, 0, headerH - part, WIDTH, part);
 }
 
+// Light inside a shop frame, so it is more than an outline: a glow along the
+// inner edge, light bursts in the corners, streaks along the top and bottom and
+// sparkles drifting near the edges, all in the frame's own colour. Kept to the
+// edges (and drawn with "screen") so the text in the middle stays clean.
+function frameColour(img: HTMLImageElement) {
+  const c = document.createElement("canvas");
+  c.width = 96;
+  c.height = 54;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  if (!g) return { colour: "#ffd23f", inset: 34 };
+  g.drawImage(img, 0, 0, 96, 54);
+  let p: Uint8ClampedArray;
+  try {
+    p = g.getImageData(0, 0, 96, 54).data;
+  } catch {
+    return { colour: "#ffd23f", inset: 34 };
+  }
+  let R = 0, G = 0, B = 0, n = 0;
+  for (let i = 0; i < p.length; i += 4) {
+    const mx = Math.max(p[i], p[i + 1], p[i + 2]);
+    const mn = Math.min(p[i], p[i + 1], p[i + 2]);
+    if (p[i + 3] > 200 && mx > 140 && mx - mn > 60) {
+      R += p[i];
+      G += p[i + 1];
+      B += p[i + 2];
+      n++;
+    }
+  }
+  // How thick the frame is: from the middle of the left edge inwards until it turns see-through.
+  let x = 0;
+  while (x < 40 && p[(27 * 96 + x) * 4 + 3] > 60) x++;
+  const inset = Math.max(14, Math.min(90, Math.round((x / 96) * WIDTH)));
+  if (n < 10) return { colour: "#ffd23f", inset };
+  const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, "0");
+  return { colour: vivid(`#${hex(R)}${hex(G)}${hex(B)}`), inset };
+}
+
+function drawFrameInner(ctx: CanvasRenderingContext2D, img: HTMLImageElement, H: number, seed: number) {
+  const { colour, inset } = frameColour(img);
+  const W = WIDTH;
+  const d = inset;
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  // Glow along the inner edge.
+  const band = 70;
+  const edge = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, rgba(colour, 0.38));
+    g.addColorStop(1, rgba(colour, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(rx, ry, rw, rh);
+  };
+  edge(0, d, 0, d + band, 0, d, W, band);
+  edge(0, H - d, 0, H - d - band, 0, H - d - band, W, band);
+  edge(d, 0, d + band, 0, d, 0, band, H);
+  edge(W - d, 0, W - d - band, 0, W - d - band, 0, band, H);
+  // Light bursts in the corners.
+  for (const [cx, cy] of [[d, d], [W - d, d], [d, H - d], [W - d, H - d]]) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 190);
+    g.addColorStop(0, rgba(colour, 0.55));
+    g.addColorStop(0.35, rgba(colour, 0.18));
+    g.addColorStop(1, rgba(colour, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - 190, cy - 190, 380, 380);
+  }
+  // Streaks along the top and bottom: bright in the middle, fading out.
+  for (const y of [d + 3, H - d - 3]) {
+    const g = ctx.createLinearGradient(W * 0.15, 0, W * 0.85, 0);
+    g.addColorStop(0, rgba(colour, 0));
+    g.addColorStop(0.5, "rgba(255,255,255,0.9)");
+    g.addColorStop(1, rgba(colour, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(W * 0.15, y - 1.5, W * 0.7, 3);
+    const halo = ctx.createRadialGradient(W / 2, y, 0, W / 2, y, 60);
+    halo.addColorStop(0, "rgba(255,255,255,0.7)");
+    halo.addColorStop(1, rgba(colour, 0));
+    ctx.fillStyle = halo;
+    ctx.fillRect(W / 2 - 60, y - 60, 120, 120);
+  }
+  ctx.restore();
+  // Sparkles drifting near the edges.
+  const rnd = seeded(seed || 7);
+  for (let i = 0; i < 46; i++) {
+    const side = Math.floor(rnd() * 4);
+    const along = rnd();
+    const depth = d + 6 + Math.pow(rnd(), 1.8) * 95;
+    const x = side === 0 ? along * W : side === 1 ? W - depth : side === 2 ? along * W : depth;
+    const y = side === 0 ? depth : side === 1 ? along * H : side === 2 ? H - depth : along * H;
+    if (x < d || x > W - d || y < d || y > H - d) continue;
+    const r = 1 + Math.pow(rnd(), 3) * 3.5;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    ctx.globalAlpha = 0.35 + rnd() * 0.6;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.4, rgba(colour, 0.8));
+    g.addColorStop(1, rgba(colour, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+    ctx.restore();
+    if (r > 3) sparkle(ctx, x, y, r * 2.2, "#ffffff");
+  }
+}
+
 export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOptions): Promise<BannerBox[]> {
   const { design, skins, fontFamily: font, watermark } = options;
   const { info, showNames } = design;
@@ -1594,7 +1698,10 @@ export async function renderBanner(canvas: HTMLCanvasElement, options: BannerOpt
       ),
       [])
     : drawHeader(ctx, design, skins, bgImage, font, heroes, stickers, extras, featuredCards, options.sceneOnly);
-  if (frameImage && !design.template) drawFrame(ctx, frameImage, headerH);
+  if (frameImage && !design.template) {
+    drawFrameInner(ctx, frameImage, headerH, hashHue(design.items?.frame?.id ?? "frame") + 1);
+    drawFrame(ctx, frameImage, headerH);
+  }
 
   // Skin grid
   const nameSize = Math.max(12, Math.min(34, Math.round(tileW * 0.115)));

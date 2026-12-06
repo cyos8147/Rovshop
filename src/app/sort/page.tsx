@@ -6,6 +6,8 @@ import { getSettings } from "@/lib/settings";
 import { isShopKind, type ShopKind } from "@/lib/shop";
 import { loadDecorations } from "@/lib/decoration-data";
 import { loadTemplates } from "@/lib/template-data";
+import { BUILT_IN_TEMPLATES } from "@/lib/banner-template";
+import { CODE_TEMPLATES } from "@/lib/banner-code-templates";
 
 export const metadata: Metadata = {
   title: "เรียงสกินทำป้าย Rov",
@@ -50,7 +52,7 @@ export default async function SortPage() {
         heroes={heroes}
         shop={shop.filter((i): i is typeof i & { kind: ShopKind } => isShopKind(i.kind))}
         decorations={decorations}
-        templates={templates.map(({ active: _a, sortOrder: _s, ...t }) => t)}
+        templates={[...BUILT_IN_TEMPLATES.filter((t) => t.code && CODE_TEMPLATES[t.code].live), ...templates.map(({ active: _a, sortOrder: _s, ...t }) => t)]}
         watermark={{ text: "ทำป้ายที่", brand: "OSCAR", suffix: "Gaming images" }}
         wallet={{
           state: wallet.state,

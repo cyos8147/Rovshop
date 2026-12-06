@@ -6,9 +6,11 @@ import { drawCover, fmtNum, roundRect, type BannerDesign } from "@/lib/banner";
 import type { TemplateParts } from "@/lib/banner-template";
 
 // light: a picture of light lines (black background) laid over the hero picture with "screen".
+// live: offered to customers (the others are drafts kept for later).
 export const CODE_TEMPLATES = {
-  showcase: { name: "โชว์สกิน", desc: "ภาพฮีโร่เต็มป้าย ตัวหนังสือขาวขอบดำตัวเลขเหลือง การ์ดสกินเด่นเรียงเต็มแถว", width: 1080, height: 900, light: "" },
-  lumen: { name: "แสงทอง", desc: "เส้นแสงทองเรืองบนภาพฮีโร่ การ์ดสกินห้อยใต้จุดแสง", width: 1080, height: 720, light: "/templates/gold-light.webp" },
+  neon: { name: "นีออนม่วง", desc: "กรอบนีออนม่วงฟ้า ตัวเลขฟ้า-ทอง ช่องอุปกรณ์กระจก แถบราคาทอง", width: 1080, height: 608, light: "/templates/neon-frame.webp", live: true },
+  showcase: { name: "โชว์สกิน", desc: "ภาพฮีโร่เต็มป้าย ตัวหนังสือขาวขอบดำตัวเลขเหลือง การ์ดสกินเด่นเรียงเต็มแถว", width: 1080, height: 900, light: "", live: false },
+  lumen: { name: "แสงทอง", desc: "เส้นแสงทองเรืองบนภาพฮีโร่ การ์ดสกินห้อยใต้จุดแสง", width: 1080, height: 720, light: "/templates/gold-light.webp", live: false },
 } as const;
 export type CodeTemplateKey = keyof typeof CODE_TEMPLATES;
 
@@ -742,8 +744,215 @@ function chars(ctx: Ctx, p: TemplateParts, W: number, H: number) {
   });
 }
 
+// --- นีออนม่วง (purple/cyan neon frame) -------------------------------------------
+//
+// Laid out on the 1344x756 design it was drawn from; X()/Y() scale to the banner.
+
+const grad = (stops: string[]): Fill => (ctx, top, bottom) => {
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+  return g;
+};
+const CYAN = grad(["#f2feff", "#a9f0ff", "#4fd0f5", "#1f8fc4"]);
+const GOLDY = grad(["#fff6c2", "#ffd84a", "#f0a91a", "#b86f08"]);
+
+function slant(ctx: Ctx, x: number, y: number, w: number, h: number, k: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + k, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w - k, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+}
+
+function drawNeon(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const X = (v: number) => (v * W) / 1344;
+  const Y = (v: number) => (v * H) / 756;
+  // Frame and backdrop.
+  if (p.art) ctx.drawImage(p.art, 0, 0, W, H);
+  else {
+    ctx.fillStyle = "#120c2a";
+    ctx.fillRect(0, 0, W, H);
+  }
+  // The hero background inside the right of the frame, fading into the left panel.
+  if (p.background) {
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    if (g) {
+      drawCover(g, p.background, X(560), Y(30), X(760), Y(700));
+      g.globalCompositeOperation = "destination-in";
+      const m = g.createLinearGradient(X(560), 0, X(820), 0);
+      m.addColorStop(0, "rgba(0,0,0,0)");
+      m.addColorStop(1, "rgba(0,0,0,0.85)");
+      g.fillStyle = m;
+      g.fillRect(X(560), Y(30), X(760), Y(700));
+      ctx.drawImage(c, 0, 0);
+    }
+  }
+  // Characters standing on the right.
+  const chars = p.characters.slice(0, 2);
+  chars.forEach((img, i) => {
+    const h = Y(720);
+    const w = Math.min(X(620), (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = chars.length === 1 ? X(990) : i === 0 ? X(860) : X(1130);
+    ctx.save();
+    ctx.shadowColor = "rgba(120,80,255,0.55)";
+    ctx.shadowBlur = 30;
+    ctx.drawImage(img, cx - w / 2, Y(745) - hh, w, hh);
+    ctx.restore();
+  });
+  // Dark glass panel behind the left column.
+  ctx.save();
+  const panel = ctx.createLinearGradient(0, 0, X(620), 0);
+  panel.addColorStop(0, "rgba(10,8,30,0.72)");
+  panel.addColorStop(1, "rgba(10,8,30,0.35)");
+  ctx.fillStyle = panel;
+  ctx.fillRect(X(40), Y(95), X(580), Y(470));
+  ctx.restore();
+
+  // Code, small, at the top of the panel.
+  if (t0(info.code)) text(ctx, f, t0(info.code), X(70), Y(92), { size: X(26), weight: 700, fill: "#bfe9ff", italic: true });
+  // Heroes / skins: labels and big gradient numbers with a slash between.
+  const big = X(140);
+  const hasHero = Boolean(t0(info.heroCount));
+  const cols: [string, string, Fill][] = [];
+  if (hasHero) cols.push(["ฮีโร่", fmtNum(info.heroCount), CYAN]);
+  cols.push(["สกิน", skinTotal(info, p.skins.length), GOLDY]);
+  let k = 1;
+  const need = () => cols.reduce((a, [, v]) => a + width(ctx, f, v, { size: big * k, weight: 800 }), 0) + (cols.length - 1) * X(70);
+  while (k > 0.4 && need() > X(540)) k -= 0.03;
+  let x = X(62);
+  cols.forEach(([label, value, fill], i) => {
+    text(ctx, f, label, x + X(6), Y(150), { size: X(40), weight: 700, fill: i === 0 && hasHero ? CYAN : GOLDY, italic: true, stroke: "rgba(6,4,20,0.9)" });
+    const vw = text(ctx, f, value, x, Y(268), { size: big * k, weight: 800, fill, italic: true, stroke: "rgba(6,4,20,0.9)" });
+    x += vw + X(70);
+    if (i < cols.length - 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(160,200,255,0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - X(28), Y(100));
+      ctx.lineTo(x - X(52), Y(282));
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+  // A thin line under the numbers, then win rate • matches.
+  ctx.fillStyle = "rgba(140,190,255,0.35)";
+  ctx.fillRect(X(40), Y(292), X(560), 1.5);
+  const st: [string, T][] = [];
+  const lab: T = { size: X(26), weight: 500, fill: "#e8eaff" };
+  const val: T = { size: X(26), weight: 700, fill: "#5fd6ff" };
+  if (t0(info.winRate)) st.push(["อัตราชนะ ", lab], [`${info.winRate.replace(/%/g, "").trim()}%`, val]);
+  if (t0(info.matches)) {
+    if (st.length) st.push(["   •   ", { ...val, size: X(20) }]);
+    st.push(["จำนวนเล่น ", lab], [fmtNum(info.matches), val]);
+  }
+  if (st.length) line(ctx, f, st, X(66), Y(334), X(540));
+
+  // Accessories in slanted glass tiles: kill banners in two columns, small ones in pairs.
+  const kills = p.decorations.filter((e) => e.d.kind === "KILL").slice(0, 4);
+  const small = p.decorations.filter((e) => e.d.kind !== "KILL");
+  if (kills.length || small.length) {
+    const rows = 2;
+    const tileH = Y(74);
+    const tiles: { x: number; y: number; w: number }[] = [];
+    for (let r = 0; r < rows; r++)
+      [[58, 224], [282, 224], [515, 200]].forEach(([tx, tw]) => tiles.push({ x: X(tx), y: Y(375 + r * 97), w: X(tw) }));
+    const tileOf = (r: number, c: number) => tiles[r * 3 + c];
+    const used = new Set<number>();
+    const drawTile = (t: { x: number; y: number; w: number }) => {
+      ctx.save();
+      slant(ctx, t.x, t.y, t.w, tileH, X(14));
+      ctx.fillStyle = "rgba(20,22,60,0.6)";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(120,190,255,0.45)";
+      ctx.stroke();
+      ctx.restore();
+    };
+    const fit = (img: HTMLImageElement, x: number, y: number, w: number, h: number) => {
+      const s2 = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = img.naturalWidth * s2;
+      const dh = img.naturalHeight * s2;
+      ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    };
+    kills.forEach(({ img }, i) => {
+      const t = tileOf(i % 2, Math.floor(i / 2));
+      used.add(tiles.indexOf(t));
+      drawTile(t);
+      fit(img, t.x + X(14), t.y + Y(6), t.w - X(28), tileH - Y(12));
+    });
+    // Small ones: two per tile, filling the third column first, then any free tiles.
+    const free = [2, 5, 1, 4, 0, 3].map((i) => tiles[i]).filter((t) => !used.has(tiles.indexOf(t)));
+    for (let i = 0; i < small.length && Math.floor(i / 2) < free.length; i += 2) {
+      const t = free[Math.floor(i / 2)];
+      drawTile(t);
+      const pair = small.slice(i, i + 2);
+      const cw = (t.w - X(30)) / 2;
+      pair.forEach(({ d, img }, j) => {
+        const cx = t.x + X(14) + j * (cw + X(4));
+        fit(img, cx, t.y + Y(6), cw, tileH - Y(12));
+        if (d.kind === "ITEM") {
+          const label = `x${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
+          text(ctx, f, label, cx + cw - width(ctx, f, label, { size: X(16), weight: 800 }), t.y + tileH - Y(8), { size: X(16), weight: 800, stroke: "rgba(0,0,0,0.9)" });
+        }
+      });
+    }
+  }
+
+  // Gold price ribbon along the bottom left.
+  if (t0(info.price)) {
+    ctx.save();
+    slant(ctx, -X(10), Y(600), X(615), Y(105), X(26));
+    const g = ctx.createLinearGradient(0, Y(600), 0, Y(705));
+    g.addColorStop(0, "#fff1a8");
+    g.addColorStop(0.35, "#f6c84a");
+    g.addColorStop(0.7, "#e0a52a");
+    g.addColorStop(1, "#b97c12");
+    ctx.fillStyle = g;
+    ctx.shadowColor = "rgba(255,190,60,0.6)";
+    ctx.shadowBlur = 24;
+    ctx.fill();
+    ctx.restore();
+    // Glossy highlight on the top half.
+    ctx.save();
+    slant(ctx, -X(10), Y(600), X(615), Y(48), X(12));
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fill();
+    ctx.restore();
+    const brown = "#5a3203";
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: X(96), weight: 800, fill: brown, glow: "rgba(0,0,0,0)" }]]
+      : [
+          ["ราคา ", { size: X(52), weight: 700, fill: brown, glow: "rgba(0,0,0,0)" }],
+          [fmtNum(info.price), { size: X(96), weight: 800, fill: brown, glow: "rgba(0,0,0,0)" }],
+          [" บาท", { size: X(52), weight: 700, fill: brown, glow: "rgba(0,0,0,0)" }],
+        ];
+    line(ctx, f, parts, X(58), Y(688), X(520));
+  }
+  // Details under the ribbon.
+  const sub = [t0(info.installment), t0(info.detail)].filter(Boolean).join("  •  ");
+  if (sub) line(ctx, f, [[sub, { size: X(24), weight: 600, fill: "#e8eaff" }]], X(58), Y(738), X(560));
+
+  // Rank emblems (accessories of the "อื่นๆ" / "เม็ด" kinds) along the bottom right.
+  const emblems = p.decorations.filter((e) => e.d.kind === "OTHER" || e.d.kind === "BEAD").slice(0, 5);
+  emblems.forEach(({ img }, i) => {
+    const size = Y(108);
+    const s2 = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+    const cx = X(680) + i * X(125);
+    ctx.drawImage(img, cx - (img.naturalWidth * s2) / 2, Y(712) - img.naturalHeight * s2, img.naturalWidth * s2, img.naturalHeight * s2);
+  });
+}
+
 export function drawCodeTemplate(ctx: Ctx, key: CodeTemplateKey, p: TemplateParts, W: number, H: number) {
-  if (key === "lumen") drawLumen(ctx, p, W, H);
+  if (key === "neon") drawNeon(ctx, p, W, H);
+  else if (key === "lumen") drawLumen(ctx, p, W, H);
   else drawShowcase(ctx, p, W, H);
 }
 

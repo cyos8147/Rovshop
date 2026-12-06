@@ -6,9 +6,13 @@ import { drawCover, fmtNum, roundRect, type BannerDesign } from "@/lib/banner";
 import type { TemplateParts } from "@/lib/banner-template";
 
 // light: a picture of light lines (black background) laid over the hero picture with "screen".
+// live: offered to customers (the others are drafts kept for later).
 export const CODE_TEMPLATES = {
-  showcase: { name: "โชว์สกิน", desc: "ภาพฮีโร่เต็มป้าย ตัวหนังสือขาวขอบดำตัวเลขเหลือง การ์ดสกินเด่นเรียงเต็มแถว", width: 1080, height: 900, light: "" },
-  lumen: { name: "แสงทอง", desc: "เส้นแสงทองเรืองบนภาพฮีโร่ การ์ดสกินห้อยใต้จุดแสง", width: 1080, height: 720, light: "/templates/gold-light.webp" },
+  ember: { name: "แดงเพลิง", desc: "แดงดำทอง เส้นเฉียง ตัวเลขทองใหญ่ แผงอุปกรณ์ แถบราคาแดง", width: 1080, height: 608, light: "/templates/red-frame.webp", live: true },
+  regal: { name: "ทองหรู", desc: "ดำทองเรียบหรู ตัวเลขทองใหญ่ ป้ายราคาทองหัวแหลม", width: 1080, height: 608, light: "/templates/gold-frame.webp", live: true },
+  neon: { name: "นีออนม่วง", desc: "กรอบนีออนม่วงฟ้า ตัวเลขฟ้า-ทอง ช่องอุปกรณ์กระจก แถบราคาทอง", width: 1080, height: 608, light: "/templates/neon-frame.webp", live: true },
+  showcase: { name: "โชว์สกิน", desc: "ภาพฮีโร่เต็มป้าย ตัวหนังสือขาวขอบดำตัวเลขเหลือง การ์ดสกินเด่นเรียงเต็มแถว", width: 1080, height: 900, light: "", live: false },
+  lumen: { name: "แสงทอง", desc: "เส้นแสงทองเรืองบนภาพฮีโร่ การ์ดสกินห้อยใต้จุดแสง", width: 1080, height: 720, light: "/templates/gold-light.webp", live: false },
 } as const;
 export type CodeTemplateKey = keyof typeof CODE_TEMPLATES;
 
@@ -742,8 +746,568 @@ function chars(ctx: Ctx, p: TemplateParts, W: number, H: number) {
   });
 }
 
+// --- นีออนม่วง (purple/cyan neon frame) -------------------------------------------
+//
+// Laid out on the 1344x756 design it was drawn from; X()/Y() scale to the banner.
+
+const grad = (stops: string[]): Fill => (ctx, top, bottom) => {
+  const g = ctx.createLinearGradient(0, top, 0, bottom);
+  stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+  return g;
+};
+const CYAN = grad(["#f2feff", "#a9f0ff", "#4fd0f5", "#1f8fc4"]);
+const GOLDY = grad(["#fff6c2", "#ffd84a", "#f0a91a", "#b86f08"]);
+
+function slant(ctx: Ctx, x: number, y: number, w: number, h: number, k: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + k, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w - k, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+}
+
+function drawNeon(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const X = (v: number) => (v * W) / 1344;
+  const Y = (v: number) => (v * H) / 756;
+  // Frame and backdrop.
+  if (p.art) ctx.drawImage(p.art, 0, 0, W, H);
+  else {
+    ctx.fillStyle = "#120c2a";
+    ctx.fillRect(0, 0, W, H);
+  }
+  // The hero background inside the right of the frame, fading into the left panel.
+  if (p.background) {
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    if (g) {
+      drawCover(g, p.background, X(560), Y(30), X(760), Y(700));
+      g.globalCompositeOperation = "destination-in";
+      const m = g.createLinearGradient(X(560), 0, X(820), 0);
+      m.addColorStop(0, "rgba(0,0,0,0)");
+      m.addColorStop(1, "rgba(0,0,0,0.85)");
+      g.fillStyle = m;
+      g.fillRect(X(560), Y(30), X(760), Y(700));
+      ctx.drawImage(c, 0, 0);
+    }
+  }
+  // Characters standing on the right.
+  const chars = p.characters.slice(0, 2);
+  chars.forEach((img, i) => {
+    const h = Y(720);
+    const w = Math.min(X(620), (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = chars.length === 1 ? X(990) : i === 0 ? X(860) : X(1130);
+    placeCharacter(ctx, img, cx - w / 2, Y(770) - hh, w, hh, {
+      light: "rgba(130,90,255,0.55)",
+      wash: "rgba(120,80,255,0.2)",
+      rim: "rgba(110,200,255,0.85)",
+      clip: [[X(560), Y(26)], [X(1318), Y(26)], [X(1318), Y(732)], [X(560), Y(732)]],
+    });
+  });
+  // Dark glass panel behind the left column.
+  ctx.save();
+  const panel = ctx.createLinearGradient(0, 0, X(620), 0);
+  panel.addColorStop(0, "rgba(10,8,30,0.72)");
+  panel.addColorStop(1, "rgba(10,8,30,0.35)");
+  ctx.fillStyle = panel;
+  ctx.fillRect(X(40), Y(95), X(580), Y(470));
+  ctx.restore();
+
+  // Code, small, at the top of the panel.
+  if (t0(info.code)) text(ctx, f, t0(info.code), X(70), Y(92), { size: X(26), weight: 700, fill: "#bfe9ff", italic: true });
+  // Heroes / skins: labels and big gradient numbers with a slash between.
+  const big = X(140);
+  const hasHero = Boolean(t0(info.heroCount));
+  const cols: [string, string, Fill][] = [];
+  if (hasHero) cols.push(["ฮีโร่", fmtNum(info.heroCount), CYAN]);
+  cols.push(["สกิน", skinTotal(info, p.skins.length), GOLDY]);
+  let k = 1;
+  const need = () => cols.reduce((a, [, v]) => a + width(ctx, f, v, { size: big * k, weight: 800 }), 0) + (cols.length - 1) * X(70);
+  while (k > 0.4 && need() > X(540)) k -= 0.03;
+  let x = X(62);
+  cols.forEach(([label, value, fill], i) => {
+    text(ctx, f, label, x + X(6), Y(150), { size: X(40), weight: 700, fill: i === 0 && hasHero ? CYAN : GOLDY, italic: true, stroke: "rgba(6,4,20,0.9)" });
+    const vw = text(ctx, f, value, x, Y(268), { size: big * k, weight: 800, fill, italic: true, stroke: "rgba(6,4,20,0.9)" });
+    x += vw + X(70);
+    if (i < cols.length - 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(160,200,255,0.5)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - X(28), Y(100));
+      ctx.lineTo(x - X(52), Y(282));
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+  // A thin line under the numbers, then win rate • matches.
+  ctx.fillStyle = "rgba(140,190,255,0.35)";
+  ctx.fillRect(X(40), Y(292), X(560), 1.5);
+  const st: [string, T][] = [];
+  const lab: T = { size: X(26), weight: 500, fill: "#e8eaff" };
+  const val: T = { size: X(26), weight: 700, fill: "#5fd6ff" };
+  if (t0(info.winRate)) st.push(["อัตราชนะ ", lab], [`${info.winRate.replace(/%/g, "").trim()}%`, val]);
+  if (t0(info.matches)) {
+    if (st.length) st.push(["   •   ", { ...val, size: X(20) }]);
+    st.push(["จำนวนเล่น ", lab], [fmtNum(info.matches), val]);
+  }
+  if (st.length) line(ctx, f, st, X(66), Y(334), X(540));
+
+  // Accessories in slanted glass tiles: kill banners in two columns, small ones in pairs.
+  const kills = p.decorations.filter((e) => e.d.kind === "KILL").slice(0, 4);
+  const small = p.decorations.filter((e) => e.d.kind !== "KILL");
+  if (kills.length || small.length) {
+    const rows = 2;
+    const tileH = Y(74);
+    const tiles: { x: number; y: number; w: number }[] = [];
+    for (let r = 0; r < rows; r++)
+      [[58, 224], [282, 224], [515, 200]].forEach(([tx, tw]) => tiles.push({ x: X(tx), y: Y(375 + r * 97), w: X(tw) }));
+    const tileOf = (r: number, c: number) => tiles[r * 3 + c];
+    const used = new Set<number>();
+    const drawTile = (t: { x: number; y: number; w: number }) => {
+      ctx.save();
+      slant(ctx, t.x, t.y, t.w, tileH, X(14));
+      ctx.fillStyle = "rgba(20,22,60,0.6)";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(120,190,255,0.45)";
+      ctx.stroke();
+      ctx.restore();
+    };
+    const fit = (img: HTMLImageElement, x: number, y: number, w: number, h: number) => {
+      const s2 = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = img.naturalWidth * s2;
+      const dh = img.naturalHeight * s2;
+      ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    };
+    kills.forEach(({ img }, i) => {
+      const t = tileOf(i % 2, Math.floor(i / 2));
+      used.add(tiles.indexOf(t));
+      drawTile(t);
+      fit(img, t.x + X(14), t.y + Y(6), t.w - X(28), tileH - Y(12));
+    });
+    // Small ones: two per tile, filling the third column first, then any free tiles.
+    const free = [2, 5, 1, 4, 0, 3].map((i) => tiles[i]).filter((t) => !used.has(tiles.indexOf(t)));
+    for (let i = 0; i < small.length && Math.floor(i / 2) < free.length; i += 2) {
+      const t = free[Math.floor(i / 2)];
+      drawTile(t);
+      const pair = small.slice(i, i + 2);
+      const cw = (t.w - X(30)) / 2;
+      pair.forEach(({ d, img }, j) => {
+        const cx = t.x + X(14) + j * (cw + X(4));
+        fit(img, cx, t.y + Y(6), cw, tileH - Y(12));
+        if (d.kind === "ITEM") {
+          const label = `x${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
+          text(ctx, f, label, cx + cw - width(ctx, f, label, { size: X(16), weight: 800 }), t.y + tileH - Y(8), { size: X(16), weight: 800, stroke: "rgba(0,0,0,0.9)" });
+        }
+      });
+    }
+  }
+
+  // Gold price ribbon along the bottom left.
+  if (t0(info.price)) {
+    ctx.save();
+    slant(ctx, -X(10), Y(600), X(615), Y(105), X(26));
+    const g = ctx.createLinearGradient(0, Y(600), 0, Y(705));
+    g.addColorStop(0, "#fff1a8");
+    g.addColorStop(0.35, "#f6c84a");
+    g.addColorStop(0.7, "#e0a52a");
+    g.addColorStop(1, "#b97c12");
+    ctx.fillStyle = g;
+    ctx.shadowColor = "rgba(255,190,60,0.6)";
+    ctx.shadowBlur = 24;
+    ctx.fill();
+    ctx.restore();
+    // Glossy highlight on the top half.
+    ctx.save();
+    slant(ctx, -X(10), Y(600), X(615), Y(48), X(12));
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fill();
+    ctx.restore();
+    const brown = "#5a3203";
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: X(96), weight: 800, fill: brown, glow: "rgba(0,0,0,0)" }]]
+      : [
+          ["ราคา ", { size: X(52), weight: 700, fill: brown, glow: "rgba(0,0,0,0)" }],
+          [fmtNum(info.price), { size: X(96), weight: 800, fill: brown, glow: "rgba(0,0,0,0)" }],
+          [" บาท", { size: X(52), weight: 700, fill: brown, glow: "rgba(0,0,0,0)" }],
+        ];
+    line(ctx, f, parts, X(58), Y(688), X(520));
+  }
+  // Details under the ribbon.
+  const sub = [t0(info.installment), t0(info.detail)].filter(Boolean).join("  •  ");
+  if (sub) line(ctx, f, [[sub, { size: X(24), weight: 600, fill: "#e8eaff" }]], X(58), Y(738), X(560));
+
+  // Rank emblems (accessories of the "อื่นๆ" / "เม็ด" kinds) along the bottom right.
+  const emblems = p.decorations.filter((e) => e.d.kind === "OTHER" || e.d.kind === "BEAD").slice(0, 5);
+  emblems.forEach(({ img }, i) => {
+    const size = Y(108);
+    const s2 = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+    const cx = X(680) + i * X(125);
+    ctx.drawImage(img, cx - (img.naturalWidth * s2) / 2, Y(712) - img.naturalHeight * s2, img.naturalWidth * s2, img.naturalHeight * s2);
+  });
+}
+
+// --- Characters that sit in the scene --------------------------------------------
+//
+// A cut-out pasted on top looks stuck on. To sit in the picture it gets: a light
+// behind it in the template's colour, a colour wash from the same light, a rim of
+// light around its edge, and its bottom fading into the frame (and it can be
+// clipped to the frame's window).
+type Look = { light: string; wash: string; rim: string; clip?: [number, number][] };
+
+function placeCharacter(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, look: Look) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  const g = c.getContext("2d");
+  if (!g) return;
+  g.drawImage(img, 0, 0, c.width, c.height);
+  // Colour wash from the scene's light, stronger towards the top.
+  g.globalCompositeOperation = "source-atop";
+  const wash = g.createLinearGradient(0, 0, 0, c.height);
+  wash.addColorStop(0, look.wash);
+  wash.addColorStop(1, "rgba(0,0,0,0.28)");
+  g.fillStyle = wash;
+  g.fillRect(0, 0, c.width, c.height);
+  // Bottom fades away into the frame.
+  g.globalCompositeOperation = "destination-out";
+  const fade = g.createLinearGradient(0, c.height * 0.8, 0, c.height);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(1, "rgba(0,0,0,1)");
+  g.fillStyle = fade;
+  g.fillRect(0, c.height * 0.8, c.width, c.height * 0.2);
+  ctx.save();
+  if (look.clip) {
+    ctx.beginPath();
+    look.clip.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.clip();
+  }
+  // Light behind the figure.
+  const cx = x + w / 2;
+  const cy = y + h * 0.4;
+  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.6);
+  halo.addColorStop(0, look.light);
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalCompositeOperation = "screen";
+  ctx.fillStyle = halo;
+  ctx.fillRect(cx - Math.max(w, h), cy - Math.max(w, h), Math.max(w, h) * 2, Math.max(w, h) * 2);
+  ctx.globalCompositeOperation = "source-over";
+  // Rim light, then the figure.
+  ctx.shadowColor = look.rim;
+  ctx.shadowBlur = Math.max(10, w * 0.05);
+  ctx.drawImage(c, x, y, w, h);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+// --- Shared by แดงเพลิง / ทองหรู ---------------------------------------------------
+
+// The hero background clipped to a shape (or faded in from the left), then the characters.
+function heroInto(ctx: Ctx, p: TemplateParts, W: number, H: number, opts: { clip?: [number, number][]; fadeFrom?: number; area: { x: number; w: number }; look: Look }) {
+  if (p.background) {
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d");
+    if (g) {
+      drawCover(g, p.background, opts.area.x, 0, opts.area.w, H);
+      g.globalCompositeOperation = "destination-in";
+      if (opts.clip) {
+        g.beginPath();
+        opts.clip.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.closePath();
+        g.fillStyle = "#000";
+        g.fill();
+      } else {
+        const from = opts.fadeFrom ?? opts.area.x;
+        const m = g.createLinearGradient(from, 0, from + W * 0.2, 0);
+        m.addColorStop(0, "rgba(0,0,0,0)");
+        m.addColorStop(1, "rgba(0,0,0,0.9)");
+        g.fillStyle = m;
+        g.fillRect(0, 0, W, H);
+      }
+      ctx.drawImage(c, 0, 0);
+    }
+  }
+  const chars = p.characters.slice(0, 2);
+  chars.forEach((img, i) => {
+    const h = H * 0.98;
+    const w = Math.min(opts.area.w * 0.95, (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = opts.area.x + opts.area.w * (chars.length === 1 ? 0.55 : i === 0 ? 0.35 : 0.75);
+    placeCharacter(ctx, img, cx - w / 2, H - hh + H * 0.04, w, hh, opts.look);
+  });
+}
+
+function fitImg(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
+  const k = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * k;
+  const dh = img.naturalHeight * k;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  return { x: x + (w - dw) / 2, y: y + (h - dh) / 2, w: dw, h: dh };
+}
+
+// Accessories along rows: kill banners first (wide), then the small ones; item counts as "x999".
+function rowsOfDecos(ctx: Ctx, f: string, list: TemplateParts["decorations"], rows: { x: number; y: number; w: number; h: number }[], countColour: string) {
+  const ordered = [...list.filter((e) => e.d.kind === "KILL"), ...list.filter((e) => e.d.kind !== "KILL")];
+  let r = 0;
+  let x = rows[0]?.x ?? 0;
+  for (const { d, img } of ordered) {
+    const row = rows[r];
+    if (!row) break;
+    const kill = d.kind === "KILL";
+    const h = row.h * (kill ? 0.72 : 0.84);
+    const w = Math.min(kill ? row.w * 0.42 : h * 1.15, (img.naturalWidth / img.naturalHeight) * h);
+    if (x + w > row.x + row.w) {
+      r++;
+      if (!rows[r]) break;
+      x = rows[r].x;
+    }
+    const cur = rows[r];
+    const box = fitImg(ctx, img, x, cur.y + (cur.h - h) / 2, w, h);
+    if (d.kind === "ITEM") {
+      const label = `x${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
+      const t: T = { size: cur.h * 0.2, weight: 800, fill: countColour, stroke: "rgba(0,0,0,0.9)" };
+      text(ctx, f, label, box.x + box.w - width(ctx, f, label, t) + 2, box.y + box.h, t);
+    }
+    x += w + cur.h * 0.14;
+  }
+}
+
+function emblemRow(p: TemplateParts) {
+  return p.decorations.filter((e) => e.d.kind === "OTHER" || e.d.kind === "BEAD");
+}
+
+// --- แดงเพลิง ------------------------------------------------------------------------
+
+function drawEmber(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const X = (v: number) => (v * W) / 1344;
+  const Y = (v: number) => (v * H) / 756;
+  if (p.art) ctx.drawImage(p.art, 0, 0, W, H);
+  heroInto(ctx, p, W, H, {
+    clip: [[X(885), 0], [W, 0], [W, Y(230)], [X(1160), H], [X(612), H]],
+    area: { x: X(640), w: X(704) },
+    look: {
+      light: "rgba(255,90,40,0.55)",
+      wash: "rgba(255,60,30,0.22)",
+      rim: "rgba(255,120,60,0.85)",
+      clip: [[X(885), 0], [W, 0], [W, Y(230)], [X(1160), H], [X(612), H]],
+    },
+  });
+  const OUT = "rgba(30,4,0,0.95)";
+  if (t0(info.code)) text(ctx, f, t0(info.code), X(62), Y(72), { size: X(30), weight: 800, fill: GOLDY, italic: true, stroke: OUT });
+  // 123 huge, "ฮีโร่" beside it; 999 under-right with "สกิน".
+  const hero = t0(info.heroCount) ? fmtNum(info.heroCount) : "";
+  const skins = skinTotal(info, p.skins.length);
+  let x = X(58);
+  if (hero) {
+    const hw = text(ctx, f, hero, x, Y(240), { size: X(190), weight: 800, fill: GOLDY, italic: true, stroke: OUT });
+    text(ctx, f, "ฮีโร่", x + hw + X(14), Y(150), { size: X(62), weight: 700, fill: GOLDY, italic: true, stroke: OUT });
+    x += hw + X(8);
+  }
+  const sw = text(ctx, f, skins, hero ? x : X(58), Y(hero ? 272 : 240), { size: X(hero ? 150 : 190), weight: 800, fill: GOLDY, italic: true, stroke: OUT });
+  text(ctx, f, "สกิน", (hero ? x : X(58)) + sw + X(12), Y(hero ? 270 : 240), { size: X(56), weight: 700, fill: GOLDY, italic: true, stroke: OUT });
+  // Stats on a dark slanted plate.
+  const st: [string, T][] = [];
+  const lab: T = { size: X(26), weight: 600, fill: "#ffffff" };
+  const val: T = { size: X(26), weight: 700, fill: "#f6c443" };
+  if (t0(info.winRate)) st.push(["อัตราชนะ ", lab], [`${info.winRate.replace(/%/g, "").trim()}%`, val]);
+  if (t0(info.matches)) {
+    if (st.length) st.push(["   ◆   ", { ...val, size: X(18) }]);
+    st.push(["จำนวนเล่น ", lab], [fmtNum(info.matches), val]);
+  }
+  if (st.length) {
+    ctx.save();
+    slant(ctx, X(45), Y(300), X(510), Y(50), X(18));
+    ctx.fillStyle = "rgba(10,6,6,0.82)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(246,196,67,0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    line(ctx, f, st, X(82), Y(335), X(450));
+  }
+  // Accessory plates with gold arrow ends.
+  const deco = p.decorations.filter((e) => e.d.kind !== "OTHER" && e.d.kind !== "BEAD");
+  if (deco.length) {
+    const plates = [Y(375), Y(485)];
+    const need = deco.length > 3 ? 2 : 1;
+    plates.slice(0, need).forEach((y) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(X(60), y);
+      ctx.lineTo(X(700), y);
+      ctx.lineTo(X(722), y + Y(47));
+      ctx.lineTo(X(700), y + Y(94));
+      ctx.lineTo(X(60), y + Y(94));
+      ctx.lineTo(X(38), y + Y(47));
+      ctx.closePath();
+      ctx.fillStyle = "rgba(12,8,8,0.85)";
+      ctx.fill();
+      ctx.strokeStyle = "#d9a33a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    });
+    rowsOfDecos(ctx, f, deco, plates.slice(0, need).map((y) => ({ x: X(78), y, w: X(620), h: Y(94) })), "#ffffff");
+  }
+  // Price on a red plate with a gold edge.
+  if (t0(info.price)) {
+    ctx.save();
+    slant(ctx, X(62), Y(615), X(465), Y(95), X(20));
+    const g = ctx.createLinearGradient(0, Y(615), 0, Y(710));
+    g.addColorStop(0, "#e0262b");
+    g.addColorStop(1, "#8e0b10");
+    ctx.fillStyle = g;
+    ctx.shadowColor = "rgba(255,60,40,0.6)";
+    ctx.shadowBlur = 20;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#e7b44a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: X(90), weight: 800, stroke: OUT }]]
+      : [
+          ["ราคา ", { size: X(44), weight: 700, stroke: OUT }],
+          [fmtNum(info.price), { size: X(90), weight: 800, stroke: OUT }],
+          [" บาท", { size: X(44), weight: 700, stroke: OUT }],
+        ];
+    line(ctx, f, parts, X(95), Y(695), X(410));
+  }
+  const sub = [t0(info.installment), t0(info.detail)].filter(Boolean).join("  ◆  ");
+  if (sub) line(ctx, f, [[sub, { size: X(24), weight: 600, fill: "#ffe4a8", stroke: OUT }]], X(70), Y(742), X(560));
+  // Rank emblems bottom right.
+  emblemRow(p).slice(0, 4).forEach(({ img }, i) => fitImg(ctx, img, X(750) + i * X(130), Y(600), X(115), Y(110)));
+}
+
+// --- ทองหรู -------------------------------------------------------------------------
+
+function drawRegal(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const X = (v: number) => (v * W) / 1344;
+  const Y = (v: number) => (v * H) / 756;
+  if (p.art) ctx.drawImage(p.art, 0, 0, W, H);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(X(30), Y(30), X(1284), Y(696));
+  ctx.clip();
+  heroInto(ctx, p, W, H, {
+    fadeFrom: X(640),
+    area: { x: X(640), w: X(674) },
+    look: { light: "rgba(255,190,70,0.5)", wash: "rgba(255,190,80,0.2)", rim: "rgba(255,210,110,0.8)" },
+  });
+  ctx.restore();
+  const OUT = "rgba(20,12,0,0.95)";
+  if (t0(info.code)) text(ctx, f, t0(info.code), X(70), Y(84), { size: X(28), weight: 700, fill: GOLDY, stroke: OUT });
+  // Numbers with the labels under them, right-aligned, a gold divider between.
+  const cols: [string, string][] = [];
+  if (t0(info.heroCount)) cols.push([fmtNum(info.heroCount), "ฮีโร่"]);
+  cols.push([skinTotal(info, p.skins.length), "สกิน"]);
+  let k = 1;
+  const big = X(170);
+  const need = () => cols.reduce((a, [v]) => a + width(ctx, f, v, { size: big * k, weight: 800 }), 0) + (cols.length - 1) * X(60);
+  while (k > 0.45 && need() > X(600)) k -= 0.03;
+  let x = X(66);
+  cols.forEach(([v, label], i) => {
+    const vw = text(ctx, f, v, x, Y(222), { size: big * k, weight: 800, fill: GOLDY, stroke: OUT });
+    const lt: T = { size: X(48), weight: 700, fill: GOLDY, stroke: OUT };
+    text(ctx, f, label, x + vw - width(ctx, f, label, lt), Y(278), lt);
+    x += vw + X(60);
+    if (i < cols.length - 1) {
+      const g = ctx.createLinearGradient(0, Y(100), 0, Y(280));
+      g.addColorStop(0, "rgba(240,190,80,0)");
+      g.addColorStop(0.5, "rgba(240,190,80,0.9)");
+      g.addColorStop(1, "rgba(240,190,80,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - X(30), Y(100), 2, Y(180));
+    }
+  });
+  const st: [string, T][] = [];
+  const lab: T = { size: X(26), weight: 600, fill: "#ffffff" };
+  const val: T = { size: X(26), weight: 700, fill: "#f0c252" };
+  if (t0(info.winRate)) st.push(["อัตราชนะ ", lab], [`${info.winRate.replace(/%/g, "").trim()}%`, val]);
+  if (t0(info.matches)) {
+    if (st.length) st.push(["  •  ", lab]);
+    st.push(["จำนวนเล่น ", lab], [fmtNum(info.matches), val]);
+  }
+  if (st.length) {
+    line(ctx, f, st, X(70), Y(322), X(560));
+    const g = ctx.createLinearGradient(X(66), 0, X(640), 0);
+    g.addColorStop(0, "rgba(240,190,80,0.7)");
+    g.addColorStop(1, "rgba(240,190,80,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(X(66), Y(342), X(570), 1.5);
+  }
+  const deco = p.decorations.filter((e) => e.d.kind !== "OTHER" && e.d.kind !== "BEAD");
+  if (deco.length) rowsOfDecos(ctx, f, deco, [{ x: X(66), y: Y(365), w: X(630), h: Y(78) }, { x: X(66), y: Y(452), w: X(630), h: Y(78) }], "#ffffff");
+  // Price in a dark capsule with a double gold edge and pointed ends.
+  if (t0(info.price)) {
+    const x0 = X(66);
+    const x1 = X(525);
+    const y0 = Y(588);
+    const y1 = Y(702);
+    const m = (y0 + y1) / 2;
+    const cap = (inset: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x0 + inset, m);
+      ctx.lineTo(x0 + X(40) + inset, y0 + inset);
+      ctx.lineTo(x1 - X(40) - inset, y0 + inset);
+      ctx.lineTo(x1 - inset, m);
+      ctx.lineTo(x1 - X(40) - inset, y1 - inset);
+      ctx.lineTo(x0 + X(40) + inset, y1 - inset);
+      ctx.closePath();
+    };
+    ctx.save();
+    cap(0);
+    ctx.fillStyle = "rgba(10,8,4,0.92)";
+    ctx.shadowColor = "rgba(255,200,80,0.45)";
+    ctx.shadowBlur = 22;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    const eg = ctx.createLinearGradient(x0, 0, x1, 0);
+    eg.addColorStop(0, "#a8701a");
+    eg.addColorStop(0.5, "#ffe08a");
+    eg.addColorStop(1, "#a8701a");
+    ctx.strokeStyle = eg;
+    ctx.stroke();
+    cap(9);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgba(240,190,80,0.6)";
+    ctx.stroke();
+    ctx.restore();
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: X(84), weight: 800, fill: GOLDY, stroke: OUT }]]
+      : [
+          ["ราคา ", { size: X(42), weight: 700, stroke: OUT }],
+          [fmtNum(info.price), { size: X(84), weight: 800, fill: GOLDY, stroke: OUT }],
+          [" บาท", { size: X(42), weight: 700, stroke: OUT }],
+        ];
+    const tw = parts.reduce((a, [s2, t]) => a + width(ctx, f, s2, t), 0);
+    line(ctx, f, parts, Math.max(x0 + X(50), (x0 + x1) / 2 - tw / 2), Y(676), x1 - x0 - X(100));
+  }
+  const sub = [t0(info.installment), t0(info.detail)].filter(Boolean).join("  •  ");
+  if (sub) line(ctx, f, [[sub, { size: X(24), weight: 600, fill: "#f3e3bd", stroke: OUT }]], X(70), Y(736), X(560));
+  emblemRow(p).slice(0, 4).forEach(({ img }, i) => fitImg(ctx, img, X(760) + i * X(125), Y(600), X(110), Y(105)));
+}
+
 export function drawCodeTemplate(ctx: Ctx, key: CodeTemplateKey, p: TemplateParts, W: number, H: number) {
-  if (key === "lumen") drawLumen(ctx, p, W, H);
+  if (key === "ember") drawEmber(ctx, p, W, H);
+  else if (key === "regal") drawRegal(ctx, p, W, H);
+  else if (key === "neon") drawNeon(ctx, p, W, H);
+  else if (key === "lumen") drawLumen(ctx, p, W, H);
   else drawShowcase(ctx, p, W, H);
 }
 

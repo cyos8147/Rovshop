@@ -8,6 +8,7 @@ import type { TemplateParts } from "@/lib/banner-template";
 // light: a picture of light lines (black background) laid over the hero picture with "screen".
 // live: offered to customers (the others are drafts kept for later).
 export const CODE_TEMPLATES = {
+  thunder: { name: "OSCAR สายฟ้า", desc: "ม่วงทองสายฟ้า แบรนด์ OSCAR ตัวเลขทองเรือง แคปซูลราคาม่วง ตัวละครกลางสายฟ้า", width: 1080, height: 608, light: "", live: true },
   ember: { name: "แดงเพลิง", desc: "แดงดำทอง เส้นเฉียง ตัวเลขทองใหญ่ แผงอุปกรณ์ แถบราคาแดง", width: 1080, height: 608, light: "/templates/red-frame.webp", live: true },
   regal: { name: "ทองหรู", desc: "ดำทองเรียบหรู ตัวเลขทองใหญ่ ป้ายราคาทองหัวแหลม", width: 1080, height: 608, light: "/templates/gold-frame.webp", live: true },
   neon: { name: "นีออนม่วง", desc: "กรอบนีออนม่วงฟ้า ตัวเลขฟ้า-ทอง ช่องอุปกรณ์กระจก แถบราคาทอง", width: 1080, height: 608, light: "/templates/neon-frame.webp", live: true },
@@ -1303,7 +1304,237 @@ function drawRegal(ctx: Ctx, p: TemplateParts, W: number, H: number) {
   emblemRow(p).slice(0, 4).forEach(({ img }, i) => fitImg(ctx, img, X(760) + i * X(125), Y(600), X(110), Y(105)));
 }
 
+// --- OSCAR สายฟ้า (our own: violet + gold, lightning) -----------------------------
+
+function rand(seed: number) {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a = (a * 1664525 + 1013904223) >>> 0;
+    return a / 4294967296;
+  };
+}
+
+// A jagged lightning bolt from (x0,y0) to (x1,y1), glowing.
+function bolt(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, width: number, colour: string, r: () => number) {
+  const pts: [number, number][] = [[x0, y0]];
+  const n = 9;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const off = (r() - 0.5) * len * 0.12;
+    pts.push([x0 + dx * t + (-dy / len) * off, y0 + dy * t + (dx / len) * off]);
+  }
+  pts.push([x1, y1]);
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.lineJoin = "miter";
+  ctx.lineCap = "round";
+  for (const [w, c, blur] of [
+    [width * 4, colour, width * 6],
+    [width, "#ffffff", width * 2],
+  ] as [number, string, number][]) {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.strokeStyle = c;
+    ctx.lineWidth = w;
+    ctx.shadowColor = colour;
+    ctx.shadowBlur = blur;
+    ctx.globalAlpha = w > width ? 0.45 : 1;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawThunder(ctx: Ctx, p: TemplateParts, W: number, H: number) {
+  const f = p.font;
+  const info = p.design.info;
+  const VIOLET = "#8b5cff";
+  const OUT = "rgba(18,6,40,0.95)";
+  const GOLD_T = grad(["#fff6c8", "#ffdd55", "#f5b21c", "#c07a06"]);
+  const seed = rand(1234);
+  // 1. Picture: the hero background (or deep violet), darkened towards the left.
+  const bgc = ctx.createLinearGradient(0, 0, W, H);
+  bgc.addColorStop(0, "#160a33");
+  bgc.addColorStop(1, "#05030c");
+  ctx.fillStyle = bgc;
+  ctx.fillRect(0, 0, W, H);
+  if (p.background) drawCover(ctx, p.background, W * 0.3, 0, W * 0.7, H);
+  const shade = ctx.createLinearGradient(0, 0, W, 0);
+  shade.addColorStop(0, "rgba(10,4,26,1)");
+  shade.addColorStop(0.38, "rgba(10,4,26,0.92)");
+  shade.addColorStop(0.62, "rgba(10,4,26,0.35)");
+  shade.addColorStop(1, "rgba(10,4,26,0.15)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+  // 2. A violet beam across the picture and a soft glow where the character stands.
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const glow = ctx.createRadialGradient(W * 0.74, H * 0.45, 0, W * 0.74, H * 0.45, W * 0.42);
+  glow.addColorStop(0, "rgba(139,92,255,0.55)");
+  glow.addColorStop(1, "rgba(139,92,255,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  ctx.beginPath();
+  ctx.moveTo(W * 0.52, 0);
+  ctx.lineTo(W * 0.6, 0);
+  ctx.lineTo(W * 0.44, H);
+  ctx.lineTo(W * 0.36, H);
+  ctx.closePath();
+  const beam = ctx.createLinearGradient(W * 0.36, 0, W * 0.6, 0);
+  beam.addColorStop(0, "rgba(139,92,255,0)");
+  beam.addColorStop(0.5, "rgba(170,130,255,0.35)");
+  beam.addColorStop(1, "rgba(139,92,255,0)");
+  ctx.fillStyle = beam;
+  ctx.fill();
+  ctx.restore();
+  // 3. Lightning behind the character.
+  bolt(ctx, W * 0.66, 0, W * 0.58, H * 0.62, 2.2, VIOLET, seed);
+  bolt(ctx, W * 0.98, H * 0.05, W * 0.84, H * 0.7, 1.6, "#5ec8ff", seed);
+  // 4. The character in the light.
+  const chars = p.characters.slice(0, 2);
+  chars.forEach((img, i) => {
+    const h = H * 1.02;
+    const w = Math.min(W * 0.46, (img.naturalWidth / img.naturalHeight) * h);
+    const hh = (w / img.naturalWidth) * img.naturalHeight;
+    const cx = chars.length === 1 ? W * 0.75 : i === 0 ? W * 0.64 : W * 0.86;
+    placeCharacter(ctx, img, cx - w / 2, H - hh + H * 0.05, w, hh, {
+      light: "rgba(139,92,255,0.5)",
+      wash: "rgba(139,92,255,0.16)",
+      rim: "rgba(190,160,255,0.9)",
+    });
+  });
+  // 5. Gold corner brackets and a thin violet frame.
+  ctx.save();
+  ctx.strokeStyle = "rgba(139,92,255,0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(14, 14, W - 28, H - 28);
+  ctx.fillStyle = "#f5c242";
+  for (const [x, y, sx, sy] of [[14, 14, 1, 1], [W - 14, 14, -1, 1], [14, H - 14, 1, -1], [W - 14, H - 14, -1, -1]]) {
+    ctx.fillRect(sx > 0 ? x : x - 54, y - (sy > 0 ? 0 : 4), 54, 4);
+    ctx.fillRect(x - (sx > 0 ? 0 : 4), sy > 0 ? y : y - 54, 4, 54);
+  }
+  ctx.restore();
+
+  const L = W * 0.05;
+  // Code: a violet chip with a lightning mark.
+  let top = H * 0.115;
+  if (t0(info.code)) {
+    const ct: T = { size: W * 0.024, weight: 700, fill: "#ffffff" };
+    const cw = width(ctx, f, t0(info.code), ct) + W * 0.05;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(L, top - W * 0.026, cw, W * 0.036, W * 0.018);
+    const cg = ctx.createLinearGradient(L, 0, L + cw, 0);
+    cg.addColorStop(0, "#6d3ff0");
+    cg.addColorStop(1, "#b05cff");
+    ctx.fillStyle = cg;
+    ctx.fill();
+    ctx.restore();
+    text(ctx, f, "⚡", L + W * 0.01, top, { size: W * 0.02, weight: 700, fill: "#ffe066", glow: "rgba(0,0,0,0)" });
+    text(ctx, f, t0(info.code), L + W * 0.033, top, ct);
+    top += H * 0.06;
+  }
+  // Heroes | skins: small labels, big gold numbers glowing violet.
+  const cols: [string, string][] = [];
+  if (t0(info.heroCount)) cols.push(["ฮีโร่", fmtNum(info.heroCount)]);
+  cols.push(["สกิน", skinTotal(info, p.skins.length)]);
+  const big = W * 0.12;
+  let k = 1;
+  const need = () => cols.reduce((a, [, v]) => a + width(ctx, f, v, { size: big * k, weight: 800 }), 0) + (cols.length - 1) * W * 0.05;
+  while (k > 0.45 && need() > W * 0.45) k -= 0.03;
+  let x = L;
+  const numY = top + H * 0.18;
+  cols.forEach(([label, v], i) => {
+    text(ctx, f, label, x + 4, top + H * 0.035, { size: W * 0.024, weight: 600, fill: "#cbb8ff" });
+    const vw = text(ctx, f, v, x, numY, { size: big * k, weight: 800, fill: GOLD_T, stroke: OUT, glow: "rgba(139,92,255,0.7)" });
+    x += vw + W * 0.05;
+    if (i < cols.length - 1) bolt(ctx, x - W * 0.018, top + H * 0.02, x - W * 0.032, numY + 4, 1.2, VIOLET, seed);
+  });
+  // Stats as two outlined pills.
+  let sy = numY + H * 0.05;
+  const pills: [string, string][] = [];
+  if (t0(info.winRate)) pills.push(["อัตราชนะ", `${info.winRate.replace(/%/g, "").trim()}%`]);
+  if (t0(info.matches)) pills.push(["จำนวนเล่น", fmtNum(info.matches)]);
+  let px = L;
+  const ph = H * 0.06;
+  for (const [label, v] of pills) {
+    const lt: T = { size: W * 0.018, weight: 500, fill: "#d9ccff" };
+    const vt: T = { size: W * 0.021, weight: 700, fill: "#ffd54a" };
+    const pw = width(ctx, f, `${label} `, lt) + width(ctx, f, v, vt) + W * 0.03;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(px, sy, pw, ph, ph / 2);
+    ctx.fillStyle = "rgba(40,20,90,0.55)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(160,120,255,0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    line(ctx, f, [[`${label} `, lt], [v, vt]], px + W * 0.015, sy + ph * 0.68, pw);
+    px += pw + W * 0.012;
+  }
+  if (pills.length) sy += ph + H * 0.03;
+  // Accessories: two rows on the dark side; item counts in gold.
+  const deco = p.decorations.filter((e) => e.d.kind !== "OTHER" && e.d.kind !== "BEAD");
+  if (deco.length) {
+    const rh = H * 0.105;
+    rowsOfDecos(ctx, f, deco, [{ x: L, y: sy, w: W * 0.46, h: rh }, { x: L, y: sy + rh + H * 0.015, w: W * 0.46, h: rh }], "#ffd54a");
+  }
+  // Price: a violet capsule with a gold rim and a lightning tip.
+  if (t0(info.price)) {
+    const y0 = H * 0.79;
+    const ch = H * 0.15;
+    const parts: [string, T][] = info.priceOnly
+      ? [[fmtNum(info.price), { size: W * 0.068, weight: 800, fill: GOLD_T, stroke: OUT }]]
+      : [
+          ["ราคา ", { size: W * 0.032, weight: 700, stroke: OUT }],
+          [fmtNum(info.price), { size: W * 0.068, weight: 800, fill: GOLD_T, stroke: OUT }],
+          [" บาท", { size: W * 0.032, weight: 700, stroke: OUT }],
+        ];
+    const tw = parts.reduce((a, [s2, t]) => a + width(ctx, f, s2, t), 0);
+    const cw = Math.min(W * 0.5, tw + W * 0.09);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(L - W * 0.01, y0, cw, ch, ch / 2);
+    const g = ctx.createLinearGradient(L, y0, L + cw, y0 + ch);
+    g.addColorStop(0, "#5b2fe0");
+    g.addColorStop(1, "#b05cff");
+    ctx.fillStyle = g;
+    ctx.shadowColor = "rgba(139,92,255,0.8)";
+    ctx.shadowBlur = 26;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    const rim = ctx.createLinearGradient(L, 0, L + cw, 0);
+    rim.addColorStop(0, "#c07a06");
+    rim.addColorStop(0.5, "#fff1a8");
+    rim.addColorStop(1, "#c07a06");
+    ctx.strokeStyle = rim;
+    ctx.stroke();
+    ctx.restore();
+    line(ctx, f, parts, L + W * 0.03, y0 + ch * 0.72, cw - W * 0.05);
+  }
+  const sub = [t0(info.installment), t0(info.detail)].filter(Boolean).join("  ⚡  ");
+  if (sub) line(ctx, f, [[sub, { size: W * 0.019, weight: 600, fill: "#e6dcff", stroke: OUT }]], L, H * 0.765, W * 0.5);
+  // Rank emblems along the bottom right, on a soft violet floor.
+  const emblems = emblemRow(p).slice(0, 4);
+  if (emblems.length) {
+    const floor = ctx.createLinearGradient(0, H * 0.78, 0, H);
+    floor.addColorStop(0, "rgba(10,4,26,0)");
+    floor.addColorStop(1, "rgba(10,4,26,0.85)");
+    ctx.fillStyle = floor;
+    ctx.fillRect(W * 0.55, H * 0.78, W * 0.45, H * 0.22);
+    emblems.forEach(({ img }, i) => fitImg(ctx, img, W * 0.6 + i * W * 0.095, H * 0.8, W * 0.085, H * 0.15));
+  }
+}
+
 export function drawCodeTemplate(ctx: Ctx, key: CodeTemplateKey, p: TemplateParts, W: number, H: number) {
+  if (key === "thunder") {
+    drawThunder(ctx, p, W, H);
+    return;
+  }
   if (key === "ember") drawEmber(ctx, p, W, H);
   else if (key === "regal") drawRegal(ctx, p, W, H);
   else if (key === "neon") drawNeon(ctx, p, W, H);

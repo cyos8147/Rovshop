@@ -1056,30 +1056,49 @@ function fitImg(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number
 }
 
 // Accessories along rows: kill banners first (wide), then the small ones; item counts as "x999".
-function rowsOfDecos(ctx: Ctx, f: string, list: TemplateParts["decorations"], rows: { x: number; y: number; w: number; h: number }[], countColour: string) {
+// Accessories along rows: kill banners first (wide), then the small ones; item
+// counts as "x999". Everything the customer picked is shown: when it does not
+// fit, all pieces shrink together (and a third row is used) until it does.
+function rowsOfDecos(ctx: Ctx, f: string, list: TemplateParts["decorations"], plates: { x: number; y: number; w: number; h: number }[], countColour: string) {
   const ordered = [...list.filter((e) => e.d.kind === "KILL"), ...list.filter((e) => e.d.kind !== "KILL")];
-  let r = 0;
-  let x = rows[0]?.x ?? 0;
-  for (const { d, img } of ordered) {
-    const row = rows[r];
-    if (!row) break;
-    const kill = d.kind === "KILL";
-    const h = row.h * (kill ? 0.72 : 0.84);
-    const w = Math.min(kill ? row.w * 0.42 : h * 1.15, (img.naturalWidth / img.naturalHeight) * h);
-    if (x + w > row.x + row.w) {
-      r++;
-      if (!rows[r]) break;
-      x = rows[r].x;
+  if (!ordered.length || !plates.length) return;
+  const gapOf = (h: number) => h * 0.16;
+  const widthOf = (kill: boolean, img: HTMLImageElement, h: number) => (img.naturalWidth / img.naturalHeight) * (kill ? h * 0.86 : h);
+  // Lay the pieces into lines of height h (n lines per plate); true if all fit.
+  const lay = (n: number, h: number, draw: boolean) => {
+    const lines = plates.flatMap((pl) => Array.from({ length: n }, (_, i) => ({ x: pl.x, w: pl.w, y: pl.y + (pl.h / n) * i + (pl.h / n - h) / 2 })));
+    let li = 0;
+    let x = lines[0].x;
+    for (const { d, img } of ordered) {
+      const kill = d.kind === "KILL";
+      const w = widthOf(kill, img, h);
+      if (x + w > lines[li].x + lines[li].w && x > lines[li].x) {
+        li++;
+        if (!lines[li]) return false;
+        x = lines[li].x;
+      }
+      if (w > lines[li].w) return false;
+      if (draw) {
+        const ih = kill ? h * 0.86 : h;
+        const box = fitImg(ctx, img, x, lines[li].y + (h - ih) / 2, w, ih);
+        if (d.kind === "ITEM") {
+          const label = `x${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
+          const t: T = { size: Math.max(11, h * 0.26), weight: 800, fill: countColour, stroke: "rgba(0,0,0,0.9)" };
+          text(ctx, f, label, box.x + box.w - width(ctx, f, label, t) + 2, box.y + box.h, t);
+        }
+      }
+      x += w + gapOf(h);
     }
-    const cur = rows[r];
-    const box = fitImg(ctx, img, x, cur.y + (cur.h - h) / 2, w, h);
-    if (d.kind === "ITEM") {
-      const label = `x${Math.max(1, Math.round(d.count ?? 1)).toLocaleString("en-US")}`;
-      const t: T = { size: cur.h * 0.2, weight: 800, fill: countColour, stroke: "rgba(0,0,0,0.9)" };
-      text(ctx, f, label, box.x + box.w - width(ctx, f, label, t) + 2, box.y + box.h, t);
-    }
-    x += w + cur.h * 0.14;
+    return true;
+  };
+  // The largest pieces that show everything: try 1, 2 or 3 lines per plate.
+  let best = { n: 1, h: 0 };
+  for (const n of [1, 2, 3]) {
+    let h = (plates[0].h / n) * 0.84;
+    while (h > 8 && !lay(n, h, false)) h *= 0.95;
+    if (h > best.h) best = { n, h };
   }
+  if (best.h > 8) lay(best.n, best.h, true);
 }
 
 function emblemRow(p: TemplateParts) {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { addOscarItemsAction, addShopItemsAction, deleteShopItemAction, updateShopItemsAction, updateShopItemAction, type ShopFormState } from "@/lib/actions/shop";
 import { Upload, X } from "lucide-react";
 import { OSCAR_SETS, SHOP_KINDS } from "@/lib/shop";
+import { keyGreen } from "@/lib/template-detect";
 
 type Item = { id: string; kind: string; category: string; name: string; imageUrl: string; priceCents: number };
 // What the admin typed for an item, kept until it is saved.
@@ -13,7 +14,7 @@ const isChanged = (item: Item, d: Draft | undefined) =>
   Boolean(d) && (d!.name !== item.name || d!.category !== item.category || Math.round(Number(d!.price) * 100) !== item.priceCents);
 
 // Backgrounds and characters are added per hero (HeroPictures); this form adds frames.
-const FRAME_HINT = "ไฟล์ PNG ขนาด 1080×600 ตรงกลางใส จะวางทับส่วนหัวป้าย";
+const FRAME_HINT = "PNG ตรงกลางใส หรือกรอบบนพื้นเขียวล้วน (#00FF00 เช่นจาก ChatGPT) ระบบลบเขียวให้เอง ปรับเป็น 1080×600 วางทับส่วนหัวป้าย";
 
 export function ShopAdmin({ items, heroNames }: { items: Item[]; heroNames: string[] }) {
   const [state, setState] = useState<ShopFormState>(null);
@@ -833,8 +834,33 @@ async function normaliseBadge(file: File): Promise<File> {
   }
 }
 
+// Header frames: a frame drawn on flat green (e.g. by ChatGPT) gets its green made
+// see-through and is sized to the header (1080x600) as a PNG.
+async function prepareFrame(file: File): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const keyed = keyGreen(img, 2160);
+    const out = document.createElement("canvas");
+    out.width = 1080;
+    out.height = 600;
+    const ctx = out.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(keyed ?? img, 0, 0, 1080, 600);
+    const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
+    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" }) : file;
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function prepareImage(file: File, kind: string): Promise<File> {
   if (kind === "BUTTON") return normaliseBadge(file);
+  if (kind === "FRAME") return prepareFrame(file);
   // DECORATION: like HERO (transparent edges cut off, PNG) but kept small, as they show small on the banner.
   const transparent = kind === "HERO" || kind === "DECORATION";
   if (kind !== "BACKGROUND" && !transparent) return file;

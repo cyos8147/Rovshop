@@ -1909,7 +1909,7 @@ export function DetailsStep({
         defaultOpen
         hint={`ฮีโร่ ${info.heroCount || "-"} · สกิน ${info.skinCount || skins.length}`}
       >
-        <Field label="รหัสสินค้า" value={info.code} onChange={(v) => set({ code: v })} placeholder="เช่น SSK 01" maxLength={30} />
+        <Field label="รหัสสินค้า" value={info.code} onChange={(v) => set({ code: v })} placeholder="เช่น OSCAR01" maxLength={30} />
         <div className="grid grid-cols-2 gap-3">
           <Field label="ฮีโร่" value={info.heroCount} onChange={(v) => set({ heroCount: v })} numeric suffix="ตัว" maxLength={6} />
           <Field

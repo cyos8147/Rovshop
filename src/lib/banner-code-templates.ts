@@ -802,11 +802,12 @@ function drawNeon(ctx: Ctx, p: TemplateParts, W: number, H: number) {
     const w = Math.min(X(620), (img.naturalWidth / img.naturalHeight) * h);
     const hh = (w / img.naturalWidth) * img.naturalHeight;
     const cx = chars.length === 1 ? X(990) : i === 0 ? X(860) : X(1130);
-    ctx.save();
-    ctx.shadowColor = "rgba(120,80,255,0.55)";
-    ctx.shadowBlur = 30;
-    ctx.drawImage(img, cx - w / 2, Y(745) - hh, w, hh);
-    ctx.restore();
+    placeCharacter(ctx, img, cx - w / 2, Y(770) - hh, w, hh, {
+      light: "rgba(130,90,255,0.55)",
+      wash: "rgba(120,80,255,0.2)",
+      rim: "rgba(110,200,255,0.85)",
+      clip: [[X(560), Y(26)], [X(1318), Y(26)], [X(1318), Y(732)], [X(560), Y(732)]],
+    });
   });
   // Dark glass panel behind the left column.
   ctx.save();
@@ -952,10 +953,64 @@ function drawNeon(ctx: Ctx, p: TemplateParts, W: number, H: number) {
   });
 }
 
+// --- Characters that sit in the scene --------------------------------------------
+//
+// A cut-out pasted on top looks stuck on. To sit in the picture it gets: a light
+// behind it in the template's colour, a colour wash from the same light, a rim of
+// light around its edge, and its bottom fading into the frame (and it can be
+// clipped to the frame's window).
+type Look = { light: string; wash: string; rim: string; clip?: [number, number][] };
+
+function placeCharacter(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, look: Look) {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  const g = c.getContext("2d");
+  if (!g) return;
+  g.drawImage(img, 0, 0, c.width, c.height);
+  // Colour wash from the scene's light, stronger towards the top.
+  g.globalCompositeOperation = "source-atop";
+  const wash = g.createLinearGradient(0, 0, 0, c.height);
+  wash.addColorStop(0, look.wash);
+  wash.addColorStop(1, "rgba(0,0,0,0.28)");
+  g.fillStyle = wash;
+  g.fillRect(0, 0, c.width, c.height);
+  // Bottom fades away into the frame.
+  g.globalCompositeOperation = "destination-out";
+  const fade = g.createLinearGradient(0, c.height * 0.8, 0, c.height);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(1, "rgba(0,0,0,1)");
+  g.fillStyle = fade;
+  g.fillRect(0, c.height * 0.8, c.width, c.height * 0.2);
+  ctx.save();
+  if (look.clip) {
+    ctx.beginPath();
+    look.clip.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.closePath();
+    ctx.clip();
+  }
+  // Light behind the figure.
+  const cx = x + w / 2;
+  const cy = y + h * 0.4;
+  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.6);
+  halo.addColorStop(0, look.light);
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalCompositeOperation = "screen";
+  ctx.fillStyle = halo;
+  ctx.fillRect(cx - Math.max(w, h), cy - Math.max(w, h), Math.max(w, h) * 2, Math.max(w, h) * 2);
+  ctx.globalCompositeOperation = "source-over";
+  // Rim light, then the figure.
+  ctx.shadowColor = look.rim;
+  ctx.shadowBlur = Math.max(10, w * 0.05);
+  ctx.drawImage(c, x, y, w, h);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
 // --- Shared by แดงเพลิง / ทองหรู ---------------------------------------------------
 
 // The hero background clipped to a shape (or faded in from the left), then the characters.
-function heroInto(ctx: Ctx, p: TemplateParts, W: number, H: number, opts: { clip?: [number, number][]; fadeFrom?: number; area: { x: number; w: number }; glow: string }) {
+function heroInto(ctx: Ctx, p: TemplateParts, W: number, H: number, opts: { clip?: [number, number][]; fadeFrom?: number; area: { x: number; w: number }; look: Look }) {
   if (p.background) {
     const c = document.createElement("canvas");
     c.width = W;
@@ -987,11 +1042,7 @@ function heroInto(ctx: Ctx, p: TemplateParts, W: number, H: number, opts: { clip
     const w = Math.min(opts.area.w * 0.95, (img.naturalWidth / img.naturalHeight) * h);
     const hh = (w / img.naturalWidth) * img.naturalHeight;
     const cx = opts.area.x + opts.area.w * (chars.length === 1 ? 0.55 : i === 0 ? 0.35 : 0.75);
-    ctx.save();
-    ctx.shadowColor = opts.glow;
-    ctx.shadowBlur = 30;
-    ctx.drawImage(img, cx - w / 2, H - hh, w, hh);
-    ctx.restore();
+    placeCharacter(ctx, img, cx - w / 2, H - hh + H * 0.04, w, hh, opts.look);
   });
 }
 
@@ -1045,7 +1096,12 @@ function drawEmber(ctx: Ctx, p: TemplateParts, W: number, H: number) {
   heroInto(ctx, p, W, H, {
     clip: [[X(885), 0], [W, 0], [W, Y(230)], [X(1160), H], [X(612), H]],
     area: { x: X(640), w: X(704) },
-    glow: "rgba(255,70,40,0.5)",
+    look: {
+      light: "rgba(255,90,40,0.55)",
+      wash: "rgba(255,60,30,0.22)",
+      rim: "rgba(255,120,60,0.85)",
+      clip: [[X(885), 0], [W, 0], [W, Y(230)], [X(1160), H], [X(612), H]],
+    },
   });
   const OUT = "rgba(30,4,0,0.95)";
   if (t0(info.code)) text(ctx, f, t0(info.code), X(62), Y(72), { size: X(30), weight: 800, fill: GOLDY, italic: true, stroke: OUT });
@@ -1147,7 +1203,11 @@ function drawRegal(ctx: Ctx, p: TemplateParts, W: number, H: number) {
   ctx.beginPath();
   ctx.rect(X(30), Y(30), X(1284), Y(696));
   ctx.clip();
-  heroInto(ctx, p, W, H, { fadeFrom: X(640), area: { x: X(640), w: X(674) }, glow: "rgba(255,200,80,0.5)" });
+  heroInto(ctx, p, W, H, {
+    fadeFrom: X(640),
+    area: { x: X(640), w: X(674) },
+    look: { light: "rgba(255,190,70,0.5)", wash: "rgba(255,190,80,0.2)", rim: "rgba(255,210,110,0.8)" },
+  });
   ctx.restore();
   const OUT = "rgba(20,12,0,0.95)";
   if (t0(info.code)) text(ctx, f, t0(info.code), X(70), Y(84), { size: X(28), weight: 700, fill: GOLDY, stroke: OUT });

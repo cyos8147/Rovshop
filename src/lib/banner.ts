@@ -880,7 +880,7 @@ export type BannerWatermark = { text: string; brand: string; suffix: string };
 export const BANNER_WIDTH = 1080;
 // Header is a fixed 1080x600 so the background cropper can match it exactly.
 export const BANNER_HEADER_HEIGHT = 600;
-export const MAX_HEADER_EXTRA = 240;
+export const MAX_HEADER_EXTRA = 480;
 // The header's height for a design: 600px, plus what AI arrange added.
 export function headerHeight(design: { headerExtra?: number; template?: ReadyTemplate | null; featured?: string[] }) {
   if (design.template) return templateHeaderHeight(design.template, BANNER_WIDTH);
@@ -1179,9 +1179,10 @@ function drawHeader(
     const shade = ctx.createLinearGradient(0, 0, WIDTH, 0);
     // Darkens (or, for dark text, lightens) the text side of the picture.
     const tone = isLightTheme(design.theme) ? "255,255,255" : "0,0,0";
-    shade.addColorStop(0, `rgba(${tone},0.72)`);
-    shade.addColorStop(0.55, `rgba(${tone},0.35)`);
-    shade.addColorStop(1, `rgba(${tone},0.05)`);
+    shade.addColorStop(0, `rgba(${tone},0.88)`);
+    shade.addColorStop(0.4, `rgba(${tone},0.72)`);
+    shade.addColorStop(0.62, `rgba(${tone},0.2)`);
+    shade.addColorStop(1, `rgba(${tone},0)`);
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, WIDTH, H);
     // Fades the whole picture (dark themes darker, light themes lighter).
@@ -1426,22 +1427,22 @@ function drawHeader(
   const skinTotal = info.skinCount.trim() ? fmtNum(info.skinCount) : String(skins.length);
   const bigRuns: Run[] = [];
   if (info.heroCount.trim()) {
-    bigRuns.push({ text: "ฮีโร่ ", color: theme.text }, { text: `${fmtNum(info.heroCount)}  `, color: theme.accent });
+    bigRuns.push({ text: "ฮีโร่ ", color: theme.text, scale: 0.62 }, { text: `${fmtNum(info.heroCount)}   `, color: theme.accent });
   }
-  bigRuns.push({ text: "สกิน ", color: theme.text }, { text: skinTotal, color: theme.accent });
+  bigRuns.push({ text: "สกิน ", color: theme.text, scale: 0.62 }, { text: skinTotal, color: theme.accent });
   place("title", PAD, 72, () => runsBox(bigRuns, PAD, 160, 88, 800, 1));
 
   // Win rate & matches
   const statRuns: Run[] = [];
   if (info.winRate.trim()) {
     statRuns.push(
-      { text: "อัตราชนะ ", color: theme.text },
+      { text: "อัตราชนะ ", color: theme.muted },
       { text: `${info.winRate.replace(/%/g, "").trim()}%`, color: theme.accent },
       { text: "   ", color: theme.text }
     );
   }
   if (info.matches.trim()) {
-    statRuns.push({ text: "จำนวนเล่น ", color: theme.text }, { text: fmtNum(info.matches), color: theme.accent });
+    statRuns.push({ text: "จำนวนเล่น ", color: theme.muted }, { text: fmtNum(info.matches), color: theme.accent });
   }
   if (statRuns.length) place("stats", PAD, 176, () => runsBox(statRuns, PAD, 216, 40, 600, 0.45));
 
@@ -2203,16 +2204,107 @@ export type ArrangeOption = { layout: Layout; headerExtra: number; bgDim?: numbe
 export type ArrangePlan = { options: ArrangeOption[]; notes: string[] };
 
 const VARIANTS: ArrangeVariant[] = [{}, { cardsTop: true }, { cardsLeft: true }, { mirror: true }, { mirror: true, cardsTop: true }];
-const EXTRA_STEPS = [0, 90, 180, 240];
+const EXTRA_STEPS = [0, 90, 180, 240, 330, 420, 480];
 
 // "AI จัดเรียง": looks at the picture, tries the header at a few heights and in a
 // few arrangements, and returns them best first (the first is the one to use).
+// The "professional" arrangement: one text column on the left (code, title,
+// stats at the top; price and details at the bottom), the accessories between
+// them as a tidy grid (kill banners in two equal columns, every other piece in
+// equal square cells), the highlighted skins as one even row along the bottom
+// edge, and the right side left to the character. Returns null when the
+// accessories would have to shrink below a readable size (try a taller header).
+function proLayout(boxes: BannerBox[], design: BannerDesign, H: number): (ArrangeResult & { fit: number }) | null {
+  const W = BANNER_WIDTH;
+  const layout: Layout = {};
+  const byKey = new Map(boxes.map((b) => [b.key, b]));
+  const put = (b: BannerBox, x: number, y: number, s: number) => {
+    layout[b.key] = { scale: Math.round(s * 1000) / 1000, dx: x - b.ax - (b.x - b.ax) * s, dy: y - b.ay - (b.y - b.ay) * s };
+  };
+  const kindOf = (key: string) => design.decorations?.find((d) => `deco-${d.id}` === key)?.kind;
+  const kills = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) === "KILL");
+  const smalls = boxes.filter((b) => b.key.startsWith("deco-") && kindOf(b.key) !== "KILL");
+  const cards = byKey.get("featured");
+  const framed = Boolean(design.items?.frame);
+  const L = framed ? 72 : 56;
+  const T = framed ? 52 : 34;
+  const R = W - (framed ? 60 : 30);
+  let B = H - (framed ? 40 : 22);
+  const GAP = 12;
+  // Highlighted skins: one even row along the bottom, at most 30% of the header.
+  if (cards) {
+    const s = Math.max(0.25, Math.min(1.6, (R - L) / cards.w, Math.min(H * 0.3, 230) / cards.h));
+    put(cards, (L + R) / 2 - (cards.w * s) / 2, H - (framed ? 28 : 10) - cards.h * s, s);
+    B = H - (framed ? 28 : 10) - cards.h * s - 18;
+  }
+  const many = kills.length + smalls.length > 8;
+  const colW = W * (many ? 0.56 : 0.5) - L;
+  // Text, at one left edge, with even gaps.
+  let y = T;
+  for (const k of ["code", "title", "stats"] as const) {
+    const b = byKey.get(k);
+    if (!b) continue;
+    const s = Math.min(1, colW / b.w);
+    put(b, L, y, s);
+    y += b.h * s + (k === "code" ? 2 : 6);
+  }
+  let bottom = B;
+  for (const k of ["detail", "price", "installment"] as const) {
+    const b = byKey.get(k);
+    if (!b) continue;
+    const s = Math.min(k === "price" ? 0.85 : 1, colW / b.w);
+    bottom -= b.h * s;
+    put(b, L, bottom, s);
+    bottom -= 4;
+  }
+  // The accessories grid between the two text groups.
+  const top = y + 14;
+  const band = bottom - 14 - top;
+  let fit = 1;
+  if (kills.length || smalls.length) {
+    const killCols = kills.length > 1 ? 2 : 1;
+    const ratio = kills.length ? Math.max(...kills.map((b) => b.h / b.w)) : 0;
+    const layoutAt = (f: number) => {
+      const cw = Math.min(260, (colW - (killCols - 1) * GAP) / killCols) * f;
+      const kh = cw * ratio;
+      const killRows = Math.ceil(kills.length / killCols);
+      const cell = Math.min(84, cw * 0.36 + 18) * Math.max(0.6, f);
+      const per = Math.max(1, Math.floor((colW + GAP) / (cell + GAP)));
+      const smallRows = Math.ceil(smalls.length / per);
+      const h = killRows * kh + Math.max(0, killRows - 1) * 8 + (kills.length && smalls.length ? GAP : 0) + smallRows * cell + Math.max(0, smallRows - 1) * GAP;
+      return { cw, kh, cell, per, h };
+    };
+    let f = 1;
+    while (f > 0.3 && layoutAt(f).h > band) f -= 0.05;
+    fit = f;
+    if (f < 0.5) return null;
+    const g = layoutAt(f);
+    let yy = top + Math.max(0, (band - g.h) / 2);
+    kills.forEach((b, i) => {
+      const s = g.cw / b.w;
+      put(b, L + (i % killCols) * (g.cw + GAP), yy + Math.floor(i / killCols) * (g.kh + 8) + (g.kh - b.h * s) / 2, s);
+    });
+    if (kills.length) yy += Math.ceil(kills.length / killCols) * (g.kh + 8) - 8 + (smalls.length ? GAP : 0);
+    smalls.forEach((b, i) => {
+      const s = Math.min(g.cell / b.w, g.cell / b.h);
+      const x = L + (i % g.per) * (g.cell + GAP) + (g.cell - b.w * s) / 2;
+      put(b, x, yy + Math.floor(i / g.per) * (g.cell + GAP) + (g.cell - b.h * s) / 2, s);
+    });
+  } else if (band < 0) {
+    return null;
+  }
+  return { layout, f: 1, killMinW: 999, cardScale: cards ? (layout.featured?.scale ?? 1) : 1, cardH: 999, fit };
+}
+
 export async function planArrangement(opts: { design: BannerDesign; skins: BannerSkin[]; fontFamily: string }): Promise<ArrangePlan> {
   const { design, skins, fontFamily } = opts;
   const hasFeatured = (design.featured ?? []).length > 0;
   const hasPicture = Boolean(design.background || design.items?.background);
   type Scored = ArrangeOption & { res: ArrangeResult };
   let pick: { extra: number; options: Scored[]; best: ArrangeResult } | null = null;
+  // The first height where the classic arrangement was good enough (used when the
+  // professional one never fits).
+  let classicPick: { extra: number; options: Scored[]; best: ArrangeResult } | null = null;
   for (const extra of EXTRA_STEPS) {
     const base: BannerDesign = { ...design, layout: {}, headerExtra: extra };
     const H = headerHeight(base);
@@ -2228,6 +2320,11 @@ export async function planArrangement(opts: { design: BannerDesign; skins: Banne
     const scene = readScene(sceneCanvas, H, bareCanvas);
     const seen = new Set<string>();
     const options: Scored[] = [];
+    // The professional arrangement comes first whenever everything fits it.
+    const pro = proLayout(boxes, base, H);
+    if (pro) {
+      options.push({ layout: pro.layout, headerExtra: extra, bgDim: hasPicture ? Math.max(design.bgDim ?? DEFAULT_BG_DIM, 0.35) : undefined, label: "จัดแบบมืออาชีพ", score: -1000, res: pro });
+    }
     VARIANTS.forEach((v, i) => {
       const res = smartLayout(boxes, base, { ...v, H });
       if (res.invalid) return;
@@ -2265,9 +2362,11 @@ export async function planArrangement(opts: { design: BannerDesign; skins: Banne
     }
     // Enough room at this height? Otherwise try a taller header.
     const minCard = MIN_CARD_H[design.featuredSize ?? 2] ?? 175;
-    if (best.f >= 0.9 && best.killMinW >= 150 && best.cardScale >= 0.55 && best.cardH >= minCard) break;
+    if (pro && pro.fit >= 0.8) break;
+    if (!classicPick && !pro && best.f >= 0.9 && best.killMinW >= 150 && best.cardScale >= 0.55 && best.cardH >= minCard) classicPick = pick;
   }
-  const chosen = pick!;
+  // Professional at the first height it fits; otherwise the classic one.
+  const chosen = pick!.options[0]?.label === "จัดแบบมืออาชีพ" ? pick! : (classicPick ?? pick!);
   const notes: string[] = [];
   if (chosen.extra > 0) notes.push(`ขยายส่วนหัวเพิ่ม ${chosen.extra}px ให้ชิ้นไม่เล็กเกินไป`);
   if (chosen.options[0].bgDim !== undefined) notes.push("ปรับความจางพื้นหลังให้ตัวหนังสืออ่านง่าย");
